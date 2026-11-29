@@ -25,8 +25,9 @@ Main findings (95% paired bootstrap intervals in the paper):
   Original 4/4 on all 1,319 GSM8K problems at 2.0x throughput and 0.47-0.57x wall time), and Lev decision models.
 - Scales 10x to 26.4B sparse-MoE looped models in Day-0 vLLM (TML-d24-varloop-research & Inkling-2-Mini) on five
   official reasoning and 256K-1M benchmarks (GPQA Diamond, LiveCodeBench v6, MRCR v2 8n 256K-512K, GraphWalks BFS 256K,
-  LongBench v2 1M; 29 archived 5x avg@4 arms = 124,816 rollouts), separating the two zero-decode-overhead modules:
-  * Variable-depth TML-d24-varloop at n >= 2 (22 full 5x avg@4 arms = 94,688 rollouts):
+  LongBench v2 1M; 31 archived 5x avg@4 arms = 133,424 rollouts, with uncapped top_p=1.0 card alignment in
+  eval_official_align_topp1.json), separating the two zero-decode-overhead modules:
+  * Variable-depth TML-d24-varloop at n >= 2 (24 full 5x avg@4 arms = 103,296 rollouts):
     training-free untying works natively (4/2: 68.4-68.9 vs 66.9 Orig 2/2; 4/3: 73.3-74.0 vs 73.1 Orig 3/3), and
     pure-prompt KV-Only maps (lora_rank=0, 4.46M-6.55M params = 17-25 MiB = 0.017-0.025%, frozen decoder, 0% decode
     overhead) lead both dedicated depths: LB 4/2 KV-Only reaches 69.6% (+2.78 [+0.82, +4.67] 5-Bench, +4.29
@@ -55,12 +56,23 @@ Main findings (95% paired bootstrap intervals in the paper):
     (+5.70 [+4.10, +7.34] 5-Bench, +9.36 [+6.95, +11.84] 3-Long, p<1e-4; 58.3% @1 at 48M v2), and VarLoop 3/1 sweeps
     Distilled 1/1 5/5 (50.0% vs 44.7%, +5.31 [+3.53, +7.14] 5-Bench, +8.50 [+5.83, +11.23] 3-Long, p<1e-4; 3-step KV-map
     ladder 48.9 -> 49.7 -> 50.0 5-Bench and 26.7 -> 29.6 -> 31.4 MRCR [+4.70 [+0.84, +8.53], p=0.017]).
-- Multi-turn and agentic serving (1x B300 8-scenario grid, 19-arm BFCL v4 Multi-Turn [15,200 executable episodes], and
-  19-arm official zero-Docker SWE-bench Verified [N=50, mini-swe-agent bash-only]):
+- Multi-turn and agentic serving (implemented Policy I-exact Global-3 Dual-View Shadow KV + clean-boundary APC in Day-0
+  vLLM, adding +(2n+1)/(2m+2) global-KV overhead relative to raw (2m+2) global KV = +37.5%/+50.0%/+70.0% for 3/1, 4/2,
+  4/3, i.e., 27.3%/33.3%/41.2% of combined global KV; evaluated across full BrowseComp-Plus N=830, full tau2-bench N=278,
+  1x B300 8-scenario grid, 19-arm BFCL v4 Multi-Turn [15,200 eps], and 19-arm official SWE-bench Verified [N=50]):
+  * BrowseComp-Plus v2 (N=830 full, 100K-doc offline BM25, external Qwen3-32B-FP8 blind judge, 0/9,500 parse errors,
+    93.9-95.6% real APC): Inkling-2-Mini 3/3 hits 52.29% (exceeding published o3 BM25 49.3% and GPT-4.1 14.6%); on
+    TML-varloop, Policy I-exact strictly dominates official Original n/n at n <= 2 (Univ 3/2 45.30% @ 52.06s [1.98x vs 4/4],
+    +4.46* p=0.0060 over Orig 2/2 40.84% @ 53.12s; LB 4/2 44.58% @ 54.04s [1.91x], +3.73* p=0.0260; LB 3/1 38.67% @ 40.29s
+    [2.56x], +12.17* p<1e-4 over Orig 1/1 26.51% @ 41.88s), while LB 4/3 (48.80%, 1.31x) matches Orig 4/4 (48.31%) & 3/3 (49.28%).
+  * tau2-bench v2 (N=278 full across Airline 50 + Retail 114 + Telecom 114, shared local Inkling-2-Mini user simulator,
+    0 token-cap truncations, 12/6,394 = 0.19% max-step hits at 200, 0 errors, 95.0-96.8% APC): native baselines scale
+    monotonically (1/1 53.6% -> 2/2 80.2% -> 3/3 84.5% -> 4/4 86.3%; Mini 3/3 87.1%). LB 3/1 beats Orig 1/1 by +14.03*
+    (67.6%, p<1e-4; re-seed 63.0%, +9.35*, p=0.010) under Policy I-exact and +28.06* (81.7%, p<1e-4) under Policy R; LB 4/2
+    Policy I-exact reaches 84.5% @ 8.85s (1.56x vs 4/4; re-seed 80.6%, 2-run mean 82.6%, directional under single-seed T=1.0
+    variance), while exact re-prefill Policy R 4/2 hits 88.13% (#1 overall, +7.91* vs 2/2, p=0.0012; +8.27* vs Dist 2/2, p=0.0008).
   * Hardware crossover (1x B300): naive full re-prefill (Policy R, APC off) drops to 0.52-0.75x vs APC 4/4 on short-output
-    turns (crossing 1.0x at L_A ~ 256), whereas prefix-cached Policy APC-D0 (83.6-83.7% grid APC, zero dual-KV, 2+2m
-    global slots) sustains 1.50-1.76x speedup across all 8 workloads; measured incremental 4-pass prefill bounds analytical
-    dual-state Policy I (3+2m+2n global slots + 160-200 MiB SWA/SConv state, unimplemented in vLLM) at 43-105 ms/turn.
+    turns (crossing 1.0x at L_A ~ 256), whereas prefix-cached LoopBridge sustains 1.50-1.76x speedup across all 8 workloads.
   * BFCL v4 Multi-Turn (91.3-91.8% APC): on TML-varloop, APC-D0 preserves Orig 2/2 (46.8% vs 46.5% long_context; 47.9% vs
     48.3% avg) while flipping Policy R by +8.00 [+3.00, +13.00] (p=0.0044, 1.77x) and avoiding Distilled 2/2 LoRA drift
     (+6.25 [+1.50, +11.00], p=0.0124; 1.69x vs APC 4/4), and sweeps effort=low (47.0% vs 44.5% Orig 2/2, 44.0% APC 4/4,
@@ -78,17 +90,19 @@ Limitations stated by the author: timing on one GPU architecture (B300) up to ba
 prompts (G=512), deeper m-pass prefill attenuates end-to-end speedup relative to shallower-m baselines (though 4/3 and 4/2
 still beat equal-m Orig 4/4 end-to-end at 262K); under unconstrained single-stream (B=1) high-effort reasoning on 26.4B
 models, n=1 decoders inflate chain-of-thought length by 1.4-1.8x so n >= 2 dominates B=1 wall time whereas n=1 leads in
-batched throughput cost; our current vLLM prototype retains 2+2m global KV slots, and exact dual-state Policy I for n=1
-(3+2m+2n global slots + 160-200 MiB SWA/SConv state) is analytical/unimplemented in vLLM (accuracy evaluated via Policy R);
-single-turn asymmetric LoRA on fixed-depth Inkling-2-Mini trails tied distillation on 40-step SWE-bench bash trajectories
-(50-62% vs 70%), motivating multi-turn asymmetric distillation and per-prompt adaptive depth routing.
+batched throughput cost; live multi-turn Policy I-exact adds +(2n+1)/(2m+2) global-KV shadow overhead (+37.5%/+50.0%/+70.0%
+for 3/1, 4/2, 4/3, i.e., 27.3%/33.3%/41.2% of combined global KV under --no-enable-extensible-kv-cache), and small bf16
+boundary differences under upstream Day-0 vLLM APC trigger sparse 128-expert MoE top-k routing flips across looped L6-L11
+that frozen-decoder r=0 adapters absorb cleanly while n=1 and fixed-depth r=64 LoRA remain more sensitive under tight tool
+schemas (tau2 -10.8-18.7 pp vs Policy R; Mini 3/2 15.8% empties on BrowseComp-Plus); single-turn asymmetric LoRA on
+fixed-depth Inkling-2-Mini trails tied distillation on 40-step SWE-bench bash trajectories (50-62% vs 70%).
 
 ## Docs
 - README.md: findings, 26.4B vLLM single-turn & multi-turn agentic results, quick start, repository map
 - REPRODUCE.md: every table and figure -> script -> result file; Ouro and 26.4B vLLM commands
-- paper/loopbridge.pdf: the 38-page paper (<=8-page ACL main body + Appendices A-P)
+- paper/loopbridge.pdf: the 41-page paper (<=8-page ACL main body + Appendices A-P)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/results/: 26.4B sparse-MoE official-exact avg@4 & avg@1 per-item JSONs, isolated Day-0 vLLM Blackwell timing logs, systems_rebuttal/, multiturn_systems_b300.json, eval_bfcl_multiturn.json, and eval_swebench_verified_n50.json
+- inkling/results/: 26.4B sparse-MoE official-exact avg@4 (31 arms) & avg@1 per-item JSONs, eval_official_align_topp1.json, isolated Day-0 vLLM Blackwell timing logs, systems_rebuttal/, eval_browsecomp_plus_v2.json, eval_tau2_bench_v2.json, multiturn_systems_b300.json, eval_bfcl_multiturn.json, and eval_swebench_verified_n50.json
 - ouro/results/provenance/: Ouro run manifests, logs, configs, and checkpoint hashes
 - docs/ARCHIVE.md: public ModelScope checkpoints/data (`torushy/LoopBridge`, `torushy/LoopBridge-Data`) and cold-archive notes
 - Checkpoints (ModelScope, 16 adapters: 8 Ouro + 8 26.4B MoE): https://modelscope.cn/models/torushy/LoopBridge

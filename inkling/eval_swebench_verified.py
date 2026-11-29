@@ -23,6 +23,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import tempfile
 import threading
@@ -140,6 +141,8 @@ def exec_bash_cmd(command: str, repo_dir: Path, py_bin: Path, timeout_s: int = 6
     env["PIP_PROGRESS_BAR"] = "off"
     env["TQDM_DISABLE"] = "1"
     env["GIT_PAGER"] = "cat"
+    env["HOME"] = str(repo_dir.parent)
+    env["GIT_CONFIG_GLOBAL"] = str(repo_dir.parent / ".gitconfig")
 
     proc = subprocess.Popen(
         ["bash", "-c", command],
@@ -147,7 +150,7 @@ def exec_bash_cmd(command: str, repo_dir: Path, py_bin: Path, timeout_s: int = 6
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
+        text=True, errors="replace",
         start_new_session=True,
     )
     try:
@@ -160,6 +163,14 @@ def exec_bash_cmd(command: str, repo_dir: Path, py_bin: Path, timeout_s: int = 6
             proc.kill()
         out, _ = proc.communicate()
         return 124, (out or "") + f"\n[Command timed out after {timeout_s}s]"
+    finally:
+        try:
+            st = os.stat("/dev/null")
+            if not stat.S_ISCHR(st.st_mode):
+                os.unlink("/dev/null")
+                os.mknod("/dev/null", 0o666 | stat.S_IFCHR, os.makedev(1, 3))
+        except Exception:
+            pass
 
 
 def _post_completion(
@@ -315,8 +326,8 @@ def run_swe_episode(
                 break
             prompt_ids.extend(tokenizer.encode("".join(tool_chunks), add_special_tokens=False))
 
-        # Extract clean tracked git diff directly from repo_dir (never include untracked helper scripts!)
-        diff_proc = subprocess.run(["git", "diff"], cwd=repo_dir, capture_output=True, text=True, timeout=30)
+        # Extract clean tracked git diff directly from repo_dir (HEAD catches staged changes too!)
+        diff_proc = subprocess.run(["git", "diff", "HEAD"], cwd=repo_dir, capture_output=True, text=True, errors="replace", timeout=30)
         model_patch = diff_proc.stdout or ""
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)

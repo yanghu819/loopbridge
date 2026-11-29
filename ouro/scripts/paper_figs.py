@@ -240,18 +240,18 @@ def fig_tps_teaser():
 
     # =========================================================================
     # Panel (b): 26.4B Inkling-2 (TML-d24-varloop in vLLM, 5 Benchmarks to 1M)
-    # Ultra-clean 3-series frontier: ZERO colliding diamonds, ZERO sticky-note!
+    # Pure 2-series Pareto frontier: Original n/n (grey) vs. LoopBridge m/n (orange)!
+    # ZERO Distilled clutter in main paper (all KD controls live in Appendix).
     # =========================================================================
     nat4 = INKL["nat4"]
     nx4, ny4 = [p[0] for p in nat4], [p[1] for p in nat4]
     x11, y11 = INKL["orig_11"]
-    xd11, yd11 = INKL["dist_11"]
     x43, y43, _ = INKL["lb_43"]
     x42, y42, _ = INKL["lb_42"]
     x31, y31, _ = INKL["lb_31"]
 
-    ax1.plot(nx4 + [x11], ny4 + [y11], "--", color=NAT_LIGHT, lw=1.15, zorder=1)
-    ax1.scatter(nx4 + [x11], ny4 + [y11], s=26, color=NAT, edgecolor="white", lw=0.5, zorder=3, label="Original n/n (tied)")
+    ax1.plot(nx4 + [x11], ny4 + [y11], "--", color=NAT_LIGHT, lw=1.2, zorder=1)
+    ax1.scatter(nx4 + [x11], ny4 + [y11], s=27, color=NAT, edgecolor="white", lw=0.5, zorder=3, label="Original n/n (tied)")
     ax1.axhline(ny4[0], color=NAT_LIGHT, lw=0.65, ls=":", alpha=0.75, zorder=0)
 
     nat_offs = {"4/4": (0, -10.5), "3/3": (-4, -10.5), "2/2": (-8, -9.5)}
@@ -260,23 +260,15 @@ def fig_tps_teaser():
         ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=6.3, color=NAT, ha="center")
     ax1.annotate("1/1 (@1)", (x11, y11), xytext=(-6.0, -1.5), textcoords="offset points", fontsize=6.0, color=NAT, ha="right", va="center")
 
-    # Distilled 1/1
-    ax1.scatter([xd11], [yd11], marker="^", s=30, color=DIST, edgecolor="white", lw=0.45, zorder=4, label="Distilled 1/1")
-    ax1.annotate(
-        "Distilled 1/1", (xd11, yd11), xytext=(-22.0, 0.0), textcoords="offset points",
-        fontsize=6.0, color=DIST, ha="right", va="center",
-        bbox=dict(fc="white", ec="none", alpha=0.88, pad=0.35), zorder=6,
-    )
-
     # Ours LoopBridge (4/3, 4/2, 3/1)
-    ax1.plot([x43, x42, x31], [y43, y42, y31], "-", color=OURS, lw=1.65, zorder=3)
-    ax1.scatter([x43, x42, x31], [y43, y42, y31], marker="s", s=34, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge m/n (ours)")
+    ax1.plot([x43, x42, x31], [y43, y42, y31], "-", color=OURS, lw=1.75, zorder=3)
+    ax1.scatter([x43, x42, x31], [y43, y42, y31], marker="s", s=35, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge m/n (ours)")
 
-    # Crisp vertical gain arrows
+    # Crisp vertical gain arrows directly from Original n/n
     ax1.annotate("", xy=(x42, y42 - 1.3), xytext=(nx4[2], ny4[2] + 1.3),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
-    ax1.annotate("", xy=(x31, y31 - 1.1), xytext=(x31, yd11 - 0.2),
-                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=5.8), zorder=4)
+    ax1.annotate("", xy=(x31, y31 - 1.3), xytext=(x11, y11 + 1.3),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
 
     rec43 = 100.0 * y43 / ny4[0]
     ax1.annotate(
@@ -291,8 +283,8 @@ def fig_tps_teaser():
         fontsize=5.95, color=OURS, fontweight="bold", ha="left", va="center", linespacing=1.12,
     )
     ax1.annotate(
-        f"3/1: {y31:.1f}%\n(+{y31 - yd11:.1f} vs Dist.)",
-        (x31, y31), xytext=(8, 9.5), textcoords="offset points",
+        f"3/1: {y31:.1f}%\n(+{y31 - y11:.1f} vs 1/1)",
+        (x31, y31), xytext=(8, 8.5), textcoords="offset points",
         fontsize=5.95, color=OURS, fontweight="bold", ha="center", va="bottom", linespacing=1.10,
         zorder=6,
     )
@@ -307,7 +299,7 @@ def fig_tps_teaser():
     ax1.grid(color="#EDEDED", lw=0.55)
     ax1.set_axisbelow(True)
     ax1.tick_params(labelsize=6.6)
-    ax1.legend(loc="lower left", fontsize=6.0, handlelength=1.2, handletextpad=0.35, labelspacing=0.3, borderaxespad=0.3)
+    ax1.legend(loc="lower left", fontsize=6.1, handlelength=1.25, handletextpad=0.35, labelspacing=0.32, borderaxespad=0.35)
 
     fig.subplots_adjust(left=0.16, right=0.98, top=0.92, bottom=0.08, hspace=0.54)
     save(fig, "fig_tps_teaser")
@@ -586,14 +578,21 @@ def tab_lev():
     (OUT / "tab_lev.tex").write_text("\n".join(lines) + "\n")
 
 
-def tab_main(key="main_table", name="tab_main"):
-    """Table 1: main results, fixed configurations grouped by decode loops (accuracy on the items all rows share; bold:
-    best of each group; LaTeX rows from paper_numbers.json, main_table)."""
+def tab_main(key="main_table", name="tab_main", include_distilled=True):
+    """Table 1 / Appendix controls: fixed configurations grouped by decode loops (accuracy on the items all rows share;
+    bold: best of each group; LaTeX rows from paper_numbers.json, main_table).
+    With include_distilled=False, produces the pure Pareto main-body table (Original n/n, Training-free 4/n, LoopBridge 4/n);
+    with include_distilled=True, produces the full Appendix table including Distilled r16/r80 controls."""
     T = {r["bench"]: r for r in PN.get(key, [])}
     benches = list(T)
-    groups = [(1, ["native 1/1", "training-free 4/1", "LoRA-distilled 1/1", "distilled r80 1/1", "aligned adapter 4/1"]),
-              (2, ["native 2/2", "training-free 4/2", "LoRA-distilled 2/2", "distilled r80 2/2", "aligned adapter 4/2"]),
-              (4, ["native 4/4"])]   # fixed-depth LoRA moved to Appendix L; maps-frozen and one-cache rows in Table 2a
+    if include_distilled:
+        groups = [(1, ["native 1/1", "training-free 4/1", "LoRA-distilled 1/1", "distilled r80 1/1", "aligned adapter 4/1"]),
+                  (2, ["native 2/2", "training-free 4/2", "LoRA-distilled 2/2", "distilled r80 2/2", "aligned adapter 4/2"]),
+                  (4, ["native 4/4"])]
+    else:
+        groups = [(1, ["native 1/1", "training-free 4/1", "aligned adapter 4/1"]),
+                  (2, ["native 2/2", "training-free 4/2", "aligned adapter 4/2"]),
+                  (4, ["native 4/4"])]
     if name == "tab_main14":   # Ouro-1.4B: the one-decode-loop comparison of Section 5.7
         groups = [g for g in groups if g[0] != 2]
     show = {"native 1/1": (r"Original {\scriptsize(Ouro)}", "1/1"), "native 2/2": (r"Original {\scriptsize(Ouro)}", "2/2"), "native 4/4": (r"Original {\scriptsize(Ouro)}", "4/4"),
@@ -1159,7 +1158,7 @@ if __name__ == "__main__":
     # Zero-duplication figure set (Fig 1-3 + deduplicated appendix figures) + 16 generated tables
     fig_tps_teaser(); fig_time(); fig0(); fig_aligned(); fig_depth_main(); fig_tbatched(); fig_lev()
     fig_sametime(); fig_depth(); fig_equal(); fig_batched(); fig2()
-    tab_main(); tab_build(); tab_tokens(); tab_lr(); tab_time(); tab_prefilltrn(); tab_plateau(); tab_depthwide()
+    tab_main(include_distilled=False, name="tab_main_pareto"); tab_main(include_distilled=True, name="tab_main"); tab_build(); tab_tokens(); tab_lr(); tab_time(); tab_prefilltrn(); tab_plateau(); tab_depthwide()
     tab_depth14(); tab_aligned(); tab_repro(); tab_main("main_table_14", "tab_main14"); tab_equal("2.6B-T")
     tab_batched(); tab_tbatched(); tab_lev()
     for f in OUT.glob("tab_*.tex"):   # one name per benchmark in every table: BBH is 3-shot throughout (Appendix H)

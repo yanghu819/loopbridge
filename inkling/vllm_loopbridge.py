@@ -251,12 +251,14 @@ def _fold_request_kv_maps(
     prompt_len: int,
     pass_pairing: str = "tail",
     start_pos: int = 0,
+    write_to_shadow: bool = False,
 ) -> None:
     """Apply LoopBridge Cross-Pass Global-3 KV Fusion ONCE for a request right after its final prefill chunk.
 
     Operates over prompt token positions start_pos..prompt_len-1 via the request's physical block table,
-    so chunked prefill and suffix-only APC folding (start_pos = n_comp, never mutating cached prefix blocks)
-    work with 100% mathematical exactness for any prompt length (1..1M tokens) and zero CUDA Graph interference.
+    so chunked prefill, suffix-only APC folding, and Global-3 Dual-View Shadow (`write_to_shadow=True`,
+    keeping raw m-pass prefill KV untouched for clean multi-turn APC) work
+    with 100% exactness for any prompt length (1..1M tokens) and zero CUDA Graph interference.
     """
     if kv_bundle is None or n not in kv_bundle["k_loop"] or prompt_len <= 0 or start_pos >= prompt_len:
         return
@@ -301,11 +303,20 @@ def _fold_request_kv_maps(
         s0 = ((int(start_pos) + block_size - 1) // block_size) * block_size if start_pos > 0 else 0
         if s0 >= prompt_len:
             continue
+        paired_passes = _aligned_pass_indices(m, n, pass_pairing)
+        sh_dict = getattr(attn, "_lb_shadow_caches", None) if write_to_shadow else None
+        dst_k = {}
+        dst_v = {}
+        for j in paired_passes:
+            if sh_dict is not None and j in sh_dict:
+                dk, dv = attn._split_kv_cache(sh_dict[j])
+                dst_k[j], dst_v[j] = dk, dv
+            else:
+                dst_k[j], dst_v[j] = k_caches[j], v_caches[j]
         chunk_sz = 32768
         for c_start in range(s0, prompt_len, chunk_sz):
             c_end = min(prompt_len, c_start + chunk_sz)
             cb, co = blk[c_start:c_end], off[c_start:c_end]
-            paired_passes = _aligned_pass_indices(m, n, pass_pairing)
             if cross_pass:
                 k_src = [k_caches[p][cb, co].float() for p in range(m)]
                 v_src = [v_caches[p][cb, co].float() for p in range(m)]
@@ -323,16 +334,16 @@ def _fold_request_kv_maps(
                         v_out.add_(torch.einsum("nhi,hoi->nho", v_src[p], vd_loop[k_pass, idx, ps]))
                     out_pairs.append((j, k_out, v_out))
                 for j, k_out, v_out in out_pairs:
-                    k_caches[j][cb, co] = k_out.to(k_caches[j].dtype)
-                    v_caches[j][cb, co] = v_out.to(v_caches[j].dtype)
+                    dst_k[j][cb, co] = k_out.to(dst_k[j].dtype)
+                    dst_v[j][cb, co] = v_out.to(dst_v[j].dtype)
             else:
                 for k_pass, j in enumerate(paired_passes):
                     ks = k_caches[j][cb, co].float()
                     vs = v_caches[j][cb, co].float()
                     k_out = ks + torch.einsum("nhi,hoi->nho", ks, kd_loop[k_pass, idx])
                     v_out = vs + torch.einsum("nhi,hoi->nho", vs, vd_loop[k_pass, idx])
-                    k_caches[j][cb, co] = k_out.to(k_caches[j].dtype)
-                    v_caches[j][cb, co] = v_out.to(v_caches[j].dtype)
+                    dst_k[j][cb, co] = k_out.to(dst_k[j].dtype)
+                    dst_v[j][cb, co] = v_out.to(dst_v[j].dtype)
 
     # 2. Post-loop coda layers (e.g. L23 for Global-3)
     for idx, layer_id in enumerate(kv_bundle["post_layers"]):
@@ -341,6 +352,11 @@ def _fold_request_kv_maps(
         if p0_cache.numel() == 0:
             continue
         kc, vc = attn._split_kv_cache(p0_cache)
+        sh_dict = getattr(attn, "_lb_shadow_caches", None) if write_to_shadow else None
+        if sh_dict is not None and 0 in sh_dict:
+            dst_kc, dst_vc = attn._split_kv_cache(sh_dict[0])
+        else:
+            dst_kc, dst_vc = kc, vc
         block_size = kc.shape[1]
         bo = _get_blk_off(p0_name, block_size, kc.device)
         if bo is None:
@@ -357,8 +373,8 @@ def _fold_request_kv_maps(
             vs = vc[cb, co].float()
             k_out = ks + torch.einsum("nhi,hoi->nho", ks, kd_post[idx])
             v_out = vs + torch.einsum("nhi,hoi->nho", vs, vd_post[idx])
-            kc[cb, co] = k_out.to(kc.dtype)
-            vc[cb, co] = v_out.to(vc.dtype)
+            dst_kc[cb, co] = k_out.to(dst_kc.dtype)
+            dst_vc[cb, co] = v_out.to(dst_vc.dtype)
 
 
 def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
@@ -433,6 +449,18 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
 
     orig_attn_project = ink_attn_mod.Inkling2Attention._project
     orig_attn_forward = ink_attn_mod.Inkling2Attention.forward
+    orig_pass_cache = ink_attn_mod.Inkling2Attention._pass_cache
+
+    if mt_policy == "inc_exact":
+        def _patched_pass_cache(self, pass_idx: int) -> tuple[str, torch.Tensor]:
+            lname, raw_cache = orig_pass_cache(self, pass_idx)
+            if _state["decode_mode"] and hasattr(self, "_lb_shadow_caches"):
+                sh = self._lb_shadow_caches.get(pass_idx)
+                if sh is not None:
+                    return lname, sh
+            return lname, raw_cache
+
+        ink_attn_mod.Inkling2Attention._pass_cache = _patched_pass_cache
 
     def _patched_attn_project(self, x_q: torch.Tensor, x_k: torch.Tensor, x_v: torch.Tensor):
         if not _state["decode_mode"] or not hasattr(self, "_lb_qkvr_dec"):
@@ -649,15 +677,53 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
 
     ink_loop_mod.Inkling2LoopModel.forward = _patched_loop_forward
 
-    # --- 3. Patch vLLM V1 Scheduler to enforce strict phase separation ---
+    # --- 3. Patch vLLM V1 Scheduler & KVCacheCoordinator for strict phase separation ---
     # Guarantees decode tokens NEVER co-batch with prefill tokens (eliminating stale pass-0/1 KV holes
     # and enabling 100% pure-decode Blackwell CUDA Graph replay at any concurrency B=1..128).
-    # Across all multi-turn policies (`reprefill`, `d0`, `suffix_fold`), every prefill chunk runs m passes
-    # identically under both CUDA graphs and `--enforce-eager`, while decode steps run pure n-pass CUDA graphs;
-    # the policies differ purely in which prompt blocks receive in-place KV-bridge folding:
+    # Across all multi-turn policies (`reprefill`, `d0`, `suffix_fold`, `inc_clean`), every prefill chunk runs m
+    # passes identically under both CUDA graphs and `--enforce-eager`, while decode steps run pure n-pass CUDA graphs:
     #   - `reprefill`   (APC off): full m-pass prefill + fold [0..plen] on every turn.
     #   - `d0`          (APC on) : Turn-0 folds [0..plen]; Turn t>=1 writes unfolded m-pass KV on [n_comp..plen].
     #   - `suffix_fold` (APC on) : Turn-0 folds [0..plen]; Turn t>=1 folds block-aligned new blocks [n_comp..plen].
+    #   - `inc_clean`   (APC on) : Policy I-clean (0 extra VRAM) — NEVER caches shallow n-pass decode blocks in APC;
+    #                              only caches full m-pass prefill blocks <= (num_prompt_tokens // lcm_bs) * lcm_bs,
+    #                              so Turn t+1 hits 100% clean m-pass prefix [0..clean_cap), recomputes ONLY
+    #                              [clean_cap..plen_{t+1}) (<=63 tail + prev assistant + new tool obs) at full m passes,
+    #                              and applies suffix-only KV fold ONCE on [clean_cap..plen_{t+1}).
+    if mt_policy in ("inc_clean", "inc_exact"):
+        import math
+        from vllm.v1.core import kv_cache_coordinator as kv_coord_mod
+
+        orig_coord_cache = kv_coord_mod.KVCacheCoordinator.cache_blocks
+
+        def _patched_coord_cache(self, request, num_computed_tokens: int) -> None:
+            plen = int(request.num_prompt_tokens)
+            # Cache strictly ONCE at exact m-pass prefill completion (never mid-chunk < plen, never during decode > plen)
+            if int(num_computed_tokens) != plen:
+                return
+            lcm_bs = 1
+            for mgr in self.single_type_managers:
+                lcm_bs = math.lcm(lcm_bs, int(mgr.block_size))
+            clean_cap = (plen // lcm_bs) * lcm_bs
+            return orig_coord_cache(self, request, clean_cap)
+
+        kv_coord_mod.KVCacheCoordinator.cache_blocks = _patched_coord_cache
+        # Also block decode-crossed boundary caching on request free (e.g. Mamba/SConv cache_blocks_on_free),
+        # which would otherwise cache shallow n-pass decode states (and uninitialized skipped-pass states for n<m).
+        from vllm.v1.core import single_type_kv_cache_manager as st_mgr_mod
+        def _disable_on_free(cls):
+            if "cache_blocks_on_free" in cls.__dict__:
+                cls.cache_blocks_on_free = lambda self, request: None
+            for sub in cls.__subclasses__():
+                _disable_on_free(sub)
+        _disable_on_free(st_mgr_mod.SingleTypeKVCacheManager)
+        mode_desc = (
+            "Policy I-exact (Global-3 Dual-View Shadow: untouched raw prefill KV + clean-boundary APC)"
+            if mt_policy == "inc_exact"
+            else "Policy I-clean (clean-boundary APC: caching only full m-pass prefill blocks + suffix KV fold)"
+        )
+        print(f"[LoopBridge-vLLM] Active {mode_desc}", flush=True)
+
     from vllm.v1.core.sched import scheduler as sched_mod
 
     orig_schedule = sched_mod.Scheduler.schedule
@@ -734,6 +800,59 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
             self._lb_req_should_fold = {}
             self._lb_req_fold_start = {}
             self._lb_layer_to_gid = None
+            self._lb_shadows_init = False
+
+        # Policy I-exact: allocate static Global-3 Decode Shadow buffers ONCE right after vLLM allocates
+        # KV cache and BEFORE decode CUDA Graph capture so CUDA Graphs bind directly to static shadow pointers.
+        if mt_policy == "inc_exact" and (not is_profile) and (not self._lb_shadows_init):
+            inner_m = getattr(self.model, "model", self.model)
+            kv_b = getattr(inner_m, "_lb_kv_bundle", None)
+            if kv_b is not None:
+                sample_lid = (kv_b["loop_layers"] or kv_b["post_layers"])[0]
+                _, sample_pc = orig_pass_cache(inner_m.layers[sample_lid].attn, 0)
+                if sample_pc.numel() > 0:
+                    paired_p = _aligned_pass_indices(
+                        inner_m._lb_m, inner_m._lb_n, getattr(inner_m, "_lb_pass_pairing", "tail")
+                    )
+                    sh_bytes = 0
+                    n_bufs = 0
+                    for lid in kv_b["loop_layers"]:
+                        attn_m = inner_m.layers[lid].attn
+                        attn_m._lb_shadow_caches = {}
+                        for j in paired_p:
+                            _, raw_pc = orig_pass_cache(attn_m, j)
+                            if raw_pc.numel() > 0:
+                                sh = torch.empty_like(raw_pc)
+                                attn_m._lb_shadow_caches[j] = sh
+                                sh_bytes += sh.numel() * sh.element_size()
+                                n_bufs += 1
+                    for lid in kv_b["post_layers"]:
+                        attn_m = inner_m.layers[lid].attn
+                        attn_m._lb_shadow_caches = {}
+                        _, raw_pc = orig_pass_cache(attn_m, 0)
+                        if raw_pc.numel() > 0:
+                            sh = torch.empty_like(raw_pc)
+                            attn_m._lb_shadow_caches[0] = sh
+                            sh_bytes += sh.numel() * sh.element_size()
+                            n_bufs += 1
+                    tot_kv_bytes = 0
+                    for lyr in inner_m.layers:
+                        a_m = lyr.attn
+                        if a_m.kv_cache.numel() > 0:
+                            tot_kv_bytes += a_m.kv_cache.numel() * a_m.kv_cache.element_size()
+                        for pc_mod in getattr(a_m, "pass_caches", []):
+                            if pc_mod.kv_cache.numel() > 0:
+                                tot_kv_bytes += pc_mod.kv_cache.numel() * pc_mod.kv_cache.element_size()
+                    pct = 100.0 * sh_bytes / max(1, tot_kv_bytes)
+                    print(
+                        f"[LoopBridge-vLLM] Policy I-exact Global-3 Shadow allocated: "
+                        f"{sh_bytes / (1024**3):.2f} GiB ({pct:.1f}% of {tot_kv_bytes / (1024**3):.2f} GiB raw KV cache, "
+                        f"{n_bufs} global pass buffers across layers {kv_b['loop_layers'] + kv_b['post_layers']})",
+                        flush=True,
+                    )
+                    self._lb_shadows_init = True
+            else:
+                self._lb_shadows_init = True
 
         completed_prefills: list[tuple[str, int, int]] = []
         if dummy_run:
@@ -760,7 +879,7 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                 if mt_policy == "d0":
                     self._lb_req_should_fold[rid] = (n_comp == 0)
                     self._lb_req_fold_start[rid] = 0
-                elif mt_policy == "suffix_fold":
+                elif mt_policy in ("suffix_fold", "inc_clean", "inc_exact"):
                     self._lb_req_should_fold[rid] = True
                     self._lb_req_fold_start[rid] = n_comp
                 else:
@@ -838,6 +957,7 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                             plen,
                             pass_pairing=getattr(inner, "_lb_pass_pairing", "tail"),
                             start_pos=fstart,
+                            write_to_shadow=(mt_policy == "inc_exact"),
                         )
         return ret
 
@@ -876,8 +996,8 @@ def main() -> None:
                        help="Override pass pairing (defaults to checkpoint system_config or 'tail')")
     p_srv.add_argument("--enable-prefix-caching", action="store_true",
                        help="Enable vLLM Automatic Prefix Caching (APC) for multi-turn serving")
-    p_srv.add_argument("--multi-turn-policy", choices=("reprefill", "d0", "suffix_fold"), default="reprefill",
-                       help="Multi-turn policy: 'reprefill' (full m-pass re-prefill, APC off), 'd0' (Turn-0 fold + APC incremental m-pass continuation), or 'suffix_fold' (APC incremental m-pass + suffix-only KV fold)")
+    p_srv.add_argument("--multi-turn-policy", choices=("reprefill", "d0", "suffix_fold", "inc_clean", "inc_exact"), default="reprefill",
+                       help="Multi-turn policy: 'reprefill' (full m-pass re-prefill, APC off), 'd0' (Turn-0 fold + APC incremental), 'suffix_fold' (APC incremental + suffix-only fold), 'inc_clean' (clean-boundary APC + in-place suffix fold), or 'inc_exact' (Policy I-exact: Global-3 Dual-View Shadow + clean-boundary APC, keeping raw m-pass prefix caches untouched at O(T) APC speed)")
     p_srv.add_argument("--port", type=int, default=8000)
     p_srv.add_argument("--max-model-len", type=int, default=196608)
     p_srv.add_argument("--gpu-memory-utilization", type=float, default=0.90)
@@ -891,7 +1011,14 @@ def main() -> None:
         return
 
     assert args.m >= args.n, f"LoopBridge requires m >= n (got m={args.m}, n={args.n})"
-    use_apc = bool(args.enable_prefix_caching or args.multi_turn_policy in ("d0", "suffix_fold"))
+    use_apc = bool(args.enable_prefix_caching or args.multi_turn_policy in ("d0", "suffix_fold", "inc_clean", "inc_exact"))
+    # Policy I-exact disables extensible-kv-cache virtual over-reservation and sizes gpu_util for
+    # exact physical shadow allocation: (2n+1) Global shadow buffers out of ~(2m+2) KV pool units.
+    if args.multi_turn_policy == "inc_exact":
+        safe_util = round(0.08 + 0.74 / (1.0 + (2 * args.n + 1) / (2 * args.m + 2)), 2)
+        gpu_util = min(args.gpu_memory_utilization, safe_util)
+    else:
+        gpu_util = args.gpu_memory_utilization
     cfg = {
         "mode": args.mode,
         "m": args.m,
@@ -918,7 +1045,7 @@ def main() -> None:
         "--max-model-len",
         str(args.max_model_len),
         "--gpu-memory-utilization",
-        str(args.gpu_memory_utilization),
+        str(gpu_util),
     ]
     if args.mode == "distilled" or args.m != 3:
         passes = args.n if args.mode == "distilled" else args.m
@@ -942,6 +1069,8 @@ def main() -> None:
         "--max-num-batched-tokens",
         "16384",
     ]
+    if args.multi_turn_policy == "inc_exact":
+        cmd += ["--no-enable-extensible-kv-cache"]
     if args.extra_args:
         cmd += args.extra_args
 

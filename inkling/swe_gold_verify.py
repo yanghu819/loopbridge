@@ -19,6 +19,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -128,7 +129,7 @@ def _apply_git_patch(workdir: Path, patch_text: str) -> tuple[bool, str]:
             ["git", "apply", "--reject", "--whitespace=fix", str(pfile)],
             ["patch", "--batch", "--fuzz=5", "-p1", "-i", str(pfile)],
         ):
-            r = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=30)
+            r = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, errors="replace", timeout=30)
             if r.returncode == 0:
                 return True, ""
         return False, (r.stderr or r.stdout)[-500:]
@@ -137,6 +138,19 @@ def _apply_git_patch(workdir: Path, patch_text: str) -> tuple[bool, str]:
 
 
 def create_isolated_repo_sandbox(instance: dict, repos_root: Path, sandbox_dir: Path) -> Path:
+    """Checkout exact `base_commit` from local bare mirror with 3x transient retry."""
+    last_err: Exception | None = None
+    for attempt in range(3):
+        try:
+            return _create_isolated_repo_sandbox_once(instance, repos_root, sandbox_dir)
+        except Exception as e:
+            last_err = e
+            time.sleep(0.5 * (attempt + 1))
+    assert last_err is not None
+    raise last_err
+
+
+def _create_isolated_repo_sandbox_once(instance: dict, repos_root: Path, sandbox_dir: Path) -> Path:
     """Checkout exact `base_commit` from local bare mirror into `sandbox_dir` with zero future-commit leakage."""
     safe = instance["repo"].replace("/", "__")
     bare = repos_root / f"{safe}.git"
@@ -149,11 +163,13 @@ def create_isolated_repo_sandbox(instance: dict, repos_root: Path, sandbox_dir: 
     env["GIT_CONFIG_COUNT"] = "1"
     env["GIT_CONFIG_KEY_0"] = "safe.directory"
     env["GIT_CONFIG_VALUE_0"] = "*"
+    env["GIT_CONFIG_GLOBAL"] = str(sandbox_dir.parent / ".empty_gitconfig")
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
     subprocess.run(["git", "init", "-q"], cwd=sandbox_dir, env=env, check=True, capture_output=True, timeout=30)
     # Fetch ONLY the single base_commit (works for both full and shallow bare mirrors, leaks 0 future history!)
     r = subprocess.run(
         ["git", "fetch", "-q", "--depth=1", str(bare), instance["base_commit"]],
-        cwd=sandbox_dir, env=env, capture_output=True, text=True, timeout=60,
+        cwd=sandbox_dir, env=env, capture_output=True, text=True, errors="replace", timeout=60,
     )
     if r.returncode != 0:
         # Fallback: copy/clone local objects when bare repo doesn't advertise commit directly
@@ -239,20 +255,31 @@ def grade_patch_official(
         env["TQDM_DISABLE"] = "1"
 
         t0 = time.perf_counter()
+        proc = subprocess.Popen(
+            cmd,
+            cwd=repo_dir,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+            start_new_session=True,
+        )
         try:
-            proc = subprocess.run(
-                cmd,
-                cwd=repo_dir,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=timeout_s,
-            )
-            combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
+            out, _ = proc.communicate(timeout=timeout_s)
+            combined = out or ""
             timed_out = False
             rc = proc.returncode
-        except subprocess.TimeoutExpired as te:
-            combined = ((te.stdout or b"").decode(errors="ignore") if isinstance(te.stdout, bytes) else (te.stdout or ""))
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            try:
+                out, _ = proc.communicate(timeout=5)
+            except Exception:
+                out = ""
+            combined = out or ""
             timed_out = True
             rc = -1
         elapsed = time.perf_counter() - t0

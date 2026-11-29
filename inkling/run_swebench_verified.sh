@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+ulimit -n 65536 2>/dev/null || ulimit -n 16384 2>/dev/null || true
 export PYTHONPATH=/dev/shm/inkling/code
 export TOKENIZERS_PARALLELISM=false
 export HF_HUB_OFFLINE=1
