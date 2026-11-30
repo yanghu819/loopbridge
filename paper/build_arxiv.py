@@ -73,6 +73,10 @@ def plain(t):
     t = re.sub(r"\$([0-9.]+)\$--\$([0-9.]+)\\times\$", r"\1-\2x", t)
     t = re.sub(r"\$(\d)\\times(\d)\$", r"\1x\2", t)
     t = re.sub(r"\\(?:emph|texttt)\{([^}]*)\}", r"\1", t)
+    t = re.sub(r"\$([+-]?[0-9.]+)\^\{\\ast\}\$", r"\1*", t)
+    t = re.sub(r"\$([+-]?[0-9.]+)\^\\ast\$", r"\1*", t)
+    t = re.sub(r"\$([<>])([0-9.]+)\\%\$", r"\1\2%", t)
+    t = re.sub(r"\$([+-]?[0-9.]+)\\%\$", r"\1%", t)
     t = re.sub(r"\$([+-]?[0-9.]+)\$", r"\1", t)
     t = re.sub(r"\$([a-z]/[a-z])\$", r"\1", t)
     t = re.sub(r"\$([a-z])\$", r"\1", t)
@@ -81,8 +85,8 @@ def plain(t):
     t = re.sub(r"\$([a-z])\s*\{?\\le\}?\s*([a-z0-9]+)\$", r"\1 <= \2", t)
     t = re.sub(r"\$([a-z])\s*\{?([<>=])\}?\s*10\^\{([^}]+)\}\$", r"\1 \2 10^\3", t)
     t = re.sub(r"\$([A-Za-z])\s*\{?([<>=])\}?\s*([A-Za-z0-9.]+)\$", r"\1 \2 \3", t)   # $n<m$, $r{=}0$, $N{=}830$
-    t = t.replace(r"$\tau^2$", "tau^2").replace(r"\#", "#")
-    t = t.replace(r"vs.\ ", "vs. ").replace("\\%", "%")
+    t = t.replace(r"$\tau^2$", "tau^2").replace(r"\#", "#").replace(r"\_", "_")
+    t = re.sub(r"vs\.\\\s+", "vs. ", t).replace("\\%", "%")
     t = t.replace("---", " - ").replace("--", "-").replace("~", " ")
     assert "\\" not in t and "$" not in t, t
     return " ".join(t.split()) + f" Code: {URL}"

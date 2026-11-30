@@ -1,6 +1,6 @@
 """Generate light & dark horizontal 1x2 README hero charts matching Figure 1 of the paper directly from archived JSONs:
   (a) Ouro-2.6B 11-Benchmark Average across all 16 (m, n) prefill/decode pairs + Overall TPS under n=1..4,
-  (b) 10x scale-up to 26.4B Thinking Machines Inkling-2 (TML-d24-varloop in vLLM, 5 benchmarks to 1M).
+  (b) 10x scale-up to 26.4B Thinking Machines Inkling-2 (TML-d24-varloop, Official top_p=1.0 avg@4 + 1xB300 decode).
 
 usage: uv run --with numpy --with matplotlib python docs/assets/make_teaser.py
 """
@@ -113,46 +113,59 @@ def draw(theme):
     for t in leg0.get_texts():
         t.set_color(c["ink"])
 
-    # --- Panel (b): 26.4B Inkling-2 Sparse-MoE (vLLM, 5 Benchmarks to 1M) ---
-    nat4 = INKL["nat4"]
-    nx4, ny4 = [p[0] for p in nat4], [p[1] for p in nat4]
-    x11, y11 = INKL["orig_11"]
-    x43, y43, _ = INKL["lb_43"]
-    x42, y42, _ = INKL["lb_42"]
-    x31, y31, _ = INKL["lb_31"]
+    # --- Panel (b): 26.4B Inkling-2 (TML-d24-varloop, Official top_p=1.0 avg@4 + 1xB300 128K decode) ---
+    nat = INKL["nat"]
+    lb = INKL["lb"]
+    nx, ny = [p[0] for p in nat], [p[1] for p in nat]
+    lx, ly = [p[0] for p in lb], [p[1] for p in lb]
 
-    ax1.plot(nx4 + [x11], ny4 + [y11], "--", color=c["nat_light"], lw=1.35, zorder=1)
-    ax1.scatter(nx4 + [x11], ny4 + [y11], s=36, color=c["nat"], edgecolor=c["bg"], lw=0.6, zorder=3, label="Original n/n (tied)")
-    ax1.axhline(ny4[0], color=c["nat_light"], lw=0.7, ls=":", alpha=0.75, zorder=0)
-    for x, y, lab in nat4:
-        ox, oy = {"4/4": (0, -12.0), "3/3": (-4, -12.0), "2/2": (-9, -11.0)}[lab]
-        ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=7.4, color=c["nat"], ha="center")
-    ax1.annotate("1/1 (@1)", (x11, y11), xytext=(-7.0, -1.5), textcoords="offset points", fontsize=7.0, color=c["nat"], ha="right", va="center")
+    ax1.plot(nx, ny, "--", color=c["nat_light"], lw=1.35, zorder=1)
+    ax1.scatter(nx, ny, s=36, color=c["nat"], edgecolor=c["bg"], lw=0.6, zorder=3, label="Original n/n (tied)")
+    ax1.axhline(ny[0], color=c["nat_light"], lw=0.7, ls=":", alpha=0.75, zorder=0)
 
-    ax1.plot([x43, x42, x31], [y43, y42, y31], "-", color=c["ours"], lw=1.9, zorder=3)
-    ax1.scatter([x43, x42, x31], [y43, y42, y31], marker="s", s=44, color=c["ours"], edgecolor=c["bg"], lw=0.6, zorder=5, label="LoopBridge m/n (ours)")
+    nat_offs = {"4/4": (0, -12.0), "3/3": (-4, 7.5), "2/2": (-9, -11.5), "1/1": (-8, -1.5)}
+    for x, y, lab in nat:
+        ox, oy = nat_offs[lab]
+        ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=7.4, color=c["nat"],
+                     ha="right" if lab == "1/1" else "center")
 
-    ax1.annotate("", xy=(x42, y42 - 1.4), xytext=(nx4[2], ny4[2] + 1.4),
+    ax1.plot(lx, ly, "-", color=c["ours"], lw=1.9, zorder=3)
+    ax1.scatter(lx, ly, marker="s", s=44, color=c["ours"], edgecolor=c["bg"], lw=0.6, zorder=5, label="LoopBridge m/n (ours)")
+
+    ax1.annotate("", xy=(lx[1], ly[1] - 1.4), xytext=(nx[2], ny[2] + 1.4),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.1, mutation_scale=8.5), zorder=4)
-    ax1.annotate("", xy=(x31, y31 - 1.4), xytext=(x11, y11 + 1.4),
+    ax1.annotate("", xy=(lx[2], ly[2] - 1.6), xytext=(nx[3] + 0.12, ny[3] + 1.6),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.1, mutation_scale=8.5), zorder=4)
 
-    rec43 = 100.0 * y43 / ny4[0]
-    ax1.annotate(f"4/3: {y43:.1f}% ({rec43:.0f}% of 4/4)", (x43, y43), xytext=(10, 10.0), textcoords="offset points",
-                 fontsize=7.3, color=c["ours"], fontweight="bold", ha="left", va="bottom",
-                 arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.65, shrinkA=0, shrinkB=3.5))
-    ax1.annotate(f"4/2: {y42:.1f}% (+{y42 - ny4[2]:.1f} vs 2/2)\n{INKL['e2e_42_vs_44']:.1f}× E2E throughput",
-                 (x42, y42), xytext=(11, 4.5), textcoords="offset points", fontsize=7.1, color=c["ours"],
-                 fontweight="bold", ha="left", va="center", linespacing=1.15)
-    ax1.annotate(f"3/1: {y31:.1f}%\n(+{y31 - y11:.1f} vs 1/1)", (x31, y31), xytext=(10, 10.0), textcoords="offset points",
-                 fontsize=7.1, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
-                 zorder=6)
+    ax1.annotate(
+        f"4/3 (r=0): {ly[0]:.1f}%",
+        (lx[0], ly[0]), xytext=(-4, -20.0), textcoords="offset points",
+        fontsize=7.0, color=c["ours"], fontweight="bold", ha="center", va="top",
+        arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0),
+    )
+    ax1.annotate(
+        f"4/2: {ly[1]:.1f}% (+{ly[1] - ny[2]:.1f}* vs 2/2)\n{lx[1]:.2f}× decode speed",
+        (lx[1], ly[1]), xytext=(14, 14.0), textcoords="offset points",
+        fontsize=7.0, color=c["ours"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.90, pad=0.25),
+        arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0),
+        zorder=6,
+    )
+    ax1.annotate(
+        f"4/1: {ly[2]:.1f}%\n(+{ly[2] - ny[3]:.1f}* vs 1/1, {lx[2]:.2f}×)",
+        (lx[2], ly[2]), xytext=(26, 17.5), textcoords="offset points",
+        fontsize=7.0, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.90, pad=0.25),
+        arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0),
+        zorder=6,
+    )
 
-    ax1.set_title("(b) 26.4B Inkling-2 Sparse-MoE (vLLM, 5 Benches to 1M)", fontsize=8.8, color=c["ink"], fontweight="bold", loc="left", pad=8.0)
-    ax1.set_xlabel("Overall E2E throughput (k tokens/s, 1× B300)", fontsize=8.0, color=c["ink"], labelpad=4.0)
-    ax1.set_ylabel("5-bench avg (%)", fontsize=8.2, color=c["ink"])
-    ax1.set_xlim(1.65, 5.18); ax1.set_ylim(36.0, 86.0)
-    ax1.set_xticks([2.0, 2.5, 3.0, 3.5, 4.0, 4.5])
+    ax1.set_title("(b) 26.4B Inkling-2 (Official top_p=1.0, avg@4)", fontsize=8.8, color=c["ink"], fontweight="bold", loc="left", pad=8.0)
+    ax1.set_xlabel("128K decode speedup vs. Original 4/4 (1× B300)", fontsize=8.0, color=c["ink"], labelpad=4.0)
+    ax1.set_ylabel("3-bench avg (%)", fontsize=8.2, color=c["ink"])
+    ax1.set_xlim(0.88, 3.22); ax1.set_ylim(31.0, 91.5)
+    ax1.set_xticks([1.0, 1.5, 2.0, 2.5, 3.0])
+    ax1.set_xticklabels(["1.0×", "1.5×", "2.0×", "2.5×", "3.0×"])
     ax1.set_yticks([40, 50, 60, 70, 80])
     ax1.grid(color=c["grid"], lw=0.6); ax1.set_axisbelow(True)
     ax1.tick_params(labelsize=7.5)

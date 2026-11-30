@@ -83,58 +83,35 @@ def legend(fig, ours, labels, y=1.1, native="Original n/n (tied)", ncol=3, ours_
 def _load_inkling_teaser_data():
     """Load verified 26.4B Inkling-2 numbers dynamically from inkling/results/ (zero hardcoding)."""
     ires = ROOT.parent / "inkling" / "results"
-    ea4 = json.loads((ires / "eval_official_exact_avg4.json").read_text())
-    eo = json.loads((ires / "eval_official_exact.json").read_text())
-    ev3 = json.loads((ires / "eval_vllm_official_v3.json").read_text())
-    elcb = json.loads((ires / "eval_vllm_lcb_fixed_v3.json").read_text())
-    evl = json.loads((ires / "eval_vllm_varloop.json").read_text())
-    bks = ["gpqa_diamond_high", "livecodebench_v6_high", "mrcr_8n_256k_512k", "graphwalks_bfs_256k", "longbench_v2_1m"]
+    topp1 = json.loads((ires / "eval_official_align_topp1.json").read_text())["arms"]
+    hero = json.loads((ires / "eval_b300_systems_hero.json").read_text())["arms"]
+    bks = ["gpqa_diamond_high", "graphwalks_bfs_256k", "mrcr_8n_256k_512k"]
 
-    def m5(src, arm):
-        return float(np.mean([100.0 * src[arm][b]["score"] for b in bks]))
+    def m3(arm):
+        return float(np.mean([topp1[arm][b]["score_pct"] for b in bks]))
 
-    def m5_mix(arm, fb_v3=None, fb_lcb=None, fb_vl=None):
-        vals = []
-        for b in bks:
-            if arm in eo and b in eo[arm]:
-                vals.append(100.0 * eo[arm][b]["score"])
-            elif b == "livecodebench_v6_high" and fb_lcb and fb_lcb in elcb:
-                vals.append(100.0 * elcb[fb_lcb][b]["score"])
-            elif fb_v3 and fb_v3 in ev3 and b in ev3[fb_v3]:
-                vals.append(100.0 * ev3[fb_v3][b]["score"])
-            else:
-                vals.append(100.0 * evl[fb_vl][b]["score"])
-        return float(np.mean(vals))
+    def tpot_128k(arm):
+        r = next(x for x in hero[arm]["matrix_b_reasoning_2k"] if x["prompt_len"] == 131072)
+        return float(r["tpot_mean_ms"])
 
-    def e2e_cot(arm):
-        rows = json.loads((ires / f"vllm_sse_vl_vl_{arm}_short.json").read_text())["results"]
-        r = next(x for x in rows if (x["L"], x["B"], x["gen_len"]) == (512, 16, 1024))
-        return r["agg_e2e_tok_s"] / 1000.0
+    t44 = tpot_128k("vl_orig_4_4")
 
-    def dec_256k(arm):
-        rows = json.loads((ires / f"vllm_sse_vl_vl_{arm}_long.json").read_text())["results"]
-        r = next(x for x in rows if (x["L"], x["B"], x["gen_len"]) == (262144, 2, 512))
-        return r["agg_decode_tok_s"]
+    def dec_spd(arm):
+        return t44 / tpot_128k(arm)
 
-    d44 = dec_256k("orig_4_4")
     return {
-        "nat4": [(e2e_cot(t), m5(ea4, k), lab) for t, k, lab in (
-            ("orig_4_4", "vl_native_4_4", "4/4"),
-            ("orig_3_3", "vl_native_3_3", "3/3"),
-            ("orig_2_2", "vl_native_2_2", "2/2"),
-        )],
-        "orig_11": (e2e_cot("orig_1_1"), m5_mix("vl_native_1_1", fb_vl="vl_native_1_1")),
-        "dist_11": (e2e_cot("orig_1_1"), m5(ea4, "vl_distilled_1_1_24m")),
-        "lb_43": (e2e_cot("lb_4_3_kvonly_12m"), m5(ea4, "vl_lb_4_3_kvonly_12m"), dec_256k("lb_4_3_kvonly_12m") / d44),
-        "lb_42": (e2e_cot("lb_4_2_kvonly_12m"), m5(ea4, "vl_lb_4_2_kvonly_12m"), dec_256k("lb_4_2_kvonly_12m") / d44),
-        "lb_31": (e2e_cot("lb_3_1_24m"), m5(ea4, "vl_lb_3_1_24m"), dec_256k("lb_3_1_24m") / d44),
-        "tf_43": (e2e_cot("tf_4_3_anchored"), m5(ea4, "vl_tf_4_3_anchored")),
-        "tf_42": (e2e_cot("tf_4_2_anchored"), m5(ea4, "vl_tf_4_2_tail")),
-        "e2e_42_vs_44": e2e_cot("lb_4_2_kvonly_12m") / e2e_cot("orig_4_4"),
-        "mrcr_gain_42": 100.0 * (ea4["vl_lb_4_2_kvonly_12m"]["mrcr_8n_256k_512k"]["score"] - ea4["vl_native_2_2"]["mrcr_8n_256k_512k"]["score"]),
-        "mini_tf": m5_mix("mini_tf_3_2_anchored"),
-        "mini_dist": m5(ea4, "mini_distilled_2_2_v3"),
-        "mini_lb": m5(ea4, "mini_lb_3_2_24m"),
+        "nat": [
+            (dec_spd("vl_orig_4_4"), m3("vl_orig_4_4"), "4/4"),
+            (dec_spd("vl_orig_3_3"), m3("vl_orig_3_3"), "3/3"),
+            (dec_spd("vl_orig_2_2"), m3("vl_orig_2_2"), "2/2"),
+            (dec_spd("vl_orig_1_1"), m3("vl_orig_1_1"), "1/1"),
+        ],
+        "lb": [
+            (dec_spd("vl_lb_4_3_kv"), m3("vl_lb_4_3_kvonly"), "4/3"),
+            (dec_spd("vl_lb_4_2_onpolicy"), m3("vl_lb_4_2_onpolicy"), "4/2"),
+            (dec_spd("vl_lb_4_1"), m3("vl_lb_4_1"), "4/1"),
+        ],
+        "lb_42_kv": (dec_spd("vl_lb_4_2_kv"), m3("vl_lb_4_2_kvonly")),
     }
 
 
@@ -142,8 +119,8 @@ def fig_tps_teaser():
     """Figure 1 (Page-1 Hero): Two spacious, zero-jargon panels spanning 10x in scale:
     Top (a): Ouro-2.6B 11-Benchmark Average across all 16 (m, n) prefill/decode pairs (promoted from old Fig 3),
              with measured overall end-to-end throughput (tok/s, batch 1, 1x B300) displayed cleanly under n=1..4.
-    Bottom (b): 10x scale-up to 26.4B Thinking Machines Inkling-2 (TML-d24-varloop in vLLM, 5 benchmarks to 1M):
-                ultra-clean 3-series Pareto frontier (LoopBridge vs. Original n/n vs. Distilled 1/1)."""
+    Bottom (b): 10x scale-up to 26.4B Thinking Machines Inkling-2 (TML-d24-varloop in vLLM, official top_p=1.0
+                3-benchmark avg@4: GPQA, GraphWalks 256K, MRCR 512K): pure 2-series Pareto frontier (LoopBridge vs. Original n/n)."""
     rows = PN.get("aligned_cells", [])
     if not rows:
         return drop("fig_tps_teaser")
@@ -239,67 +216,68 @@ def fig_tps_teaser():
     )
 
     # =========================================================================
-    # Panel (b): 26.4B Inkling-2 (TML-d24-varloop in vLLM, 5 Benchmarks to 1M)
+    # Panel (b): 26.4B Inkling-2 (TML-d24-varloop, Official top_p=1.0, avg@4)
     # Pure 2-series Pareto frontier: Original n/n (grey) vs. LoopBridge m/n (orange)!
-    # ZERO Distilled clutter in main paper (all KD controls live in Appendix).
     # =========================================================================
-    nat4 = INKL["nat4"]
-    nx4, ny4 = [p[0] for p in nat4], [p[1] for p in nat4]
-    x11, y11 = INKL["orig_11"]
-    x43, y43, _ = INKL["lb_43"]
-    x42, y42, _ = INKL["lb_42"]
-    x31, y31, _ = INKL["lb_31"]
+    nat = INKL["nat"]
+    lb = INKL["lb"]
+    nx, ny = [p[0] for p in nat], [p[1] for p in nat]
+    lx, ly = [p[0] for p in lb], [p[1] for p in lb]
 
-    ax1.plot(nx4 + [x11], ny4 + [y11], "--", color=NAT_LIGHT, lw=1.2, zorder=1)
-    ax1.scatter(nx4 + [x11], ny4 + [y11], s=27, color=NAT, edgecolor="white", lw=0.5, zorder=3, label="Original n/n (tied)")
-    ax1.axhline(ny4[0], color=NAT_LIGHT, lw=0.65, ls=":", alpha=0.75, zorder=0)
+    ax1.plot(nx, ny, "--", color=NAT_LIGHT, lw=1.25, zorder=1)
+    ax1.scatter(nx, ny, s=28, color=NAT, edgecolor="white", lw=0.5, zorder=3, label="Original n/n (tied)")
+    ax1.axhline(ny[0], color=NAT_LIGHT, lw=0.65, ls=":", alpha=0.75, zorder=0)
 
-    nat_offs = {"4/4": (0, -10.5), "3/3": (-4, -10.5), "2/2": (-8, -9.5)}
-    for x, y, lab in nat4:
+    nat_offs = {"4/4": (0, -10.5), "3/3": (-4, 6.5), "2/2": (-8, -10.5), "1/1": (-7, -2.0)}
+    for x, y, lab in nat:
         ox, oy = nat_offs[lab]
-        ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=6.3, color=NAT, ha="center")
-    ax1.annotate("1/1 (@1)", (x11, y11), xytext=(-6.0, -1.5), textcoords="offset points", fontsize=6.0, color=NAT, ha="right", va="center")
+        ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=6.2, color=NAT, ha="right" if lab == "1/1" else "center")
 
-    # Ours LoopBridge (4/3, 4/2, 3/1)
-    ax1.plot([x43, x42, x31], [y43, y42, y31], "-", color=OURS, lw=1.75, zorder=3)
-    ax1.scatter([x43, x42, x31], [y43, y42, y31], marker="s", s=35, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge m/n (ours)")
+    # Ours LoopBridge (4/3, 4/2, 4/1)
+    ax1.plot(lx, ly, "-", color=OURS, lw=1.80, zorder=3)
+    ax1.scatter(lx, ly, marker="s", s=36, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge m/n (ours)")
 
     # Crisp vertical gain arrows directly from Original n/n
-    ax1.annotate("", xy=(x42, y42 - 1.3), xytext=(nx4[2], ny4[2] + 1.3),
+    ax1.annotate("", xy=(lx[1], ly[1] - 1.4), xytext=(nx[2], ny[2] + 1.4),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
-    ax1.annotate("", xy=(x31, y31 - 1.3), xytext=(x11, y11 + 1.3),
+    ax1.annotate("", xy=(lx[2], ly[2] - 1.6), xytext=(nx[3] + 0.12, ny[3] + 1.6),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
 
-    rec43 = 100.0 * y43 / ny4[0]
     ax1.annotate(
-        f"4/3: {y43:.1f}% ({rec43:.0f}% of 4/4)",
-        (x43, y43), xytext=(8, 8.5), textcoords="offset points",
-        fontsize=6.1, color=OURS, fontweight="bold", ha="left", va="bottom",
-        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.55, shrinkA=0, shrinkB=3.0),
+        f"4/3 (r=0): {ly[0]:.1f}%",
+        (lx[0], ly[0]), xytext=(-4, -18.5), textcoords="offset points",
+        fontsize=5.8, color=OURS, fontweight="bold", ha="center", va="top",
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.45, shrinkA=0, shrinkB=2.8),
     )
     ax1.annotate(
-        f"4/2: {y42:.1f}% (+{y42 - ny4[2]:.1f} vs 2/2)\n{INKL['e2e_42_vs_44']:.1f}× E2E throughput",
-        (x42, y42), xytext=(9, 4.0), textcoords="offset points",
-        fontsize=5.95, color=OURS, fontweight="bold", ha="left", va="center", linespacing=1.12,
+        f"4/2: {ly[1]:.1f}% (+{ly[1] - ny[2]:.1f}* vs 2/2)\n{lx[1]:.2f}× decode speed",
+        (lx[1], ly[1]), xytext=(12, 13.5), textcoords="offset points",
+        fontsize=5.75, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.10,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.20),
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.45, shrinkA=0, shrinkB=2.8),
+        zorder=6,
     )
     ax1.annotate(
-        f"3/1: {y31:.1f}%\n(+{y31 - y11:.1f} vs 1/1)",
-        (x31, y31), xytext=(8, 8.5), textcoords="offset points",
-        fontsize=5.95, color=OURS, fontweight="bold", ha="center", va="bottom", linespacing=1.10,
+        f"4/1: {ly[2]:.1f}%\n(+{ly[2] - ny[3]:.1f}* vs 1/1, {lx[2]:.2f}×)",
+        (lx[2], ly[2]), xytext=(22, 16.5), textcoords="offset points",
+        fontsize=5.65, color=OURS, fontweight="bold", ha="center", va="bottom", linespacing=1.10,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.20),
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.45, shrinkA=0, shrinkB=2.8),
         zorder=6,
     )
 
-    ax1.set_title("(b) 26.4B Inkling-2 Sparse-MoE (vLLM, 5 Benches to 1M)", fontsize=7.5, color=INK, fontweight="bold", loc="left", pad=4.0)
-    ax1.set_xlabel("Overall E2E throughput (k tokens/s, 1× B300)", fontsize=6.8, color=INK, labelpad=2.0)
-    ax1.set_ylabel("5-bench avg (%)", fontsize=7.0)
-    ax1.set_xlim(1.65, 5.18)
-    ax1.set_ylim(36.0, 86.0)
-    ax1.set_xticks([2.0, 2.5, 3.0, 3.5, 4.0, 4.5])
+    ax1.set_title("(b) 26.4B Inkling-2 (Official top_p=1.0, avg@4)", fontsize=7.4, color=INK, fontweight="bold", loc="left", pad=4.0)
+    ax1.set_xlabel("128K decode speedup vs. Original 4/4 (1× B300)", fontsize=6.7, color=INK, labelpad=2.0)
+    ax1.set_ylabel("3-bench avg (%)", fontsize=7.0)
+    ax1.set_xlim(0.88, 3.22)
+    ax1.set_ylim(31.0, 91.5)
+    ax1.set_xticks([1.0, 1.5, 2.0, 2.5])
+    ax1.set_xticklabels(["1.0×", "1.5×", "2.0×", "2.5×"])
     ax1.set_yticks([40, 50, 60, 70, 80])
     ax1.grid(color="#EDEDED", lw=0.55)
     ax1.set_axisbelow(True)
     ax1.tick_params(labelsize=6.6)
-    ax1.legend(loc="lower left", fontsize=6.1, handlelength=1.25, handletextpad=0.35, labelspacing=0.32, borderaxespad=0.35)
+    ax1.legend(loc="lower left", fontsize=6.0, handlelength=1.25, handletextpad=0.35, labelspacing=0.30, borderaxespad=0.35)
 
     fig.subplots_adjust(left=0.16, right=0.98, top=0.92, bottom=0.08, hspace=0.54)
     save(fig, "fig_tps_teaser")
@@ -373,8 +351,8 @@ def fig0():
     arrow(107.0, 10.5, 107.0, 15.5)
     arrow(81.0, 28.4, 89.0, 28.4, OURS); arrow(81.0, 18.0, 89.0, 18.0, OURS)
     arrow(125.0, 28.4, 129.8, 28.4); ax.text(130.8, 28.4, "next\ntoken", ha="left", va="center", fontsize=6.4, color=INK)
-    ax.text(107.0, 2.1, "Variable-depth MoEs ($n\\geq 2$): frozen decoder (0.02% KV maps)\nFixed-depth / $n=1$: merged decoder LoRA (native speed)",
-            ha="center", va="center", fontsize=5.7, color=NAT, linespacing=1.18)
+    ax.text(107.0, 2.1, "Variable-depth MoEs (agents / $n{=}3$): frozen decoder (0.02% KV)\nSingle-turn $n{\\leq}2$ / fixed-depth: merged decoder LoRA (native speed)",
+            ha="center", va="center", fontsize=5.55, color=NAT, linespacing=1.18)
     save(fig, "fig0_method")
 
 

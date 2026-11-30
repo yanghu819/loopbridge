@@ -257,6 +257,7 @@ def _post_completion(
     top_p: float,
     seed: int,
     timeout: float = 600.0,
+    stop_token_ids: list[int] | None = None,
 ) -> tuple[str, int, int, str, float]:
     payload = {
         "model": model,
@@ -269,6 +270,9 @@ def _post_completion(
         "spaces_between_special_tokens": False,
         "ignore_eos": False,
     }
+    if stop_token_ids:
+        payload["stop_token_ids"] = stop_token_ids
+        payload["include_stop_str_in_output"] = True
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         f"{base_url.rstrip('/')}/v1/completions",
@@ -394,6 +398,37 @@ def _parse_judge_correct(vis: str) -> tuple[bool, bool]:
     return False, False
 
 
+def _post_step_turn(
+    think_url: str,
+    act_url: str | None,
+    tokenizer,
+    end_msg_id: int | None,
+    model: str,
+    prompt_ids: list[int],
+    max_tokens: int,
+    temperature: float,
+    top_p: float,
+    seed: int,
+) -> tuple[str, int, int, str, float, int, int]:
+    """Single-phase standard completion, or Two-Phase Think-Fast / Act-Deep when act_url is set."""
+    if not act_url or end_msg_id is None:
+        raw, pt, gt, r, w = _post_completion(think_url, model, prompt_ids, max_tokens, temperature, top_p, seed)
+        return raw, pt, gt, r, w, 0, gt
+    raw_th, p_toks, g_th, r_th, w_th = _post_completion(
+        think_url, model, prompt_ids, max_tokens, temperature, top_p, seed, stop_token_ids=[end_msg_id]
+    )
+    if r_th == "eos" and "<|content_thinking|>" in raw_th and "<|content_invoke_tool_json|>" not in raw_th and "<|content_text|>" not in raw_th:
+        if not raw_th.endswith("<|end_message|>"):
+            raw_th = raw_th + "<|end_message|>"
+        th_ids = tokenizer.encode(raw_th, add_special_tokens=False)
+        rem_max = max(256, max_tokens - g_th)
+        raw_act, _, g_act, r_act, w_act = _post_completion(
+            act_url, model, prompt_ids + th_ids, rem_max, temperature, top_p, seed + 17
+        )
+        return raw_th + raw_act, p_toks, g_th + g_act, r_act, w_th + w_act, g_th, g_act
+    return raw_th, p_toks, g_th, r_th, w_th, 0, g_th
+
+
 def _run_query(
     qrec: dict,
     idx: int,
@@ -401,8 +436,10 @@ def _run_query(
     tokenizer,
     base_url: str,
     args,
+    act_url: str | None = None,
 ) -> dict:
     eos_id = tokenizer.eos_token_id
+    end_msg_id = tokenizer.convert_tokens_to_ids("<|end_message|>")
     user_prompt = QUERY_TEMPLATE.format(Question=_sanitize_special(qrec["query"]))
     prompt_str = tokenizer.apply_chat_template(
         [{"role": "user", "content": user_prompt}],
@@ -447,8 +484,11 @@ def _run_query(
         wall_s = 0.0
 
         for retry in range(3):
-            raw_txt, p_toks, g_toks, reason, wall_s = _post_completion(
-                base_url=base_url,
+            raw_txt, p_toks, g_toks, reason, wall_s, th_toks, act_toks = _post_step_turn(
+                think_url=base_url,
+                act_url=act_url,
+                tokenizer=tokenizer,
+                end_msg_id=end_msg_id,
                 model=args.model,
                 prompt_ids=prompt_ids,
                 max_tokens=eff_max,
@@ -466,6 +506,8 @@ def _run_query(
                     "retry": retry,
                     "prompt_tokens": p_toks,
                     "gen_tokens": g_toks,
+                    "think_tokens": th_toks,
+                    "act_tokens": act_toks,
                     "n_calls": len(calls),
                     "stop_reason": reason,
                     "wall_s": round(wall_s, 4),
@@ -544,8 +586,11 @@ def _run_query(
         eff_synth = min(12288, args.max_context_tokens - len(synth_prompt) - 128)
         if eff_synth >= 256:
             for s_try in range(2):
-                raw_txt, p_toks, g_toks, reason, wall_s = _post_completion(
-                    base_url=base_url,
+                raw_txt, p_toks, g_toks, reason, wall_s, th_toks, act_toks = _post_step_turn(
+                    think_url=base_url,
+                    act_url=act_url,
+                    tokenizer=tokenizer,
+                    end_msg_id=end_msg_id,
                     model=args.model,
                     prompt_ids=synth_prompt,
                     max_tokens=eff_synth,
@@ -718,6 +763,7 @@ def main() -> None:
     ap.add_argument("--temperature", type=float, default=1.0)
     ap.add_argument("--top-p", type=float, default=1.0)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--act-urls", nargs="+", default=None, help="Optional deep-actor URLs for Two-Phase Think-Fast / Act-Deep decoding.")
     ap.add_argument("--concurrency", type=int, default=32)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--build-index-only", action="store_true")
@@ -773,7 +819,8 @@ def main() -> None:
     def _worker(item):
         i, q = item
         url = args.urls[i % len(args.urls)]
-        return _run_query(q, i, corpus, tok, url, args)
+        a_url = args.act_urls[i % len(args.act_urls)] if args.act_urls else None
+        return _run_query(q, i, corpus, tok, url, args, act_url=a_url)
 
     if todo:
         with out_jsonl.open("a") as fout, ThreadPoolExecutor(max_workers=args.concurrency) as ex:

@@ -835,18 +835,25 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                             attn_m._lb_shadow_caches[0] = sh
                             sh_bytes += sh.numel() * sh.element_size()
                             n_bufs += 1
+                    seen_ptrs = set()
                     tot_kv_bytes = 0
                     for lyr in inner_m.layers:
                         a_m = lyr.attn
                         if a_m.kv_cache.numel() > 0:
-                            tot_kv_bytes += a_m.kv_cache.numel() * a_m.kv_cache.element_size()
+                            ptr = a_m.kv_cache.data_ptr()
+                            if ptr not in seen_ptrs:
+                                seen_ptrs.add(ptr)
+                                tot_kv_bytes += a_m.kv_cache.numel() * a_m.kv_cache.element_size()
                         for pc_mod in getattr(a_m, "pass_caches", []):
                             if pc_mod.kv_cache.numel() > 0:
-                                tot_kv_bytes += pc_mod.kv_cache.numel() * pc_mod.kv_cache.element_size()
+                                ptr = pc_mod.kv_cache.data_ptr()
+                                if ptr not in seen_ptrs:
+                                    seen_ptrs.add(ptr)
+                                    tot_kv_bytes += pc_mod.kv_cache.numel() * pc_mod.kv_cache.element_size()
                     pct = 100.0 * sh_bytes / max(1, tot_kv_bytes)
                     print(
                         f"[LoopBridge-vLLM] Policy I-exact Global-3 Shadow allocated: "
-                        f"{sh_bytes / (1024**3):.2f} GiB ({pct:.1f}% of {tot_kv_bytes / (1024**3):.2f} GiB raw KV cache, "
+                        f"{sh_bytes / (1024**3):.2f} GiB ({pct:.1f}% of {tot_kv_bytes / (1024**3):.2f} GiB unique physical raw KV cache, "
                         f"{n_bufs} global pass buffers across layers {kv_b['loop_layers'] + kv_b['post_layers']})",
                         flush=True,
                     )

@@ -78,6 +78,8 @@ def main():
                         help="Samples per item (e.g. 8 for Apex 2025 avg@8)")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--timeout", type=float, default=1800.0)
+    parser.add_argument("--max-model-len", type=int, default=0,
+                        help="If >0, dynamically clamp per-row max_tokens to max_model_len - len(prompt_ids) - 64")
     args = parser.parse_args()
 
     max_tok_overrides: dict[str, int] = {}
@@ -149,11 +151,14 @@ def main():
                 last_err = None
                 for attempt in range(3):
                     try:
+                        eff_max = row["max_new_tokens"]
+                        if args.max_model_len > 0:
+                            eff_max = max(256, min(eff_max, args.max_model_len - len(row["prompt_ids"]) - 64))
                         raw_txt, n_gen, reason, wall_s = _post_completion(
                             url,
                             args.model,
                             row["prompt_ids"],
-                            row["max_new_tokens"],
+                            eff_max,
                             args.temperature,
                             args.top_p,
                             seed + attempt,

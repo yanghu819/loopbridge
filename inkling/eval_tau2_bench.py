@@ -64,6 +64,7 @@ def _post_completion(
     top_p: float,
     seed: int,
     timeout: float = 600.0,
+    stop_token_ids: list[int] | None = None,
 ) -> tuple[str, int, int, str, float]:
     payload = {
         "model": model,
@@ -76,6 +77,9 @@ def _post_completion(
         "spaces_between_special_tokens": False,
         "ignore_eos": False,
     }
+    if stop_token_ids:
+        payload["stop_token_ids"] = stop_token_ids
+        payload["include_stop_str_in_output"] = True
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         f"{base_url.rstrip('/')}/v1/completions",
@@ -95,6 +99,53 @@ def _post_completion(
     fr = choice.get("finish_reason", "stop")
     reason = "max_new_tokens" if fr == "length" else "eos"
     return raw_text, prompt_toks, gen_toks, reason, wall_s
+
+
+_OAI_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+
+def _post_chat_completion(
+    base_url: str,
+    model: str,
+    messages: list[dict],
+    max_tokens: int,
+    temperature: float,
+    top_p: float,
+    seed: int,
+    tools: list[dict] | None = None,
+    timeout: float = 600.0,
+) -> tuple[str, list[dict], str, float]:
+    """Standard OpenAI-compatible /v1/chat/completions call for external user simulator / NL judge."""
+    payload: dict = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "top_p": top_p,
+        "seed": seed,
+    }
+    if tools:
+        payload["tools"] = tools
+        payload["tool_choice"] = "auto"
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/v1/chat/completions",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    t0 = perf_counter()
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    wall_s = perf_counter() - t0
+    choice = body["choices"][0]
+    msg = choice.get("message") or {}
+    raw_content = (msg.get("content") or "")
+    vis_content = _OAI_THINK_RE.sub("", raw_content).strip()
+    tool_calls = msg.get("tool_calls") or []
+    fr = choice.get("finish_reason", "stop")
+    reason = "max_new_tokens" if fr == "length" else "eos"
+    return vis_content, tool_calls, reason, wall_s
 
 
 def _parse_tool_calls(raw_text: str) -> list[tuple[str, dict]]:
@@ -155,7 +206,13 @@ def _extract_json_block(text: str) -> tuple[dict | None, bool]:
     return None, False
 
 
-def _install_local_nl_judge(user_url: str, user_model: str, user_tokenizer, effort: str = "low") -> None:
+def _install_local_nl_judge(
+    user_url: str,
+    user_model: str,
+    user_tokenizer,
+    effort: str = "low",
+    user_backend: str = "inkling",
+) -> None:
     """Route tau2 NLAssertionsEvaluator's `generate(...)` calls to fixed local vLLM judge."""
     import tau2.evaluator.evaluator_nl_assertions as nl_mod
     from tau2.data_model.message import AssistantMessage
@@ -165,29 +222,45 @@ def _install_local_nl_judge(user_url: str, user_model: str, user_tokenizer, effo
         for m in messages:
             role = m.role if hasattr(m, "role") else "user"
             content = (m.content or "") if hasattr(m, "content") else str(m)
-            chat_msgs.append({"role": role, "content": _sanitize_special(content)})
-        prompt_str = user_tokenizer.apply_chat_template(
-            chat_msgs,
-            reasoning_effort=effort,
-            tokenize=False,
-            add_generation_prompt=True,
-        )
-        prompt_ids = user_tokenizer.encode(prompt_str, add_special_tokens=False)
-        for attempt, (temp, sd) in enumerate(((0.0, 42), (0.3, 137))):
-            raw_txt, *_ = _post_completion(
-                base_url=user_url,
-                model=user_model,
-                prompt_ids=prompt_ids,
-                max_tokens=3072,
-                temperature=temp,
-                top_p=1.0,
-                seed=sd,
-                timeout=300.0,
+            chat_msgs.append({"role": role, "content": _sanitize_special(content) if user_backend == "inkling" else content})
+        if user_backend == "openai":
+            for attempt, (temp, sd) in enumerate(((0.0, 42), (0.3, 137))):
+                vis, _, _, _ = _post_chat_completion(
+                    base_url=user_url,
+                    model=user_model,
+                    messages=chat_msgs,
+                    max_tokens=2048,
+                    temperature=temp,
+                    top_p=1.0,
+                    seed=sd,
+                    timeout=300.0,
+                )
+                parsed, ok = _extract_json_block(vis)
+                if ok and parsed is not None:
+                    return AssistantMessage(role="assistant", content=json.dumps(parsed))
+        else:
+            prompt_str = user_tokenizer.apply_chat_template(
+                chat_msgs,
+                reasoning_effort=effort,
+                tokenize=False,
+                add_generation_prompt=True,
             )
-            vis = _extract_visible_text(raw_txt)
-            parsed, ok = _extract_json_block(vis)
-            if ok and parsed is not None:
-                return AssistantMessage(role="assistant", content=json.dumps(parsed))
+            prompt_ids = user_tokenizer.encode(prompt_str, add_special_tokens=False)
+            for attempt, (temp, sd) in enumerate(((0.0, 42), (0.3, 137))):
+                raw_txt, *_ = _post_completion(
+                    base_url=user_url,
+                    model=user_model,
+                    prompt_ids=prompt_ids,
+                    max_tokens=3072,
+                    temperature=temp,
+                    top_p=1.0,
+                    seed=sd,
+                    timeout=300.0,
+                )
+                vis = _extract_visible_text(raw_txt)
+                parsed, ok = _extract_json_block(vis)
+                if ok and parsed is not None:
+                    return AssistantMessage(role="assistant", content=json.dumps(parsed))
         # Fail-closed (met=False) instead of empty results=[] -> all([])==True false positive!
         return AssistantMessage(
             role="assistant",
@@ -222,12 +295,15 @@ def _make_agent_and_user_classes():
             temperature: float = 1.0,
             top_p: float = 1.0,
             seed: int = 42,
+            act_url: str | None = None,
         ):
             super().__init__(tools=tools, domain_policy=domain_policy, llm="local-inkling", llm_args={})
             self.base_url = base_url
+            self.act_url = act_url
             self.model_name = model_name
             self.tokenizer = tokenizer
             self.eos_id = tokenizer.eos_token_id
+            self.end_msg_id = tokenizer.convert_tokens_to_ids("<|end_message|>")
             self.reasoning_effort = reasoning_effort
             self.max_tokens_per_step = max_tokens_per_step
             self.max_context_tokens = max_context_tokens
@@ -331,17 +407,56 @@ def _make_agent_and_user_classes():
             got_valid = False
 
             # Retry truncated-thinking / empty turns WITHOUT corrupting prompt_ids!
+            think_toks = 0
+            act_toks = 0
             for attempt in range(3):
                 temp = self.temperature if attempt == 0 else max(self.temperature, 0.7)
-                raw_txt, p_toks, g_toks, reason, wall_s = _post_completion(
-                    base_url=self.base_url,
-                    model=self.model_name,
-                    prompt_ids=self.prompt_ids,
-                    max_tokens=eff_max,
-                    temperature=temp,
-                    top_p=self.top_p,
-                    seed=self.seed + self.step_counter * 131 + attempt * 7919,
-                )
+                sd = self.seed + self.step_counter * 131 + attempt * 7919
+                if self.act_url and self.end_msg_id is not None:
+                    # Two-Phase Think-Fast / Act-Deep: fast n=1/2 for <|content_thinking|>, deep n=4 for action/answer
+                    raw_th, p_toks, g_th, r_th, w_th = _post_completion(
+                        base_url=self.base_url,
+                        model=self.model_name,
+                        prompt_ids=self.prompt_ids,
+                        max_tokens=eff_max,
+                        temperature=temp,
+                        top_p=self.top_p,
+                        seed=sd,
+                        stop_token_ids=[self.end_msg_id],
+                    )
+                    if r_th == "eos" and "<|content_thinking|>" in raw_th and "<|content_invoke_tool_json|>" not in raw_th and "<|content_text|>" not in raw_th:
+                        if not raw_th.endswith("<|end_message|>"):
+                            raw_th = raw_th + "<|end_message|>"
+                        th_ids = self.tokenizer.encode(raw_th, add_special_tokens=False)
+                        rem_max = max(256, eff_max - g_th)
+                        raw_act, _, g_act, r_act, w_act = _post_completion(
+                            base_url=self.act_url,
+                            model=self.model_name,
+                            prompt_ids=self.prompt_ids + th_ids,
+                            max_tokens=rem_max,
+                            temperature=temp,
+                            top_p=self.top_p,
+                            seed=sd + 17,
+                        )
+                        raw_txt = raw_th + raw_act
+                        g_toks = g_th + g_act
+                        think_toks = g_th
+                        act_toks = g_act
+                        reason = r_act
+                        wall_s = w_th + w_act
+                    else:
+                        raw_txt, g_toks, reason, wall_s = raw_th, g_th, r_th, w_th
+                        think_toks, act_toks = 0, g_th
+                else:
+                    raw_txt, p_toks, g_toks, reason, wall_s = _post_completion(
+                        base_url=self.base_url,
+                        model=self.model_name,
+                        prompt_ids=self.prompt_ids,
+                        max_tokens=eff_max,
+                        temperature=temp,
+                        top_p=self.top_p,
+                        seed=sd,
+                    )
                 if reason != "eos":
                     self.truncated_steps += 1
                 parsed_calls = _parse_tool_calls(raw_txt)
@@ -352,6 +467,8 @@ def _make_agent_and_user_classes():
                         "attempt": attempt,
                         "prompt_tokens": p_toks,
                         "gen_tokens": g_toks,
+                        "think_tokens": think_toks,
+                        "act_tokens": act_toks,
                         "n_calls": len(parsed_calls),
                         "stop_reason": reason,
                         "wall_s": round(wall_s, 4),
@@ -532,7 +649,143 @@ def _make_agent_and_user_classes():
 
             return UserMessage(role="user", content=vis_text)
 
-    return InklingVLLMAgent, InklingVLLMUserSimulator
+    class OpenAIChatUserSimulator(UserSimulator):
+        """Standard OpenAI /v1/chat/completions external UserSimulator (e.g. Qwen3-235B-A22B-Instruct)."""
+
+        def __init__(
+            self,
+            instructions: str,
+            tools,
+            base_url: str,
+            model_name: str,
+            tokenizer=None,
+            reasoning_effort: str = "low",
+            max_tokens_per_step: int = 2048,
+            max_context_tokens: int = 131072,
+            temperature: float = 0.0,
+            seed: int = 42,
+        ):
+            super().__init__(tools=tools, instructions=instructions, llm="local-vllm-openai")
+            self.base_url = base_url
+            self.model_name = model_name
+            self.max_tokens_per_step = min(max_tokens_per_step, 2048)
+            self.temperature = temperature
+            self.seed = seed
+            self.openai_tools = [t.openai_schema for t in (tools or [])] if tools else None
+            self.oai_messages: list[dict] | None = None
+            self.step_counter = 0
+            self.truncated_steps = 0
+
+        def get_init_state(self, message_history=None):
+            self.oai_messages = None
+            self.step_counter = 0
+            self.truncated_steps = 0
+            return super().get_init_state(message_history)
+
+        def _append_incoming(self, message) -> None:
+            if self.oai_messages is None:
+                content = getattr(message, "content", "") or "Hi! How can I help you today?"
+                self.oai_messages = [
+                    {"role": "system", "content": self.system_prompt},
+                    {"role": "user", "content": content},
+                ]
+                return
+            if isinstance(message, MultiToolMessage):
+                for tm in message.tool_messages:
+                    self.oai_messages.append({
+                        "role": "tool",
+                        "tool_call_id": getattr(tm, "id", "") or "call_0",
+                        "content": tm.content or "",
+                    })
+            elif isinstance(message, ToolMessage):
+                self.oai_messages.append({
+                    "role": "tool",
+                    "tool_call_id": getattr(message, "id", "") or "call_0",
+                    "content": message.content or "",
+                })
+            else:
+                self.oai_messages.append({
+                    "role": "user",
+                    "content": getattr(message, "content", "") or "",
+                })
+
+        def _generate_next_message(self, message, state: UserState) -> UserMessage:
+            if isinstance(message, MultiToolMessage):
+                state.messages.extend(message.tool_messages)
+            elif isinstance(message, ToolMessage):
+                state.messages.append(message)
+            elif message.has_content() or message.is_tool_call():
+                state.messages.append(message)
+
+            self._append_incoming(message)
+            assert self.oai_messages is not None
+
+            vis_text = ""
+            raw_tcs: list[dict] = []
+            got_valid = False
+            for attempt in range(3):
+                temp = self.temperature if attempt == 0 else 0.7
+                vis_text, raw_tcs, reason, _ = _post_chat_completion(
+                    base_url=self.base_url,
+                    model=self.model_name,
+                    messages=self.oai_messages,
+                    max_tokens=self.max_tokens_per_step,
+                    temperature=temp,
+                    top_p=1.0,
+                    seed=self.seed + self.step_counter * 137 + attempt * 7919,
+                    tools=self.openai_tools,
+                )
+                if reason != "eos":
+                    self.truncated_steps += 1
+                if raw_tcs or vis_text:
+                    got_valid = True
+                    break
+
+            self.step_counter += 1
+
+            if not got_valid:
+                vis_text = "Could you please continue helping me with my request?"
+                self.oai_messages.append({"role": "assistant", "content": vis_text})
+                return UserMessage(role="user", content=vis_text)
+
+            if raw_tcs:
+                parsed_tcalls = []
+                clean_oai_tcs = []
+                for i, tc in enumerate(raw_tcs):
+                    cid = tc.get("id") or f"ucall_{self.step_counter}_{i}_{uuid.uuid4().hex[:6]}"
+                    fn_obj = tc.get("function") or {}
+                    fn_name = str(fn_obj.get("name") or "").strip()
+                    raw_args = fn_obj.get("arguments", "{}")
+                    if isinstance(raw_args, str):
+                        try:
+                            args = json.loads(raw_args) if raw_args.strip() else {}
+                        except Exception:
+                            args = {}
+                    elif isinstance(raw_args, dict):
+                        args = raw_args
+                    else:
+                        args = {}
+                    if not isinstance(args, dict):
+                        args = {}
+                    if fn_name:
+                        parsed_tcalls.append(ToolCall(id=cid, name=fn_name, arguments=args, requestor="user"))
+                        clean_oai_tcs.append({
+                            "id": cid,
+                            "type": "function",
+                            "function": {"name": fn_name, "arguments": json.dumps(args)},
+                        })
+                if parsed_tcalls:
+                    self.oai_messages.append({
+                        "role": "assistant",
+                        "content": vis_text or None,
+                        "tool_calls": clean_oai_tcs,
+                    })
+                    return UserMessage(role="user", content=None, tool_calls=parsed_tcalls)
+
+            self.oai_messages.append({"role": "assistant", "content": vis_text})
+            return UserMessage(role="user", content=vis_text)
+
+    return InklingVLLMAgent, InklingVLLMUserSimulator, OpenAIChatUserSimulator
 
 
 def _serialize_trajectory(sim) -> list[dict]:
@@ -582,6 +835,7 @@ def _run_one_task(
         temperature=args.temperature,
         top_p=args.top_p,
         seed=args.seed + idx * 17,
+        act_url=(args.act_urls[idx % len(args.act_urls)] if getattr(args, "act_urls", None) else None),
     )
     user_tools = None
     try:
@@ -674,9 +928,11 @@ def _run_one_task(
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent-urls", nargs="+", required=True)
+    ap.add_argument("--act-urls", nargs="+", default=None, help="Optional deep-actor URLs for Two-Phase Think-Fast / Act-Deep decoding.")
     ap.add_argument("--agent-model", required=True)
     ap.add_argument("--user-url", required=True)
     ap.add_argument("--user-model", required=True)
+    ap.add_argument("--user-backend", choices=["inkling", "openai"], default="inkling")
     ap.add_argument("--output", required=True)
     ap.add_argument("--domains", nargs="+", default=["airline", "retail", "telecom"])
     ap.add_argument("--split", default="base")
@@ -700,9 +956,12 @@ def main() -> None:
     from tau2.run import get_tasks
 
     agent_tok = AutoTokenizer.from_pretrained(args.agent_model)
-    user_tok = AutoTokenizer.from_pretrained(args.user_model)
-    _install_local_nl_judge(args.user_url, args.user_model, user_tok, effort=args.user_effort)
-    agent_cls, user_cls = _make_agent_and_user_classes()
+    user_tok = None if args.user_backend == "openai" else AutoTokenizer.from_pretrained(args.user_model)
+    _install_local_nl_judge(
+        args.user_url, args.user_model, user_tok, effort=args.user_effort, user_backend=args.user_backend
+    )
+    agent_cls, ink_user_cls, oai_user_cls = _make_agent_and_user_classes()
+    user_cls = oai_user_cls if args.user_backend == "openai" else ink_user_cls
 
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
