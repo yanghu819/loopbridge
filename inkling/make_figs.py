@@ -683,26 +683,30 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
 
 
 def make_multiturn_agentic_fig() -> None:
-    """Round-10 Pure Pareto Front 3-Panel Main-Body Agentic Serving Figure (ZERO Distilled clutter!):
+    """Round-11 Pure Pareto Front 3-Panel Main-Body Agentic Serving Figure (ZERO Distilled clutter!):
       (a) Official BrowseComp-Plus (N=830 FULL, 100K-doc offline BM25, external Qwen3-32B-FP8 blind judge,
           93.9-95.6% APC): Speedup vs. Orig 4/4 (x) vs. Blind Judge Accuracy (%). Pure 2-series Pareto curve
           showing EVERY LoopBridge Policy I-exact point strictly up-and-to-the-right of Original n/n!
           Includes official Chen et al. (2025) o3 BM25 (49.3%) & Mini 3/3 (52.3%) alignment reference lines.
-      (b) Official tau2-bench (N=278 FULL, Airline+Retail+Telecom, 95.1-96.8% APC): Speedup vs. Orig 4/4 (x)
-          vs. Pass Rate (%). Shows LoopBridge Policy I-exact shifting the frontier up-and-right (+4.3 pp over 2/2
-          matching Orig 3/3 at 1.56x of 4/4; +14.0* over 1/1) plus Policy R exact upper bound hitting 88.1% (#1 overall).
-      (c) Isolated 1xB300 Multi-Turn Systems Speedup (L0=32-64K, T=6-8): shows naive full re-prefill dropping
-          to 0.52-0.75x on short outputs while prefix-cached serving sustains 1.50-1.76x across all output lengths.
+      (b) Official tau2-bench avg@4 (N=278x4 = 1,112 eps/arm, 13 balanced k=4 arms = 14,456 eps, 95.3-96.9% APC):
+          Speedup vs. Orig 4/4 (x) vs. Pass Rate (%). Every Policy I-exact depth beats Original n/n
+          (+2.6* p=0.044 at 1.63x for 4/2; +12.7* p<1e-4 at 1.60x for 3/1; 84.4% vs 83.5% for 4/3) plus
+          Policy R exact re-prefill upper bound (85.6% for 4/2, +5.1*; 82.7% for 3/1, +29.1*).
+      (c) Isolated 1xB300 Live Policy I-exact Multi-Turn Systems Grid (L0=32-64K, T=6-8, identical 83.74% APC):
+          shows naive full re-prefill dropping to 0.53x on short outputs while live Policy I-exact sustains
+          1.51-1.78x (4/2) and 1.87-2.17x (3/1) across all output lengths (+0.61% vs Orig 2/2 at LA=2048).
     """
     bc_p = RES / "eval_browsecomp_plus_v2.json"
-    tau_p = RES / "eval_tau2_bench_v2.json"
-    sys_p = RES / "multiturn_systems_b300.json"
-    if not (bc_p.exists() and tau_p.exists() and sys_p.exists()):
+    tau_p = RES / "eval_tau2_bench_v2_avg4.json"
+    sys_iex_p = RES / "multiturn_systems_iex_b300.json"
+    sys_old_p = RES / "multiturn_systems_b300.json"
+    if not (bc_p.exists() and tau_p.exists() and sys_iex_p.exists() and sys_old_p.exists()):
         return
 
     bc_d = json.load(open(bc_p))["arms"]
     tau_d = json.load(open(tau_p))["arms"]
-    sys_d = json.load(open(sys_p))["arms"]
+    sys_iex_d = json.load(open(sys_iex_p))["arms"]
+    sys_old_d = json.load(open(sys_old_p))["arms"]
 
     fig, (ax1, ax2, ax3) = plt.subplots(
         1, 3, figsize=(7.35, 2.58), gridspec_kw={"width_ratios": [1.14, 1.12, 0.96], "wspace": 0.25}
@@ -786,13 +790,13 @@ def make_multiturn_agentic_fig() -> None:
     ax1.legend(loc="lower left", fontsize=5.1, handlelength=1.2, handletextpad=0.35, labelspacing=0.25, borderaxespad=0.25)
 
     # =========================================================================
-    # Panel (b): tau2-bench (N=278 FULL, Airline + Retail + Telecom, 96% APC)
+    # Panel (b): tau2-bench avg@4 (N=278 x 4 = 1,112 eps/arm, 96% APC)
     # =========================================================================
-    tau_t44 = tau_d["vl_orig_4_4_apc"]["summary"]["mean_llm_s"]
+    tau_t44 = tau_d["vl_orig_4_4_apc"]["mean_llm_s"]
 
     def tau_pt(arm: str) -> tuple[float, float, float]:
-        lat = tau_d[arm]["summary"]["mean_llm_s"]
-        acc = tau_d[arm]["summary"]["pass_all_pct"]
+        lat = tau_d[arm]["mean_llm_s"]
+        acc = tau_d[arm]["avg4_pass_all_pct"]
         return (tau_t44 / lat, acc, lat)
 
     tau_nat = [(tau_pt(a), lab) for a, lab in [
@@ -806,13 +810,13 @@ def make_multiturn_agentic_fig() -> None:
         ("vl_lb_4_2_kv_policy_iex", "4/2"),
         ("vl_lb_3_1_policy_iex", "3/1"),
     ]]
-    p_42_r = tau_pt("vl_lb_4_2_kv_policy_ri")
-    p_31_r = tau_pt("vl_lb_3_1_policy_ri")
+    p_42_r = tau_pt("vl_lb_4_2_kv_policy_r")
+    p_31_r = tau_pt("vl_lb_3_1_policy_r")
 
-    mini_tau = tau_d["mini_orig_3_3_apc"]["summary"]["pass_all_pct"]
+    mini_tau = tau_d["mini_orig_3_3_apc"]["avg4_pass_all_pct"]
     ax2.axhline(mini_tau, color="#888888", ls=":", lw=0.75, zorder=1)
-    ax2.text(1.27, mini_tau + 0.65, f"Mini 3/3 ({mini_tau + 1e-6:.1f}%)", fontsize=4.95, color="#666666", ha="center", va="bottom",
-             bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=0.2))
+    ax2.text(1.44, mini_tau + 0.70, f"Mini 3/3 ({mini_tau:.1f}%)", fontsize=4.85, color="#666666", ha="center", va="bottom",
+             bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=0.15))
 
     ax2.plot([p[0][0] for p in tau_nat], [p[0][1] for p in tau_nat], "--", color=NAT_LIGHT, lw=1.3, zorder=2)
     ax2.scatter([p[0][0] for p in tau_nat], [p[0][1] for p in tau_nat], s=28, color=NAT, edgecolor="white", lw=0.45, zorder=3, label="Original n/n (APC)")
@@ -825,43 +829,47 @@ def make_multiturn_agentic_fig() -> None:
     (tx22, ty22, _), (tx42, ty42, _) = tau_pt("vl_orig_2_2_apc"), tau_pt("vl_lb_4_2_kv_policy_iex")
     (tx11, ty11, _), (tx31, ty31, _) = tau_pt("vl_orig_1_1_apc"), tau_pt("vl_lb_3_1_policy_iex")
     (tx43, ty43, _) = tau_pt("vl_lb_4_3_kv_policy_iex")
-    ax2.annotate("", xy=(tx42, ty42 - 1.2), xytext=(tx22, ty22 + 1.2),
+    ax2.annotate("", xy=(tx42, ty42 - 0.9), xytext=(tx22, ty22 + 0.9),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
     ax2.annotate("", xy=(tx31, ty31 - 1.4), xytext=(tx11, ty11 + 1.4),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
 
-    tau_nat_offs = {"4/4": (0, -11.0), "3/3": (6, -10.5), "2/2": (-11, -8.5), "1/1": (-10, -2.0)}
+    tau_nat_offs = {"4/4": (0, 6.0), "3/3": (10, -10.0), "2/2": (-11, -8.5), "1/1": (-10, -2.0)}
     for (x, y, lat), lab in tau_nat:
         ox, oy = tau_nat_offs[lab]
         ax2.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=5.7, color=NAT, ha="center")
 
-    ax2.annotate("4/3", (tx43, ty43), xytext=(-10, -10.0), textcoords="offset points",
-                 fontsize=5.2, color=OURS_DARK, fontweight="bold", ha="center")
+    ax2.annotate(f"4/3: {ty43:.1f}%", (tx43, ty43), xytext=(-10, 14.5), textcoords="offset points",
+                 fontsize=5.15, color=OURS_DARK, fontweight="bold", ha="center", va="bottom",
+                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.18),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
 
-    ax2.annotate(f"4/2 I-exact: {ty42:.1f}%\n(+{ty42-ty22:.1f}, 1.56×)", (tx42, ty42), xytext=(4, 15.5), textcoords="offset points",
-                 fontsize=5.3, color=OURS_DARK, fontweight="bold", ha="right", va="bottom", linespacing=1.08,
-                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.25),
+    ax2.annotate(f"4/2: {ty42:.1f}%\n(+{ty42-ty22:.1f}*, 1.63×)", (tx42, ty42), xytext=(4, 18.0), textcoords="offset points",
+                 fontsize=5.25, color=OURS_DARK, fontweight="bold", ha="right", va="bottom", linespacing=1.08,
+                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.25),
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.5, shrinkA=0, shrinkB=3.0), zorder=7)
-    ax2.annotate(f"4/2 Pol. R:\n{p_42_r[1]:.1f}% (#1)", (p_42_r[0], p_42_r[1]), xytext=(7, 5.5), textcoords="offset points",
-                 fontsize=5.25, color=OURS_DARK, fontweight="bold", ha="left", va="bottom", linespacing=1.05, zorder=7)
-    ax2.annotate(f"3/1 Pol. R: {p_31_r[1]:.1f}%", (p_31_r[0], p_31_r[1]), xytext=(4, -10.5), textcoords="offset points",
-                 fontsize=5.2, color=OURS_DARK, fontweight="bold", ha="left")
+    ax2.annotate(f"4/2 R: {p_42_r[1]:.1f}%", (p_42_r[0], p_42_r[1]), xytext=(-5, -13.0), textcoords="offset points",
+                 fontsize=5.05, color=OURS_DARK, fontweight="bold", ha="left", va="top",
+                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.82, pad=0.15), zorder=7)
+    ax2.annotate(f"3/1 R: {p_31_r[1]:.1f}%", (p_31_r[0], p_31_r[1]), xytext=(1, -18.5), textcoords="offset points",
+                 fontsize=5.05, color=OURS_DARK, fontweight="bold", ha="center", va="top",
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.4, shrinkA=0, shrinkB=2.8), zorder=7)
     ax2.annotate(f"3/1: {ty31:.1f}%\n(+{ty31-ty11:.1f}*)", (tx31, ty31), xytext=(-11, 0.5), textcoords="offset points",
-                 fontsize=5.3, color=OURS_DARK, fontweight="bold", ha="right", va="center", linespacing=1.05)
+                 fontsize=5.25, color=OURS_DARK, fontweight="bold", ha="right", va="center", linespacing=1.05)
 
     ax2.set_xlabel("Speedup vs. Original 4/4 (×)", fontsize=6.6, labelpad=2.0)
-    ax2.set_ylabel("Pass Rate (%, N=278)", fontsize=6.6)
-    ax2.set_xlim(0.90, 1.67)
-    ax2.set_ylim(49.0, 97.5)
+    ax2.set_ylabel("Pass Rate (%, avg@4)", fontsize=6.6)
+    ax2.set_xlim(0.92, 1.72)
+    ax2.set_ylim(49.0, 96.5)
     ax2.set_xticks([1.0, 1.2, 1.4, 1.6])
     ax2.set_xticklabels(["1.0×", "1.2×", "1.4×", "1.6×"])
     ax2.grid(color=GRID, lw=0.55)
     ax2.set_axisbelow(True)
-    ax2.set_title("(b) τ²-bench (N=278, 96% APC)", fontsize=6.85, fontweight="bold", pad=5)
-    ax2.legend(loc="lower left", fontsize=4.95, handlelength=1.15, handletextpad=0.32, labelspacing=0.22, borderaxespad=0.25)
+    ax2.set_title("(b) τ²-bench (avg@4, 96% APC)", fontsize=6.85, fontweight="bold", pad=5)
+    ax2.legend(loc="lower left", fontsize=4.85, handlelength=1.15, handletextpad=0.32, labelspacing=0.22, borderaxespad=0.25)
 
     # =========================================================================
-    # Panel (c): Isolated 1x B300 Multi-Turn Systems Speedup vs. APC Orig 4/4
+    # Panel (c): Isolated 1x B300 Live Policy I-exact Multi-Turn Systems Grid
     # =========================================================================
     sc_order = [
         ("L0=65536_LU=2048_LA=128_T=8", "64K\n128"),
@@ -872,44 +880,47 @@ def make_multiturn_agentic_fig() -> None:
     ]
     xs = np.arange(len(sc_order))
 
-    def get_ms(arm: str, sc: str) -> float:
-        for row in sys_d[arm]["scenarios"]:
+    def get_ms(src: dict, arm: str, sc: str) -> float:
+        for row in src[arm]["scenarios"]:
             if row["scenario"] == sc:
                 return float(row["median_sum_total_ms"])
         raise KeyError((arm, sc))
 
-    def sp_vs_44(arm: str) -> list[float]:
-        return [get_ms("vl_orig_4_4_apc", sc) / get_ms(arm, sc) for sc, _ in sc_order]
+    def sp_iex(arm: str) -> list[float]:
+        return [get_ms(sys_iex_d, "vl_orig_4_4_apc", sc) / get_ms(sys_iex_d, arm, sc) for sc, _ in sc_order]
 
-    y_22 = sp_vs_44("vl_orig_2_2_apc")
-    y_d0_42 = sp_vs_44("vl_lb_4_2_policy_d0")
-    y_d0_43 = sp_vs_44("vl_lb_4_3_policy_d0")
-    y_r_42 = sp_vs_44("vl_lb_4_2_policy_r")
+    y_22 = sp_iex("vl_orig_2_2_apc")
+    y_iex_31 = sp_iex("vl_lb_3_1_policy_iex")
+    y_iex_42 = sp_iex("vl_lb_4_2_policy_iex")
+    y_iex_43 = sp_iex("vl_lb_4_3_policy_iex")
+    y_r_42 = [get_ms(sys_iex_d, "vl_orig_4_4_apc", sc) / get_ms(sys_old_d, "vl_lb_4_2_policy_r", sc) for sc, _ in sc_order]
 
     ax3.axhline(1.0, color=NAT, ls=":", lw=0.85, zorder=1)
     ax3.fill_between([-0.3, 4.3], 0.35, 1.0, color="#FDECEC", alpha=0.45, zorder=0)
-    ax3.text(-0.18, 0.96, "Slower than APC 4/4", fontsize=4.9, color="#A02020", ha="left", va="top", style="italic")
+    ax3.text(-0.18, 0.96, "Slower than APC 4/4", fontsize=4.85, color="#A02020", ha="left", va="top", style="italic")
 
-    ax3.plot(xs, y_22, ":", color=NAT_LIGHT, lw=1.0, marker="o", ms=3.0, label="Orig 2/2 (APC)")
-    ax3.plot(xs, y_d0_42, "-", color=OURS_DARK, lw=1.7, marker="s", ms=4.1, label="LB 4/2 (APC)")
-    ax3.plot(xs, y_d0_43, "-", color=OURS_LIGHT, lw=1.35, marker="s", mfc="white", mec=OURS_DARK, mew=1.0, ms=3.7, label="LB 4/3 (APC)")
-    ax3.plot(xs, y_r_42, "--", color="#666666", lw=1.3, marker="x", ms=4.2, label="LB 4/2 (No APC)")
+    ax3.plot(xs, y_iex_31, "-", color=OURS_LIGHT, lw=1.35, marker="^", ms=3.8, label="LB 3/1 (I-exact)")
+    ax3.plot(xs, y_22, ":", color=NAT_LIGHT, lw=1.0, marker="o", ms=2.8, label="Orig 2/2 (APC)")
+    ax3.plot(xs, y_iex_42, "-", color=OURS_DARK, lw=1.7, marker="s", ms=4.0, label="LB 4/2 (I-exact)")
+    ax3.plot(xs, y_iex_43, "-", color=OURS, lw=1.2, marker="s", mfc="white", mec=OURS_DARK, mew=0.9, ms=3.5, label="LB 4/3 (I-exact)")
+    ax3.plot(xs, y_r_42, "--", color="#666666", lw=1.25, marker="x", ms=4.0, label="LB 4/2 (No APC)")
 
-    ax3.annotate(f"{y_d0_42[0]:.2f}×", (xs[0], y_d0_42[0]), xytext=(2, 4.5), textcoords="offset points", fontsize=5.5, fontweight="bold", color=OURS_DARK, ha="left")
-    ax3.annotate(f"{y_d0_42[-1]:.2f}×", (xs[-1], y_d0_42[-1]), xytext=(-8, -11.5), textcoords="offset points", fontsize=5.5, fontweight="bold", color=OURS_DARK, ha="right")
-    ax3.annotate(f"{y_r_42[0]:.2f}×", (xs[0], y_r_42[0]), xytext=(7, -5.0), textcoords="offset points", fontsize=5.3, fontweight="bold", color="#A02020", ha="left")
-    ax3.annotate(f"{y_r_42[2]:.2f}×", (xs[2], y_r_42[2]), xytext=(5, -8.5), textcoords="offset points", fontsize=5.1, color="#555555", ha="left")
+    ax3.annotate(f"{y_iex_31[0]:.2f}×", (xs[0], y_iex_31[0]), xytext=(2, 4.0), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS, ha="left")
+    ax3.annotate(f"{y_iex_31[-1]:.2f}×", (xs[-1], y_iex_31[-1]), xytext=(-3, 4.0), textcoords="offset points", fontsize=5.25, fontweight="bold", color=OURS, ha="right")
+    ax3.annotate(f"{y_iex_42[0]:.2f}×", (xs[0], y_iex_42[0]), xytext=(2, -9.5), textcoords="offset points", fontsize=5.35, fontweight="bold", color=OURS_DARK, ha="left")
+    ax3.annotate(f"{y_iex_42[-1]:.2f}×", (xs[-1], y_iex_42[-1]), xytext=(-4, -10.5), textcoords="offset points", fontsize=5.35, fontweight="bold", color=OURS_DARK, ha="right")
+    ax3.annotate(f"{y_r_42[0]:.2f}×", (xs[0], y_r_42[0]), xytext=(6, -4.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color="#A02020", ha="left")
 
     ax3.set_xticks(xs)
     ax3.set_xticklabels([lab for _, lab in sc_order], fontsize=5.35)
     ax3.set_xlabel("Initial prompt $L_0$ / output $L_A$ (tok)", fontsize=6.3, labelpad=2.5)
-    ax3.set_ylabel("Multi-turn speedup vs. APC 4/4", fontsize=6.6)
+    ax3.set_ylabel("Live speedup vs. APC 4/4", fontsize=6.6)
     ax3.set_xlim(-0.28, 4.28)
-    ax3.set_ylim(0.37, 2.05)
+    ax3.set_ylim(0.37, 2.38)
     ax3.grid(axis="y", color=GRID, lw=0.55)
     ax3.set_axisbelow(True)
-    ax3.set_title("(c) 1×B300 Multi-Turn Speedup", fontsize=6.85, fontweight="bold", pad=5)
-    ax3.legend(loc="lower right", fontsize=4.9, handlelength=1.2, handletextpad=0.32, labelspacing=0.22, borderaxespad=0.25)
+    ax3.set_title("(c) 1×B300 Live Policy I-exact", fontsize=6.85, fontweight="bold", pad=5)
+    ax3.legend(loc="lower right", fontsize=4.65, handlelength=1.15, handletextpad=0.30, labelspacing=0.18, borderaxespad=0.22)
 
     fig.subplots_adjust(left=0.062, right=0.992, top=0.88, bottom=0.18, wspace=0.24)
     save(fig, "fig_multiturn_agentic")
@@ -1009,10 +1020,10 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
     for fn, title in [
         ("eval_official_align_topp1.json", "THINKING MACHINES UNCAPPED top_p=1.0 ALIGNMENT"),
         ("eval_browsecomp_plus_v2.json", "BROWSECOMP-PLUS v2 (16 ARMS, 10 FULL N=830)"),
-        ("eval_tau2_bench_v2.json", "TAU2-BENCH v2 (23 FULL N=278 ARMS)"),
-        ("multiturn_systems_b300.json", "MULTI-TURN 1xB300 SYSTEMS GRID"),
-        ("eval_bfcl_multiturn.json", "BFCL v4 MULTI-TURN (19 ARMS, 15,200 EPISODES)"),
-        ("eval_swebench_verified_n50.json", "SWE-BENCH VERIFIED N=50 (19 ARMS)"),
+        ("eval_tau2_bench_v2_avg4.json", "TAU2-BENCH v2 AVG@4 (13 ARMS, 14,456 EPISODES)"),
+        ("multiturn_systems_iex_b300.json", "MULTI-TURN 1xB300 LIVE POLICY I-EXACT SYSTEMS GRID"),
+        ("eval_bfcl_v4_full.json", "BFCL v4 FULL 4-SPLIT (11 ARMS, 8,800 EPISODES)"),
+        ("eval_swebench_high200_v2.json", "SWE-BENCH VERIFIED HIGH200 v2 N=155 (9 ARMS, 1,395 EPISODES)"),
     ]:
         fp = RES / fn
         if not fp.exists():
@@ -1022,27 +1033,29 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
         if "align_topp1" in fn:
             for k, bks in d["arms"].items():
                 for bk, v in bks.items():
-                    print(f"  {k:18s} | {bk:22s} | n={v['n']:3d} | repro={v['score_pct']:5.2f}% | official={v['official_pct']} | delta={v['delta_vs_official_pp']:+5.2f} pp | trunc={v['trunc_pct']:.2f}%")
+                    dl_s = f"{v['delta_vs_official_pp']:+5.2f} pp" if v["delta_vs_official_pp"] is not None else "    N/A"
+                    print(f"  {k:18s} | {bk:22s} | n={v['n']:3d} | repro={v['score_pct']:5.2f}% | official={v['official_pct']} | delta={dl_s} | trunc={v['trunc_pct']:.2f}%")
         elif "browsecomp" in fn:
             for k, v in d["arms"].items():
                 gs, s = v["graded_summary"], v["summary"]
                 print(f"  {k:26s} | N={v['n_items']:3d} | Judge={gs['judge_acc_pct']:5.2f}% | EM={gs['exact_match_pct']:5.2f}% | Emp={gs['empty_responses']:3d} | Err={gs['judge_parse_errors']} | Lat={s['mean_llm_s']:6.2f}s | APC={v['apc_hit_rate_pct']}")
         elif "tau2" in fn:
             for k, v in d["arms"].items():
-                s = v["summary"]
-                print(f"  {k:28s} | Pass={s['pass_all_pct']:5.2f}% | Det={s['pass_det_pct']:5.2f}% | Lat={s['mean_llm_s']:5.2f}s | Trunc={s['truncated_episodes']} | MaxSt={s['max_steps_hits']} | APC={v['apc_hit_rate_pct']}")
+                print(f"  {k:28s} | avg@4={v['avg4_pass_all_pct']:5.2f}% (k={v['n_seeds']}) | Lat={v['mean_llm_s']:5.2f}s | Air={v['by_domain']['airline']:.1f} Ret={v['by_domain']['retail']:.1f} Tel={v['by_domain']['telecom']:.1f}")
         elif "systems" in fn:
             for k, v in d["arms"].items():
                 ms = [f"{sc['scenario'].split('_')[0]}/{sc['la']}={sc['median_sum_total_ms']:.0f}ms" for sc in v["scenarios"][:4]]
-                print(f"  {k:26s} (APC={v.get('apc_hit_rate_pct')}) | " + ", ".join(ms))
+                apc_r = v.get("apc", {}).get("hit_rate_pct") if isinstance(v.get("apc"), dict) else v.get("apc_hit_rate_pct")
+                print(f"  {k:26s} (APC={apc_r}) | " + ", ".join(ms))
         elif "bfcl" in fn:
             for k, v in d["arms"].items():
-                ba = v["splits"]["multi_turn_base"]
-                lc = v["splits"]["multi_turn_long_context"]
-                print(f"  {k:28s} | base={ba['accuracy']*100:5.2f}% ({ba['mean_ep_llm_s']:5.2f}s) | long={lc['accuracy']*100:5.2f}% ({lc['mean_ep_llm_s']:5.2f}s) | avg={v['avg_accuracy']*100:5.2f}% | APC={v.get('apc_hit_rate_pct')}")
+                sp = v["splits"]
+                apc_r = v["apc"]["hit_rate_pct"] if isinstance(v.get("apc"), dict) else None
+                print(f"  {k:26s} | all={v['overall_acc_pct']:5.2f}% | base={sp['multi_turn_base']['acc_pct']:5.2f}% | long={sp['multi_turn_long_context']['acc_pct']:5.2f}% | missF={sp['multi_turn_miss_func']['acc_pct']:5.2f}% | missP={sp['multi_turn_miss_param']['acc_pct']:5.2f}% | llm={v['mean_llm_s']:5.2f}s | APC={apc_r}")
         else:
             for k, v in d["arms"].items():
-                print(f"  {k:28s} | {v['resolved']:2d}/{v['n_tasks']} ({v['resolve_rate']*100:5.1f}%) | llm={v['mean_llm_wall_s']:5.1f}s | steps={v['avg_steps']:4.1f} | APC={v.get('apc_hit_rate_pct')}")
+                apc_r = v["apc"]["n155"]["hit_rate_pct"] if isinstance(v.get("apc"), dict) and "n155" in v["apc"] else None
+                print(f"  {k:26s} | {v['resolved']:3d}/{v['n_total']} ({v['resolve_pct']:5.2f}%) | llm={v['mean_llm_s']:5.1f}s | steps={v['mean_steps']:5.1f} | APC={apc_r}")
 
     print("\n=== VERIFIED AVG@1 CONTROLLED 24M & ABLATION BOOTSTRAP (5,000 resamples, seed=0) ===")
     avg1_pairs = [

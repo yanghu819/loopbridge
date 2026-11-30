@@ -11,17 +11,16 @@ The paper's numbers come from these places, all in this commit:
 2. **Timing records** (`ouro/results/e2e/`, `ouro/results/throughput-sb4/`): the end-to-end timing table, time ratios
    and decode throughput, also recomputed by `paper_numbers.py compute`.
 3. **Decision-model records** (`ouro/results/lev/`): per-depth LevBench development outputs for the Lev appendix.
-4. **26.4B sparse-MoE Day-0 vLLM & multi-turn agentic records** (`inkling/results/eval_official_exact_avg4.json`, `eval_official_align_topp1.json`, `eval_official_exact.json`, `eval_vllm_*.json`, `vllm_sse_*.json`, `poisson_saturated_rebuttal.json`, `systems_rebuttal/`, `eval_browsecomp_plus_v2.json`, `eval_tau2_bench_v2.json`, `multiturn_systems_b300.json`, `eval_bfcl_multiturn.json`, `eval_swebench_verified_n50.json`):
+4. **26.4B sparse-MoE Day-0 vLLM & multi-turn agentic records** (`inkling/results/eval_official_exact_avg4.json`, `eval_official_align_topp1.json`, `eval_official_exact.json`, `eval_vllm_*.json`, `vllm_sse_*.json`, `poisson_saturated_rebuttal.json`, `systems_rebuttal/`, `eval_browsecomp_plus_v2.json`, `eval_tau2_bench_v2_avg4.json`, `eval_tau2_bench_v2.json`, `multiturn_systems_iex_b300.json`, `multiturn_systems_b300.json`, `eval_bfcl_v4_full.json`, `eval_swebench_high200_v2.json`):
    per-item official-exact scores (`GPQA Diamond` 198, `LiveCodeBench v6` 175, `MRCR v2 8n 256K–512K` 100,
    `GraphWalks BFS 256K` 100, `LongBench v2 1M` 503; **31 full `5×avg@4` arms = 133,424 rollouts**: 24 variable-depth `n≥2` arms
    [103,296 rollouts including the complete 4-cell `2×2` causal factorial, matched `KV-Only 3/3` & `r=64`/`r=128` full-LoRA twins, one `0.042%` `0%`-synthetic
    universal multi-depth adapter serving `4/3`, `4/2`, `3/2`, and 3-way Plato's Key ablation], 3 `Inkling-2-Mini` arms
    [12,912 rollouts], and 4 `TML-varloop n=1` control & KV-map ablation arms [17,216 rollouts]), uncapped `top_p=1.0` official
-   card alignment, isolated single-GPU Day-0 vLLM Blackwell timing (`512..256K`), PyTorch–vLLM numerical parity (`9/9` step-0,
+   card alignment (all 6/6 native models = 18/18 cells + flagship LoopBridge), isolated single-GPU Day-0 vLLM Blackwell timing (`512..256K`), PyTorch–vLLM numerical parity (`9/9` step-0,
    `96.8–97.9%` 31-step), moderate & engine-saturated async Poisson serving (`4K`/`64K`), measured KV-cache capacity (`0`
    preemptions), plus full **BrowseComp-Plus** (`N=830`, 16 arms, external `Qwen3-32B-FP8` blind judge, 0/9,500 parse errors),
-   full **τ²-bench** (`N=278`, 23 arms, 6,394 episodes), 8-scenario 1×B300 multi-turn grid, 19-arm **BFCL v4 Multi-Turn**
-   (15,200 executable episodes), and 19-arm official zero-Docker **SWE-bench Verified** (`N=50`).
+   full **τ²-bench avg@4** (`N=278×4`, 13 balanced `k=4` arms = 14,456 episodes), isolated 1×B300 live `Policy I-exact` 8-scenario grid (83.74% vs. 83.74% APC), official full-4-split **BFCL v4** (`N=800`, 11 arms = 8,800 executable episodes), and official APC-ON **SWE-bench Verified** (`N=155`, 9 arms = 1,395 episodes).
    `uv run --with numpy --with matplotlib python inkling/make_figs.py` recomputes every 26.4B and multi-turn item-clustered paired
    bootstrap 95% / Holm-Bonferroni CI (5,000 resamples, seed 0) and redraws Figures 3, 4, 15, and 16.
 
@@ -34,15 +33,15 @@ The paper's numbers come from these places, all in this commit:
 | Figure 1 (`fig_tps_teaser`: Ouro-2.6B 11-bench avg + overall TPS & 26.4B Inkling-2 Pareto) | `aligned_cells`, `time_breakdown`, `inkling/results/eval_official_exact_avg4.json`, `vllm_sse_vl_*.json` | `launch_aligned.sh`, `time_controls.sh`, `time_sweep.sh`, Inkling Day-0 vLLM evals/timing (`paper_figs.fig_tps_teaser`) |
 | Figure 2 (Asymmetric loop inference & LoopBridge architecture `fig0_method`, pseudocode in Figure 10 / Appendix E) | `time_breakdown` | `ouro/adapter_model.py`, `ouro/batched.py`, `inkling/vllm_loopbridge.py` |
 | Figure 3, Section 5.2 (`fig_inkling_main`: 26.4B Inkling-2 single-turn Pareto frontier; matched KD controls in Fig. 16 / App. N) | `inkling/make_figs.py` | `inkling/train_inkling.py`, `inkling/eval_vllm.py`, `inkling/bench_vllm_timing.py` |
-| Figure 4, Section 5.3 (`fig_multiturn_agentic`: BrowseComp-Plus `N=830`, `τ²-bench N=278`, 1×B300 multi-turn grid; Tables 23–27: Appendix O) | `inkling/make_figs.py` | `inkling/eval_browsecomp_plus.py`, `inkling/eval_tau2_bench.py`, `inkling/bench_multiturn_systems.py`, `inkling/eval_bfcl_multiturn.py`, `inkling/eval_swebench_verified.py` |
+| Figure 4, Section 5.3 (`fig_multiturn_agentic`: BrowseComp-Plus `N=830`, `τ²-bench avg@4`, 1×B300 live Policy I-exact grid; Tables 23–27: Appendix O) | `inkling/make_figs.py` | `inkling/eval_browsecomp_plus.py`, `inkling/eval_tau2_bench.py`, `inkling/bench_multiturn_systems.py`, `inkling/eval_bfcl_multiturn.py`, `inkling/eval_swebench_verified.py` |
 | Table 1, Sections 5.2–5.3 (`tab:inkling_pareto`, unified 26.4B single-turn & agentic Pareto summary) | `inkling/make_figs.py` | `inkling/eval_vllm.py`, `inkling/eval_browsecomp_plus.py`, `inkling/eval_tau2_bench.py` |
 | Table 2, Section 5.4 (`tab_main_pareto`, Ouro-2.6B Pareto vs. Original `n/n`; Distilled r16/r80 & ablations in Tables 17–18 / App. L) | `main_table`, `main_gains`, `ablations`, `lr_check`, `lora80` | `launch_aligned.sh`, `seed_main.sh`, `launch_x26_distill.sh`, `launch_variant.sh lora`, `ablate_tokens.sh` |
 | Appendix Figures 5–6 & Table 4 (per-request time split & batch-1 1-loop bar check) | `time_breakdown`, `budget_pairs`, `time_matched` | `time_controls.sh` (folded maps `a<m>x<n>pm`) |
 | Appendix Figure 7 & Tables 5–7 (prefill depth sweep & trainable prefill, Appendix B) | `depth_sweep`, `depth_gains`, `same_weights`, `plateau`, `prefill_trainable` | `sweep_depth.sh`, `launch_variant.sh wide / w8 / prefill`, `seed_main.sh ARM=a CELLS="11 12"` |
 | Appendix Figure 8 & Table 9 (per-domain 4×4 breakdown `fig_taskmap_domains` & all 11 benchmarks) | `aligned_cells` | `launch_aligned.sh` grid evaluations |
-| Appendix Tables 11–13 & Figure 9 (Ouro-1.4B & Thinking models) | `main_table_14`, `equal_aligned`, `same_weights` | `launch_aligned_more.sh`, `eval_think_aligned.sh`, `launch_t26df.sh` |
-| Appendix Figures 11–13 & Tables 14–15 (B=1/8/32 wall-time frontiers, Thinking batched GSM8K & 8K decode microbenchmark) | `time_breakdown`, `batched_serving`, `thinking_batched`, `think_frontier`, `throughput` | `time_controls.sh`, `time_batch.sh`, Thinking continuous-batching runs, `tput_*.sh` |
-| Appendix Figure 14 & Table 16 (Lev decision models, Appendix M) | `lev` | Lev scripts (`ouro/lev/train_rd.sh`, `lev_mn.sh`) |
+| Appendix Tables 12–14 & Figure 9 (Ouro-1.4B & Thinking models) | `main_table_14`, `equal_aligned`, `same_weights` | `launch_aligned_more.sh`, `eval_think_aligned.sh`, `launch_t26df.sh` |
+| Appendix Figures 11–13 & Tables 15–16 (B=1/8/32 wall-time frontiers, Thinking batched GSM8K & 8K decode microbenchmark) | `time_breakdown`, `batched_serving`, `thinking_batched`, `think_frontier`, `throughput` | `time_controls.sh`, `time_batch.sh`, Thinking continuous-batching runs, `tput_*.sh` |
+| Appendix Figure 14 & Table 19 (Lev decision models, Appendix M) | `lev` | Lev scripts (`ouro/lev/train_rd.sh`, `lev_mn.sh`) |
 | Appendix Table 6 (Trainable prefill, Appendix B) | `prefill_trainable` | `launch_variant.sh prefill / w8` (`SEED=2,3`) |
 | Appendix L (Design variants: unrestricted key maps & fixed-depth `m=4` LoRA) | `main_table`, `CMP` (`Table 5`), `time_breakdown`, `batched_serving` | `launch_variant.sh fixed4`, `launch_v.sh` |
 | Appendix H (MATH-500 exemplar check & Table 10 reproduction) | `repro`, `CMP` rows "Aligned MATH" | `math0_q.sh ARM=a` |
@@ -101,15 +100,15 @@ checkpoint hashes for the main and ablation models (see [`ouro/results/provenanc
 
 | checkpoint | used for | launcher |
 |---|---|---|
-| Ouro-2.6B LoopBridge `X26-a-universal` (`arm a`, main method) | Table 1, Figures 1–3, Figure 8, Table 9, Appendix A/B/D/K | `launch_aligned.sh` (seeds 2/3: `ARM=a seed_main.sh`) |
-| Ouro-2.6B wide-depth & trainable-prefill adapters `X26-a-wide`, `X26-a-w8`, `X26-a-pf8` | Figure 3, Figure 7, Tables 5–7 (Appendix B) | `launch_variant.sh wide / w8 / prefill` (`SEED=2,3`) |
-| Ouro-2.6B LoopBridge ablations `X26-a-lora`, `X26-a-lora-r80`, `X26-a-fixed4` | Table 2a (rank 16 / rank 80 maps-frozen), Appendix L (fixed `m=4` LoRA) | `launch_variant.sh lora` (`RANK=80`), `launch_variant.sh fixed4` |
-| Ouro-1.4B and Thinking LoopBridge `O14-a-`, `T26-a-universal` | Table 8, Table 11, Figure 9, Table 13, Figure 12, Table 15 | `launch_aligned_more.sh 14 / think`, `eval_think_aligned.sh`, `seed14.sh`, `think_seed.sh` |
-| Ouro-2.6B / 1.4B / Thinking one-cache LoopBridge `X26-S-universal`, `T26-S-universal`, `O14-S-universal` (`arm S`) | Table 2a/b (`tab_build`, `tab_tokens`), Table 12 (`tab:models`), Figure 13 (`fig2_frontier`), Appendix K/L | `launch_s.sh`, `launch_think.sh`, `ablate_tokens.sh` |
-| LoRA distillation baseline `T26-Df-native22` (`arm D`, Thinking 2/2) | Table 13, Figures 9 & 13, Table 15, timing | `launch_t26df.sh` |
-| LoRA distillation baselines `X26-{E,D,H}48f-*`, `O14-{E,D}48f-*` (base 1/1, 2/2, 3/3) | Table 1, Table 2c (`tab_lr`), Table 11, Figures 6 & 11, Table 14 | `launch_x26_distill.sh ARM GPUS PORT first` (`SIZE=14`, `RANK=80`, `LRS=0.3/3`), `after_x26_distill.sh` |
+| Ouro-2.6B LoopBridge `X26-a-universal` (`arm a`, main method) | Table 2, Figures 1–2, Figure 8, Table 9, Appendix A/B/D/K | `launch_aligned.sh` (seeds 2/3: `ARM=a seed_main.sh`) |
+| Ouro-2.6B wide-depth & trainable-prefill adapters `X26-a-wide`, `X26-a-w8`, `X26-a-pf8` | Figure 7, Tables 5–7 (Appendix B) | `launch_variant.sh wide / w8 / prefill` (`SEED=2,3`) |
+| Ouro-2.6B LoopBridge ablations `X26-a-lora`, `X26-a-lora-r80`, `X26-a-fixed4` | Table 18a (rank 16 / rank 80 maps-frozen), Appendix L (fixed `m=4` LoRA) | `launch_variant.sh lora` (`RANK=80`), `launch_variant.sh fixed4` |
+| Ouro-1.4B and Thinking LoopBridge `O14-a-`, `T26-a-universal` | Table 8, Table 12, Figure 9, Table 14, Figure 12, Table 16 | `launch_aligned_more.sh 14 / think`, `eval_think_aligned.sh`, `seed14.sh`, `think_seed.sh` |
+| Ouro-2.6B / 1.4B / Thinking one-cache LoopBridge `X26-S-universal`, `T26-S-universal`, `O14-S-universal` (`arm S`) | Table 18a/b (`tab_build`, `tab_tokens`), Table 13 (`tab:models`), Figure 13 (`fig2_frontier`), Appendix K/L | `launch_s.sh`, `launch_think.sh`, `ablate_tokens.sh` |
+| LoRA distillation baseline `T26-Df-native22` (`arm D`, Thinking 2/2) | Table 14, Figures 9 & 13, Table 16, timing | `launch_t26df.sh` |
+| LoRA distillation baselines `X26-{E,D,H}48f-*`, `O14-{E,D}48f-*` (base 1/1, 2/2, 3/3) | Table 17, Table 18c (`tab_lr`), Table 12, Figures 6 & 11, Table 15 | `launch_x26_distill.sh ARM GPUS PORT first` (`SIZE=14`, `RANK=80`, `LRS=0.3/3`), `after_x26_distill.sh` |
 | Unrestricted key-map variant `X26-V` | Appendix L (unrestricted vs. RoPE-commuting key maps against one-cache LoopBridge) | `launch_v.sh` |
-| Lev continuations (untied arm and control, four seeds, 2× control) | Figure 14, Table 16 (Section 5.7 & Appendix M) | `ouro/lev/train_rd.sh`, `ouro/lev/after_train.sh`, `lev_mn.sh`, `lev_mn_seeds.sh` |
+| Lev continuations (untied arm and control, four seeds, 2× control) | Figure 14, Table 19 (Section 5.4 & Appendix M) | `ouro/lev/train_rd.sh`, `ouro/lev/after_train.sh`, `lev_mn.sh`, `lev_mn_seeds.sh` |
 
 ## Evaluation
 
@@ -146,7 +145,7 @@ figure and table to its runs and generators.
 | Appendix L: Tables 17–18 (`tab_ouro_controls`, `tab_ablate`), unrestricted key maps & fixed-depth `m=4` LoRA | `launch_v.sh`, `launch_s.sh`, `launch_variant.sh fixed4`, `launch_x26_distill.sh`, `ablate_tokens.sh` | `main_table`, `ablations`, `lr_check`, `lora80` → `tab_main`, `tab_build`, `tab_tokens`, `tab_lr` |
 | Appendix M: Table 19 (`tab_lev`) & Figure 14 (`fig_lev`, Lev decision models, both directions) | `ouro/lev/train_rd.sh`, `ouro/lev/after_train.sh`, `lev_mn.sh`, `lev_mn_seeds.sh` | `lev` → `tab_lev`, `fig_lev` |
 | Appendix N: Figures 15–16 (`fig_inkling_speed`, `fig_inkling_controls`), Tables 20–22 (31 full `5×avg@4` 26.4B sparse-MoE arms in Day-0 vLLM) | `inkling/prepare_data_v3.py`, `prepare_data_v4_gkd.py`, `train_inkling.py`, `prepare_official_exact.py`, `eval_vllm.py`, `bench_vllm_timing.py` | `inkling/make_figs.py` (reads `inkling/results/eval_official_exact_avg4.json`, `eval_official_exact.json`, `eval_vllm_*.json`, `vllm_sse_*.json`) |
-| Appendix O: Tables 23–27 (Multi-turn & agentic serving: BrowseComp-Plus `N=830`, `τ²-bench N=278`, 1×B300 grid, BFCL v4 Multi-Turn, official SWE-bench Verified) | `inkling/eval_browsecomp_plus.py`, `eval_tau2_bench.py`, `bench_multiturn_systems.py`, `eval_bfcl_multiturn.py`, `eval_swebench_verified.py`, `swe_gold_verify.py` | `inkling/make_figs.py` (reads `eval_browsecomp_plus_v2.json`, `eval_tau2_bench_v2.json`, `multiturn_systems_b300.json`, `eval_bfcl_multiturn.json`, `eval_swebench_verified_n50.json`) |
+| Appendix O: Tables 23–27 (Multi-turn & agentic serving: BrowseComp-Plus `N=830`, `τ²-bench avg@4` [14,456 eps], 1×B300 live Policy I-exact grid, official full-4-split BFCL v4 [8,800 eps], APC-ON SWE-bench Verified `N=155` [1,395 eps]) | `inkling/eval_browsecomp_plus.py`, `eval_tau2_bench.py`, `bench_multiturn_systems.py`, `eval_bfcl_multiturn.py`, `eval_swebench_verified.py`, `swe_gold_verify.py` | `inkling/make_figs.py` (reads `eval_browsecomp_plus_v2.json`, `eval_tau2_bench_v2_avg4.json`, `multiturn_systems_iex_b300.json`, `eval_bfcl_v4_full.json`, `eval_swebench_high200_v2.json`) |
 | Appendix P: Reproducibility, from-scratch re-runs & single-bank exactness checks | `verify_q.sh`, `ouro/scripts/verify_compare.py`, `check_aligned_runner.py`, `single_bank_check.py`, `check_replay_scorer.py` | `ouro/results/verify_rerun.txt` |
 | Paper PDF and arXiv package | — | in order: `paper_numbers.py compute`, `paper_figs.py`, `inkling/make_figs.py`, `paper/build_arxiv.py` |
 

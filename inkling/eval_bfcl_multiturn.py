@@ -198,7 +198,11 @@ def _run_episode(
     ep_id = entry["id"]
     run_tag = re.sub(r"[^A-Za-z0-9_]", "_", f"run_{split_name}_{ep_id}_s{sample_idx}_{threading.get_ident()}")
     is_long_ctx = "long_context" in split_name
-    tools = _load_tools_for_entry(bfcl_root, entry["involved_classes"], entry.get("excluded_function", []))
+    all_tools = _load_tools_for_entry(bfcl_root, entry["involved_classes"], entry.get("excluded_function", []))
+    missed_func_map: dict[str, list[str]] = entry.get("missed_function") or {}
+    held_out_all = {fn for fns in missed_func_map.values() for fn in fns}
+    tools_by_name = {t["function"]["name"]: t for t in all_tools}
+    tools = [t for t in all_tools if t["function"]["name"] not in held_out_all]
 
     eos_id = tokenizer.eos_token_id
     user_turns: list[list[dict]] = entry["question"]
@@ -228,6 +232,13 @@ def _run_episode(
             if t_idx > 0:
                 # Strictly append-only next user message (100% prefix-cache preserving!)
                 u_parts = []
+                if str(t_idx) in missed_func_map:
+                    held_specs = [tools_by_name[fn]["function"] for fn in missed_func_map[str(t_idx)] if fn in tools_by_name]
+                    holdout_msg = (
+                        f"{json.dumps(held_specs, ensure_ascii=False)}\n"
+                        "I have updated some more functions you can choose from. What about now?"
+                    )
+                    u_parts.append(f"<|message_user|><|content_text|>{holdout_msg}<|end_message|>")
                 for msg in u_turn:
                     role = msg.get("role", "user")
                     content = msg.get("content", "")
@@ -357,8 +368,8 @@ def main() -> None:
     parser.add_argument(
         "--splits",
         nargs="+",
-        default=["multi_turn_base", "multi_turn_long_context"],
-        choices=["multi_turn_base", "multi_turn_long_context"],
+        default=["multi_turn_base", "multi_turn_long_context", "multi_turn_miss_func", "multi_turn_miss_param"],
+        choices=["multi_turn_base", "multi_turn_long_context", "multi_turn_miss_func", "multi_turn_miss_param"],
     )
     parser.add_argument("--reasoning-effort", default="medium",
                         help="Inkling-2 reasoning effort: none, minimal, low, medium, high")

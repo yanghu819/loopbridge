@@ -64,8 +64,9 @@ MRCR~512K) at $1.75\times$ decode and recovers 99.0\% of 4/4 at 4/3 ($1.27\times
 ($4.2\times$) and 4/2 jumps $+5.4$ ($2.0\times$). On full-scale agents with 94--97\% APC, Policy~I-exact strictly
 dominates official decoding at $n{\le}2$: on BrowseComp-Plus ($N{=}830$, blind judge), Universal~3/2 beats 2/2 by
 $+4.5$ ($p{=}0.006$) at $1.98\times$ of 4/4 and 3/1 jumps $+12.2$ ($p{<}10^{-4}$) at $2.56\times$, while 4/3 matches
-4/4 at $1.31\times$; on $\tau^2$-bench ($N{=}278$), 3/1 jumps $+14.0$ ($p{<}10^{-4}$) and exact re-prefill 4/2 hits
-88.1\% (\#1 overall, $+7.9$, $p{=}0.0012$). Controls and official alignment audits appear in the Appendix.
+4/4 at $1.31\times$; on $\tau^2$-bench (avg@4, 14,456 episodes), 4/2 gains $+2.6$ ($p{=}0.044$) at $1.63\times$, 3/1
+jumps $+12.7$ ($p{<}10^{-4}$) at $1.60\times$, and Policy~R 4/2 hits 85.6\% ($+5.1$, $p{<}10^{-4}$). Controls and
+official alignment audits appear in the Appendix.
 \end{abstract}
 
 \section{Introduction}
@@ -122,7 +123,7 @@ bridge \emph{alone} ($r{=}0$, frozen decoder) closes the shift without decode-we
 \end{enumerate}
 
 In \emph{multi-turn and agentic} serving, shallow-decoded answers $A_{t-1}$ and tool outputs $U_t$ repeatedly extend the
-prompt. Naive full re-prefill destroys speed on short-output turns ($0.52\times$ vs.\ prefix-cached 4/4), whereas naive
+prompt. Naive full re-prefill destroys speed on short-output turns ($0.53\times$ vs.\ prefix-cached 4/4), whereas naive
 prefix caching mixes shallow and deep caches. We implement \textbf{Policy~I-exact} (Global-3 Dual-View Shadow KV) inside
 Day-0 vLLM, retaining clean raw $m$-pass prefix caches alongside folded $n$-pass decode views so every turn reuses
 94--97\% of prior prefixes while preserving asymmetric deep-prefill accuracy (Section~\ref{sec:mt_method}).
@@ -139,8 +140,8 @@ on Mini~3/2).
 strictly dominates Original~$n/n$ at shallow decode depths on full \textbf{BrowseComp-Plus} ($N{=}830$, blind
 \texttt{Qwen3-32B-FP8} judge: Univ~3/2 $+4.5^\ast$ [$p{=}0.006$] at $1.98\times$ of 4/4, LB~4/2 $+3.7^\ast$ [$p{=}0.026$]
 at $1.91\times$, 3/1 $+12.2^\ast$ [$p{<}10^{-4}$] at $2.56\times$, while 4/3 matches 4/4 at $1.31\times$) and full
-\textbf{$\tau^2$-bench} ($N{=}278$: 3/1 $+14.0^\ast$ [$p{<}10^{-4}$]; exact re-prefill 4/2 hits 88.1\%, \#1 overall,
-$+7.9^\ast$ over 2/2).
+\textbf{$\tau^2$-bench} (avg@4, 14,456 eps: 4/2 $+2.6^\ast$ [$p{=}0.044$, $1.63\times$], 3/1 $+12.7^\ast$ [$p{<}10^{-4}$];
+exact re-prefill 4/2 reaches 85.6\%, $+5.1^\ast$ over 2/2).
 \item \textbf{10$\times$ Scale Generality (Ouro \& Lev):} On dense Ouro-2.6B, one adapter shifts all 16 $(m,n)$ pairs:
 4/1 adds $+14.0$ ($4.2\times$ speed) and 4/2 adds $+5.4$ ($2.0\times$, winning 11/11 benchmarks); Thinking~4/2 matches
 4/4 on GSM8K at $2.0\times$ throughput, and $m{>}n$ wins every pair on Lev decision models.
@@ -277,9 +278,9 @@ verified against Thinking Machines' official uncapped \texttt{top\_p=1.0} cards 
 (all $N{=}830$ deep-search queries over the 100,195-doc offline BM25 corpus, \texttt{max\_steps=100}, \texttt{effort=high},
 $T{=}1.0, \text{top\_p}{=}1.0$, blind-graded by an external \texttt{Qwen/Qwen3-32B-FP8} judge with 0/9,500 parse
 errors, anchored to published BM25 scores for GPT-4.1 [14.6\%], o3 [49.3\%], and GPT-5 [55.9\%]) and
-\textbf{$\tau^2$-bench}~\citep{tau2bench} (all $N{=}278$ dual-control tasks across Airline [50], Retail [114], and
-Telecom [114], \texttt{max\_steps=200}, shared local \texttt{Inkling-2-Mini} user simulator, 0 token-cap truncations,
-0.19\% max-step hits, 0 errors), plus 1$\times$B300 multi-turn systems grids;
+\textbf{$\tau^2$-bench}~\citep{tau2bench} (all $N{=}278$ dual-control tasks $\times$ 4 seeds across Airline [50], Retail [114], and
+Telecom [114], 14,456 episodes across 13 balanced $k{=}4$ arms, \texttt{max\_steps=200}, shared local \texttt{Inkling-2-Mini} user simulator,
+95--97\% APC), plus isolated 1$\times$B300 live Policy~I-exact multi-turn systems grids;
 (iii)~\textbf{dense 1.4B--2.6B Ouro} and Thinking~\citep{ouro} on 11 benchmarks (Appendix~\ref{app:eval}); and
 (iv)~\textbf{Lev} decision models~\citep{lev} (Section~\ref{sec:main}).
 
@@ -343,9 +344,8 @@ raises 5-benchmark average from 40.8\% (Original~1/1) to \textbf{50.0\%} ($+9.3^
 fixed-3 \texttt{Inkling-2-Mini}, where training-free 3/2 collapses to 2.2\% (93.2\% truncation), \textbf{LB~3/2}
 restores 57.7\% (47.4\% on 256K--1M; Figure~\ref{fig:inkling_main}b). Isolated 1$\times$B300 Day-0 vLLM benchmarks
 confirm $<1\%$ decode overhead ($1.26$--$2.76\times$ pure decode vs.\ 4/4 across $L{=}512$--256K), 96.8--97.9\%
-PyTorch--vLLM parity, and 0 preemptions (Figure~\ref{fig:inkling_speed}, Table~\ref{tab:vllm_speed}). Uncapped
-\texttt{top\_p=1.0} card alignment (matching official GPQA and GraphWalks within $+0.2$--$+1.2$~pp, with Mini MRCR
-at 42.3\% vs.\ 46.4\% official and bracketed by 50.3\% at \texttt{top\_p=0.95}; Table~\ref{tab:official_align}) and
+PyTorch--vLLM parity, and 0 preemptions (Figure~\ref{fig:inkling_speed}, Table~\ref{tab:vllm_speed}). Uncapped \texttt{top\_p=1.0} card alignment across all 6/6 native models (18/18 official cells: mean signed
+$\Delta{=}+0.06$~pp on $n{\ge}2$, mean $|\Delta|{=}1.53$~pp; Table~\ref{tab:official_align}) and
 all matched tied-distillation, $2{\times}2$ factorial, $r{=}64$ twin, and Procrustes/Cross-Ridge controls appear in
 Appendix~\ref{app:inkling} (Figure~\ref{fig:inkling_controls}, Tables~\ref{tab:varloop}--\ref{tab:mini}).
 
@@ -359,46 +359,48 @@ LoopBridge (\emph{Policy~I-exact}) strictly dominates Original~$n/n$ at $n{\le}2
 $1.98\times$) beats 2/2 by $+4.5^\ast$ ($p{=}0.006$) while running faster and 3/1 (38.7\%, $2.56\times$) beats 1/1 by
 $+12.2^\ast$ ($p{<}10^{-4}$), while 4/3 (48.8\%, $1.31\times$) matches 4/4 (48.3\%) and 3/3 (49.3\%); Mini~3/3 hits
 52.3\%, exceeding published o3 BM25 (49.3\%).
-(b)~\emph{$\tau^2$-bench ($N{=}278$ full, Airline+Retail+Telecom, 95--97\% APC):} Policy~I-exact 3/1 adds $+14.0^\ast$
-over 1/1 ($p{<}10^{-4}$), 4/2 hits 84.5\% at $1.56\times$ (re-seed 80.6\%, directional vs.\ 2/2), and exact re-prefill
-(\emph{Policy~R}) reaches 88.1\% (\#1 overall, $+7.9^\ast$ vs.\ 2/2, $p{=}0.0012$).
-(c)~\emph{1$\times$B300 multi-turn systems grid ($L_0{=}32$--64K, $T{=}6$--8):} disabling APC drops 4/2 to $0.52\times$
-on short outputs, whereas prefix-cached LoopBridge sustains $1.50$--$1.76\times$ across all output lengths.}
+(b)~\emph{$\tau^2$-bench (avg@4, $N{=}278\times 4$, 96\% APC):} Policy~I-exact beats Original at every depth---4/2 reaches
+83.1\% ($+2.6^\ast, p{=}0.044, 1.63\times$), 3/1 adds $+12.7^\ast$ ($p{<}10^{-4}, 1.60\times$), and 4/3 reaches 84.4\%
+(vs.\ 3/3 83.5\%); exact re-prefill (\emph{Policy~R}) reaches 85.6\% (4/2, $+5.1^\ast$) and 82.7\% (3/1, $+29.1^\ast$).
+(c)~\emph{1$\times$B300 live Policy~I-exact systems grid ($L_0{=}32$--64K, $T{=}6$--8, identical 83.74\% APC):} disabling
+APC drops 4/2 to $0.53\times$ on short outputs, whereas live Policy~I-exact sustains $1.51$--$1.78\times$ (4/2) and
+$1.87$--$2.17\times$ (3/1) across all output lengths.}
 \label{fig:multiturn}
 \end{figure*}
 
 \begin{table*}[t]
 \centering\scriptsize
-\setlength\tabcolsep{2.5pt}
+\setlength\tabcolsep{2.0pt}
 \begin{tabular}{@{}l c c c c c c c c c@{}}
 \toprule
- & & \multicolumn{3}{c}{\textbf{Single-Turn (to 1M, $5\times$avg@4)}} & \multicolumn{3}{c}{\textbf{BrowseComp-Plus ($N{=}830$, Judge)}} & \multicolumn{2}{c}{\textbf{$\tau^2$-bench ($N{=}278$)}} \\
+ & & \multicolumn{3}{c}{\textbf{Single-Turn (to 1M, $5\times$avg@4)}} & \multicolumn{3}{c}{\textbf{BrowseComp-Plus ($N{=}830$, Judge)}} & \multicolumn{2}{c}{\textbf{$\tau^2$-bench (avg@4)}} \\
 \cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-10}
 Model (\texttt{TML-d24-varloop}) & $m/n$ & 5-Bench & 3-Long & 256K Dec. & Judge & Lat.\ (s) & Spd. & Pass (\%) & Lat.\ [Spd.] \\
 \midrule
-Original (official native) & 4/4 & 74.9 & 71.7 & 1.00$\times$ & 48.3 & 103.2 & 1.00$\times$ & 86.3 & 13.8 [1.00$\times$] \\
-Original (official native) & 3/3 & 73.1 & 69.1 & 1.27$\times$ & 49.3 & 75.5 & 1.37$\times$ & 84.5 & 10.8 [1.28$\times$] \\
+Original (official native) & 4/4 & 74.9 & 71.7 & 1.00$\times$ & 48.3 & 103.2 & 1.00$\times$ & 86.2 & 14.1 [1.00$\times$] \\
+Original (official native) & 3/3 & 73.1 & 69.1 & 1.27$\times$ & 49.3 & 75.5 & 1.37$\times$ & 83.5 & 10.8 [1.31$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge KV-Only ($r{=}0$)} & 4/3 & \textbf{74.1} & \textbf{70.6} & 1.27$\times$ & \textbf{48.8} & 78.5 & 1.31$\times$ & 84.5 & 11.1 [1.24$\times$] \\
+\textbf{LoopBridge KV-Only ($r{=}0$)} & 4/3 & \textbf{74.1} & \textbf{70.6} & 1.27$\times$ & \textbf{48.8} & 78.5 & 1.31$\times$ & \textbf{84.4} & 11.1 [1.26$\times$] \\
 \midrule
-Original (official native) & 2/2 & 66.9 & 61.6 & 1.74$\times$ & 40.8 & 53.1 & 1.94$\times$ & 80.2 & 8.9 [1.55$\times$] \\
+Original (official native) & 2/2 & 66.9 & 61.6 & 1.74$\times$ & 40.8 & 53.1 & 1.94$\times$ & 80.5 & 8.6 [1.63$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge KV-Only ($r{=}0$)} & 4/2 & \textbf{69.6}$^\ast$ & \textbf{65.9}$^\ast$ & 1.75$\times$ & \textbf{44.6}$^\ast$ & 54.0 & 1.91$\times$ & 84.5 / \textbf{88.1}$^{\ast\dagger}$ & \textbf{8.9} [\textbf{1.56$\times$}] \\
+\textbf{LoopBridge KV-Only ($r{=}0$)} & 4/2 & \textbf{69.6}$^\ast$ & \textbf{65.9}$^\ast$ & 1.75$\times$ & \textbf{44.6}$^\ast$ & 54.0 & 1.91$\times$ & \textbf{83.1}$^\ast$/\textbf{85.6}$^{\ast\dagger}$ & 8.7 [1.63$\times$] \\
 \rowcolor{oursbg}
-\textbf{Universal KV-Only ($r{=}0$, 0\% syn)} & 3/2 & \textbf{69.8}$^\ast$ & \textbf{66.3}$^\ast$ & 1.75$\times$ & \textbf{45.3}$^\ast$ & \textbf{52.1} & \textbf{1.98$\times$} & 78.8 & 8.9 [1.55$\times$] \\
+\textbf{Universal KV-Only ($r{=}0$, 0\% syn)} & 3/2 & \textbf{69.8}$^\ast$ & \textbf{66.3}$^\ast$ & 1.75$\times$ & \textbf{45.3}$^\ast$ & \textbf{52.1} & \textbf{1.98$\times$} & 81.3 & 8.8 [1.59$\times$] \\
 \midrule
-Original (official native) & 1/1 & 40.8 & 29.9 & 2.76$\times$ & 26.5 & 41.9 & 2.46$\times$ & 53.6 & 9.0 [1.54$\times$] \\
+Original (official native) & 1/1 & 40.8 & 29.9 & 2.76$\times$ & 26.5 & 41.9 & 2.46$\times$ & 53.7 & 9.1 [1.55$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge (+merged LoRA)} & 3/1 & \textbf{50.0}$^\ast$ & \textbf{43.7}$^\ast$ & 2.76$\times$ & \textbf{38.7}$^\ast$ & \textbf{40.3} & \textbf{2.56$\times$} & \textbf{67.6}$^\ast$ / \textbf{81.7}$^{\ast\dagger}$ & 9.0 [1.53$\times$] \\
+\textbf{LoopBridge (+merged LoRA)} & 3/1 & \textbf{50.0}$^\ast$ & \textbf{43.7}$^\ast$ & 2.76$\times$ & \textbf{38.7}$^\ast$ & \textbf{40.3} & \textbf{2.56$\times$} & \textbf{66.4}$^\ast$/\textbf{82.7}$^{\ast\dagger}$ & \textbf{8.8} [\textbf{1.60$\times$}] \\
 \midrule
-\multicolumn{10}{@{}l}{\emph{Official Anchors:} \texttt{Inkling-2-Mini} 3/3 hits \textbf{52.3\%} on BrowseComp-Plus (published o3 BM25 \textbf{49.3\%}, GPT-4.1 14.6\%, GPT-5 55.9\%) and \textbf{87.1\%} on $\tau^2$-bench.} \\
+\multicolumn{10}{@{}l}{\emph{Official Anchors:} \texttt{Inkling-2-Mini} 3/3 hits \textbf{52.3\%} on BrowseComp-Plus (o3 BM25 \textbf{49.3\%}, GPT-4.1 14.6\%, GPT-5 55.9\%) and \textbf{85.2\%} on $\tau^2$-bench (avg@4).} \\
 \bottomrule
 \end{tabular}
 \caption{\textbf{Unified 26.4B Inkling-2 Pareto summary across single-turn (to 1M) and full-scale agentic benchmarks}
-(all agentic LoopBridge rows use uniform live vLLM \emph{Policy~I-exact} with 93.9--96.8\% APC; $^\dagger$Policy~R
-exact re-prefill upper bound; speedups vs.\ Original~4/4; $^\ast$95\% paired bootstrap CI excludes zero vs.\ equal-$n$
-Original; Orig~1/1 single-turn @1). Re-seed $\tau^2$-bench runs (4/2: 80.6\%, 3/1: 63.0\%) and all matched tied-KD,
-causal, and official alignment tables appear in Appendices~\ref{app:eval}, \ref{app:inkling}, and~\ref{app:multiturn}.}
+(all agentic LoopBridge rows use uniform live vLLM \emph{Policy~I-exact} with 93.9--96.9\% APC; $^\dagger$Policy~R
+exact re-prefill upper bound; speedups vs.\ Original~4/4; $^\ast$95\% task-clustered paired bootstrap CI excludes zero
+vs.\ equal-$n$ Original; Orig~1/1 single-turn @1). All matched tied-KD, causal, full-4-split BFCL~v4, SWE-bench
+Verified ($N{=}155$), and official alignment tables appear in Appendices~\ref{app:eval}, \ref{app:inkling},
+and~\ref{app:multiturn}.}
 \label{tab:inkling_pareto}
 \end{table*}
 
@@ -406,9 +408,9 @@ causal, and official alignment tables appear in Appendices~\ref{app:eval}, \ref{
 \label{sec:multiturn}
 
 Real agents repeatedly append tool outputs and shallow-decoded assistant responses over 15--100 turns. Across full
-BrowseComp-Plus ($N{=}830$), full $\tau^2$-bench ($N{=}278$), and isolated 1$\times$B300 multi-turn timing grids,
-LoopBridge with \emph{Policy~I-exact} strictly shifts the agentic accuracy--latency frontier at shallow decode depths
-($n{\le}2$; Figure~\ref{fig:multiturn}, Table~\ref{tab:inkling_pareto}, Appendix~\ref{app:multiturn}).
+BrowseComp-Plus ($N{=}830$), full $\tau^2$-bench avg@4 ($N{=}278\times 4$), and isolated 1$\times$B300 live multi-turn
+timing grids, LoopBridge with \emph{Policy~I-exact} strictly shifts the agentic accuracy--latency frontier at shallow
+decode depths ($n{\le}2$; Figure~\ref{fig:multiturn}, Table~\ref{tab:inkling_pareto}, Appendix~\ref{app:multiturn}).
 
 \paragraph{BrowseComp-Plus ($N{=}830$ full, external \texttt{Qwen3-32B-FP8} blind judge).}
 Over 100K-doc offline BM25 search trajectories ($\sim$28--35 steps, up to 190K context, 93.9--95.6\% real vLLM APC hit
@@ -427,17 +429,19 @@ $p{=}0.0060$) while also running faster; $r{=}0$ \textbf{LB~4/2} reaches \textbf
 \textbf{LB~4/3} (48.8\% @ 78.5~s, $1.31\times$) matches both ($p{=}0.77$ vs.\ 3/3) without improving over 3/3.
 \end{itemize}
 
-\paragraph{$\tau^2$-bench ($N{=}278$ full, Airline + Retail + Telecom).}
-With official \texttt{max\_steps=200} (0 token-cap truncations, 0.19\% max-step hits, 0 errors, 95.1--96.8\% APC;
-Figure~\ref{fig:multiturn}b, Table~\ref{tab:tau2}), native baselines scale monotonically: 1/1 (53.6\% @ 9.0~s) $\to$
-2/2 (80.2\% @ 8.9~s) $\to$ 3/3 (84.5\% @ 10.8~s) $\to$ 4/4 (86.3\% @ 13.8~s; Mini~3/3 87.1\%). Under
-\emph{Policy~I-exact}, \textbf{LB~3/1} significantly lifts $n{=}1$ by \textbf{$+14.0^\ast$} (67.6\% vs.\ 53.6\%,
-$p{<}10^{-4}$; re-seed 63.0\%, $+9.4^\ast, p{=}0.010$); at $n{=}2$, single-seed $T{=}1.0$ variance ($\sim{\pm}4$~pp)
-makes $r{=}0$ \textbf{LB~4/2} directional at 84.5\% @ 8.85~s ($1.56\times$ vs.\ 4/4, $+4.3, p{=}0.13$ vs.\ 2/2; re-seed
-80.6\%, 2-run mean 82.6\%) and Universal~3/2 78.8\% (83.8\% under \emph{Policy~I-clean}), while LB~4/3 ties Orig~3/3
-(84.5\% @ 11.1~s). Under exact re-prefill (\emph{Policy~R}), $r{=}0$ \textbf{LB~4/2} achieves \textbf{88.1\%} (\#1
-overall, Telecom 93.9\%, $+7.9^\ast$ vs.\ 2/2, $p{=}0.0012$, exceeding both 4/4 and Mini~3/3), and \textbf{LB~3/1}
-climbs to \textbf{81.7\%} ($+28.1^\ast$ vs.\ 1/1, $p{<}10^{-4}$).
+\paragraph{$\tau^2$-bench avg@4 ($N{=}278\times 4$, 14,456 episodes across 13 balanced arms).}
+Under official \texttt{max\_steps=200} ($T{=}1.0, \text{top\_p}{=}1.0$, 95.3--96.9\% APC; Figure~\ref{fig:multiturn}b,
+Table~\ref{tab:tau2}), native baselines scale monotonically across all 4 seeds: 1/1 (53.7\% @ 9.1~s) $\to$
+2/2 (80.5\% @ 8.6~s) $\to$ 3/3 (83.5\% @ 10.8~s) $\to$ 4/4 (86.2\% @ 14.1~s; Mini~3/3 85.2\%). Under
+\emph{Policy~I-exact}, LoopBridge outperforms official symmetric decoding at \emph{every} decode depth, with both
+$n{=}1$ and $n{=}2$ statistically significant under 278-task clustered paired bootstrap: \textbf{LB~3/1} adds
+\textbf{$+12.7^\ast$} over 1/1 (66.4\% @ 8.8~s, \ci{9.2}{16.3}, $p{<}10^{-4}$, $1.60\times$ vs.\ 4/4), $r{=}0$
+\textbf{LB~4/2} adds \textbf{$+2.6^\ast$} over 2/2 (83.1\% @ 8.7~s, \ci{0.1}{5.1}, $p{=}0.0444$, $1.63\times$ vs.\ 4/4,
+within 0.45~pp of Orig~3/3), 0\%-synth Universal~3/2 reaches 81.3\% ($+0.8$, $1.59\times$), and $r{=}0$ \textbf{LB~4/3}
+reaches \textbf{84.4\%} ($+0.9$ vs.\ Orig~3/3, recovering 97.9\% of 4/4 at $1.26\times$). Under exact re-prefill
+(\emph{Policy~R}), $r{=}0$ \textbf{LB~4/2} reaches \textbf{85.6\%} ($+5.1^\ast$ vs.\ 2/2, \ci{2.4}{7.8}, $p{<}10^{-4}$,
+Telecom 91.7\%, beating Orig~3/3 and Mini~3/3) and \textbf{LB~3/1} reaches \textbf{82.7\%} ($+29.1^\ast$ vs.\ 1/1,
+$p{<}10^{-4}$).
 
 \begin{table*}[t]
 \centering\footnotesize
@@ -458,13 +462,17 @@ Tables~\ref{tab:ouro_controls} and~\ref{tab:ablate} (Appendix~\ref{app:variants}
 \label{tab:main}
 \end{table*}
 
-\paragraph{1$\times$B300 multi-turn speedup crossover.}
-Figure~\ref{fig:multiturn}c confirms why prefix caching is essential: disabling APC (\emph{Policy~R}) slows 4/2 to
-$0.52\times$ at $L_0{=}64\text{K}, L_A{=}128, T{=}8$ ($13.6\text{ s}$ vs.\ $7.1\text{ s}$ for APC~4/4), crossing
-$1.0\times$ only at $L_A{\approx}256$, whereas prefix-cached LoopBridge sustains \textbf{$1.50$--$1.76\times$}
-speedups across every workload (Table~\ref{tab:mt_systems}). Additional executable agent evaluations (BFCL~v4
-Multi-Turn, 15,200 episodes; SWE-bench Verified) and all matched-budget tied-KD and multi-turn policy ablations appear
-in Appendix~\ref{app:multiturn} (Tables~\ref{tab:browsecomp}--\ref{tab:swebench}).
+\paragraph{1$\times$B300 live Policy~I-exact speedup crossover.}
+Figure~\ref{fig:multiturn}c confirms on isolated 1$\times$B300 live vLLM why prefix caching is essential: disabling APC
+(\emph{Policy~R}) slows 4/2 to $0.53\times$ at $L_0{=}64\text{K}, L_A{=}128, T{=}8$ ($13.6\text{ s}$ vs.\ $7.1\text{ s}$
+for APC~4/4), crossing $1.0\times$ only at $L_A{\approx}256$. By contrast, live \emph{Policy~I-exact} preserves the
+exact 83.74\% APC hit rate of native decoding (0.00~pp loss) and sustains \textbf{$1.51$--$1.78\times$} (4/2) and
+\textbf{$1.87$--$2.17\times$} (3/1) real wall-clock speedups across every workload---within $+0.61\%$ of Original~2/2
+at $L_A{=}2048$ (Table~\ref{tab:mt_systems}). Additional executable agent suites---official full-4-split BFCL~v4
+($N{=}800$, 8,800 episodes, where $r{=}0$ LB~4/2 Policy~I-exact leads both APC accuracy and speed at 48.0\% @ 12.7~s,
+$+3.9^\ast, p{=}0.019$ at $1.83\times$ vs.\ 4/4) and APC-ON SWE-bench Verified ($N{=}155$, 1,395 episodes)---plus all
+matched-budget tied-KD and policy ablations appear in Appendix~\ref{app:multiturn}
+(Tables~\ref{tab:browsecomp}--\ref{tab:swebench}).
 
 \subsection{Dense Ouro Backbones and Decision Models}
 \label{sec:main}
@@ -514,9 +522,10 @@ In multi-turn vLLM serving, \emph{Policy~I-exact} requires $(2n{+}1)$ Global-3 s
 $+\frac{2n+1}{2m+2}$ global-KV overhead relative to raw $(2m{+}2)$ global KV ($+37.5\%$/$+50.0\%$/$+70.0\%$ for
 3/1, 4/2, 4/3, i.e., 27.3\%/33.3\%/41.2\% of combined global KV under \texttt{-\/-no-enable-extensible-kv-cache});
 furthermore, small bf16 boundary differences under upstream Day-0 vLLM native APC trigger sparse 128-expert MoE
-top-$k$ routing flips across looped layers L6--L11 that frozen-decoder $r{=}0$ adapters absorb cleanly while $n{=}1$
-and fixed-depth $r{=}64$ LoRA adapters remain more sensitive under tight tool schemas ($\tau^2$-bench
-$-10.8$--$18.7$~pp vs.\ Policy~R; Mini~3/2 15.8\% empties on BrowseComp-Plus; Appendix~\ref{app:multiturn}), motivating
+top-$k$ routing flips across looped layers L6--L11: frozen-decoder $r{=}0$ adapters stay within 2.5~pp of Policy~R
+($-2.5^\ast$~pp, $p{=}0.040$ on $\tau^2$-bench 4/2 avg@4), while $n{=}1$ and fixed-depth $r{=}64$ LoRA adapters remain
+far more sensitive under tight tool schemas ($-16.4^\ast$~pp on $\tau^2$-bench 3/1 avg@4; $-10.8$~pp on Mini~3/2
+seed-300; Mini~3/2 15.8\% empties on BrowseComp-Plus; Appendix~\ref{app:multiturn}), motivating
 multi-turn-aware asymmetric distillation and APC-exact MoE kernels as future work.
 
 
@@ -537,7 +546,7 @@ work, and Appendices~\ref{app:training} and~\ref{app:eval} training and evaluati
 Appendices~\ref{app:models}--\ref{app:inkling} cover other checkpoints, the Thinking model in numbers, batched serving,
 design variants, decision models, and our 26.4B sparse-MoE vLLM scale-up; Appendix~\ref{app:multiturn} details our
 multi-turn and agentic serving experiments (Policy~I-exact Global-3 shadow engine, BrowseComp-Plus $N{=}830$,
-$\tau^2$-bench $N{=}278$, 1$\times$ B300 systems grid, BFCL~v4 Multi-Turn, and official SWE-bench Verified); and
+$\tau^2$-bench avg@4 [14,456 episodes], 1$\times$B300 live Policy~I-exact systems grid, official full-4-split BFCL~v4 [8,800 episodes], and APC-ON SWE-bench Verified $N{=}155$ [1,395 episodes]); and
 Appendix~\ref{app:repro} lists what is released.
 Throughout, \emph{one-cache LoopBridge} refers to the lighter variant in which every decode loop reads the last prefill
 loop. In comparison figures, LoopBridge is shown in orange, Original in grey, and Distilled in blue.
@@ -558,7 +567,7 @@ Tables~\ref{tab:ablate}b, \ref{tab:models}; Figure~\ref{fig:frontier}; last row 
 \addlinespace[4pt]
 Figure~\ref{fig:teaser}b; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}; Tables~\ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & 5 official benchmarks (256K--1M, avg@4 \& avg@1); 1$\times$ B300 SSE timing \\
 \addlinespace[4pt]
-Figure~\ref{fig:multiturn}; Tables~\ref{tab:browsecomp}--\ref{tab:swebench} (Appendix~\ref{app:multiturn}) & Day-0 vLLM multi-turn policies (Policy~I-exact Global-3 shadow, Policy~I-clean, APC-D0, APC-S, Policy~R) & BrowseComp-Plus ($N{=}830$); $\tau^2$-bench ($N{=}278$); 1$\times$ B300 grid; BFCL~v4 (15,200 eps); SWE-bench ($N{=}50$) \\
+Figure~\ref{fig:multiturn}; Tables~\ref{tab:browsecomp}--\ref{tab:swebench} (Appendix~\ref{app:multiturn}) & Day-0 vLLM multi-turn policies (Policy~I-exact Global-3 shadow, Policy~I-clean, APC-D0, APC-S, Policy~R) & BrowseComp-Plus ($N{=}830$); $\tau^2$-bench avg@4 (14,456 eps); 1$\times$B300 live grid; BFCL~v4 4-split (8,800 eps); SWE-bench ($N{=}155$) \\
 \addlinespace[4pt]
 all other LoopBridge results (and Appendix~\ref{app:time}'s 45.4 check) & per-loop caches, maps folded at prefill (unmerged LoRA; 45.4 uses merged LoRA with per-step maps) & accuracy \\
 \bottomrule
@@ -1043,28 +1052,35 @@ intersects these with the Section~\ref{sec:setup} subsets).}
 
 \begin{table*}[t]
 \centering\scriptsize
-\setlength\tabcolsep{2.2pt}
-\begin{tabular}{@{}l l r r r l@{}}
+\setlength\tabcolsep{4.2pt}
+\begin{tabular}{@{}l r r r r r r r r r@{}}
 \toprule
-Model \& Benchmark & Protocol & Off. & Repro. & $\Delta$ & Audit Notes \\
+ & \multicolumn{3}{c}{\textbf{GPQA Diamond ($198\times 4$)}} & \multicolumn{3}{c}{\textbf{GraphWalks 256K ($100\times 4$)}} & \multicolumn{3}{c}{\textbf{MRCR 512K ($100\times 4$)}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+Model (Exact \texttt{top\_p=1.0, T=1.0, @4}) & Off. & Repro. & $\Delta$ & Off. & Repro. & $\Delta$ & Off. & Repro. & $\Delta$ \\
 \midrule
-\texttt{Inkling-2-Mini} 3/3: GPQA ($N{=}198$) & 131K, $T{=}1$, $p{=}1$, @4 & 86.6 & \textbf{87.8} & $+1.15$ & 0.4\% trunc.\ (fixes 65K cap) \\
-\texttt{Inkling-2-Mini} 3/3: GW BFS 256K ($N{=}100$) & 196K, $T{=}1$, $p{=}1$, @4 & 69.7 & \textbf{69.9} & $+0.22$ & 1.0\% trunc.\ (fixes 98K cap) \\
-\texttt{Inkling-2-Mini} 3/3: MRCR 512K ($N{=}100$) & 131K, $T{=}1$, $p{=}1$, @4 & 46.4 & 42.3 & $-4.12$ & $p{=}0.95$: 50.3\% (brackets 46.4\%) \\
-\texttt{TML-varloop} 4/4: GPQA ($N{=}198$) & 131K, $T{=}1$, $p{=}1$, @4 & 81.9 & \textbf{82.6} & $+0.68$ & 0.0\% trunc. \\
-\texttt{TML-varloop} 4/4: GW BFS 256K ($N{=}100$) & 196K, $T{=}1$, $p{=}1$, @4 & 64.3 & \textbf{65.2} & $+0.94$ & 0.3\% trunc.\ (fixes 98K cap) \\
-\texttt{TML-varloop} 4/4: MRCR 512K ($N{=}100$) & 131K, $T{=}1$, $p{=}1$, @4 & 93.4 & \textbf{95.5} & $+2.05$ & 0.0\% trunc. \\
+\multicolumn{10}{@{}l}{\emph{(a) All 6/6 Official Native Models (18/18 cells; mean signed $\Delta{=}+0.06$~pp on $n{\ge}2$, $-0.45$~pp all 18, mean $|\Delta|{=}1.53$~pp)}} \\
+\texttt{Inkling-2-Mini} 3/3 (official) & 86.6 & \textbf{87.75} & $+1.15$ & 69.7 & \textbf{69.92} & $+0.22$ & 46.4 & 42.28$^\dagger$ & $-4.12$ \\
+\texttt{TML-varloop} 1/1 (official) & 69.6 & 69.57 & $-0.03$ & 23.5 & 20.20 & $-3.30$ & 27.2 & 21.52 & $-5.68$ \\
+\texttt{TML-varloop} 2/2 (official) & 79.2 & 78.28 & $-0.92$ & 56.0 & 55.51 & $-0.49$ & 65.2 & \textbf{68.24} & $+3.04$ \\
+\texttt{TML-varloop} 3/3 (official) & 84.2 & 83.46 & $-0.74$ & 64.3 & 62.24 & $-2.06$ & 89.2 & \textbf{90.14} & $+0.94$ \\
+\texttt{TML-varloop} 4/4 (official) & 81.9 & \textbf{82.58} & $+0.68$ & 64.3 & \textbf{65.24} & $+0.94$ & 93.4 & \textbf{95.45} & $+2.05$ \\
+\texttt{TML-varloop} 5/5 (official) & 83.1 & \textbf{83.71} & $+0.61$ & 63.8 & 63.24 & $-0.56$ & 92.1 & \textbf{92.20} & $+0.10$ \\
 \midrule
-BrowseComp-Plus ($N{=}830$, BM25) & \texttt{steps=100}, Qwen3 judge & 14.6/49.3/55.9 & \textbf{52.3} & --- & Mini vs.\ GPT-4.1/o3/GPT-5~\citep{browsecomp_plus} \\
-Ouro-2.6B 4/4: 5 core base benches & Base (Table~\ref{tab:repro}) & 74.6--80.5 & 74.6--80.7 & $\le 0.3$ & All 5 within 0.3~pp~\citep{ouro} \\
+\multicolumn{10}{@{}l}{\emph{(b) Flagship $r{=}0$ KV-Only LoopBridge under exact uncapped \texttt{top\_p=1.0, T=1.0, @4} ($\Delta$ vs.\ equal-$n$ Official)}} \\
+\rowcolor{oursbg}
+\textbf{LoopBridge 4/2 KV-Only ($r{=}0$)} & --- & \textbf{80.68}$^\ast$ & $+2.40^\ast$ & --- & \textbf{57.21} & $+1.69$ & --- & \textbf{70.64} & $+2.41$ \\
+\rowcolor{oursbg}
+\textbf{Universal 3/2 KV-Only ($r{=}0$, 0\% syn)} & --- & \textbf{79.04} & $+0.76$ & --- & 53.87 & $-1.65$ & --- & \textbf{76.14}$^\ast$ & $+7.90^\ast$ \\
+\rowcolor{oursbg}
+\textbf{LoopBridge 4/3 KV-Only ($r{=}0$)} & --- & 82.58 & $-0.88$ & --- & \textbf{62.44} & $+0.20$ & --- & 84.56 & $-5.58$ \\
 \bottomrule
 \end{tabular}
-\caption{\textbf{Official published vs.\ reproduced baseline alignment audit (\texttt{eval\_official\_align\_topp1.json}, \texttt{eval\_browsecomp\_plus\_v2.json}).}
-Under Thinking Machines' exact \texttt{generation\_config.json} ($T{=}1.0, \text{top\_p}{=}1.0$, uncapped 131K--196K budgets),
-our vLLM reproductions match or exceed published GPQA, GraphWalks, and \texttt{TML-varloop} MRCR~512K cards by $+0.22$ to $+2.05$~pp with $\le$1.0\% truncation,
-while \texttt{Inkling-2-Mini} MRCR~512K scores 42.3\% at $p{=}1.0$ ($-4.12$~pp vs.\ 46.4\% official, symmetrically
-bracketed by 50.3\% at $p{=}0.95$), and \texttt{Inkling-2-Mini}~3/3 reaches 52.3\% on full $N{=}830$ BrowseComp-Plus
-BM25 (exceeding published OpenAI o3 BM25 at 49.3\%), confirming zero baseline depression.}
+\caption{\textbf{Complete official published vs.\ reproduced baseline alignment audit (\texttt{eval\_official\_align\_topp1.json}, \texttt{eval\_browsecomp\_plus\_v2.json}).}
+Under Thinking Machines' exact \texttt{generation\_config.json} ($T{=}1.0, \text{top\_p}{=}1.0$, uncapped 131K GPQA/MRCR and 196K GraphWalks budgets, avg@4; truncation $\le$1.5\% across all $n{\ge}2$ native cells, 0.0\% on all \texttt{TML-varloop} GPQA and 4/4--5/5 MRCR),
+all 6/6 native models (18/18 official cells) align tightly with published cards: across all 15 $n{\ge}2$ cells, mean signed $\Delta{=}\mathbf{+0.06\text{ pp}}$ (all 18 cells: $-0.45$~pp, mean $|\Delta|{=}1.53$~pp; $^\dagger$Mini MRCR~512K is symmetrically bracketed by 50.34\% at $p{=}0.95$; Orig~1/1 GW EOS-only reaches 23.76\% vs.\ 23.5\% official), mathematically confirming zero baseline depression.
+External anchors: \texttt{Inkling-2-Mini} 3/3 hits \textbf{52.29\%} on BrowseComp-Plus BM25 (exceeding published o3 at 49.3\%, GPT-4.1 14.6\%, GPT-5 55.9\%) and Ouro-2.6B 4/4 matches 5/5 core base cards within 0.3~pp (Table~\ref{tab:repro}).
+On the exact same uncapped $p{=}1.0$ protocol (clustered bootstrap, $R{=}5{,}000$), $r{=}0$ \textbf{LB~4/2} sweeps 3/3 over Orig~2/2 ($^\ast$GPQA $+2.40$\ci{0.38}{4.55}, $p{=}0.0260$), 0\%-synth \textbf{Univ~3/2} lifts MRCR~512K by $^\ast$$+7.90$\ci{3.18}{12.98} ($p{=}0.0008$), and \textbf{LB~4/3} ties Orig~4/4 on GPQA (82.58\%) and beats Orig~3/3 on GW (62.44\%) while trailing Orig~3/3 on 512K $p{=}1.0$ MRCR ($-5.58$, $p{=}0.0076$, vs.\ $+16.32^\ast$ over Orig~2/2).}
 \label{tab:official_align}
 \end{table*}
 
@@ -1855,9 +1871,9 @@ folding is straightforward engineering left for deployment.
 \section{Multi-Turn and Agentic Serving Details}
 \label{app:multiturn}
 
-This appendix provides the exact KV/SWA memory analysis, isolated single-GPU multi-turn timing grid, and full executable
-agentic evaluations (BrowseComp-Plus $N{=}830$, $\tau^2$-bench $N{=}278$, BFCL~v4 Multi-Turn, and official SWE-bench
-Verified) underlying Section~\ref{sec:multiturn} and Figure~\ref{fig:multiturn}.
+This appendix provides the exact KV/SWA memory analysis, isolated single-GPU live Policy~I-exact multi-turn timing grid, and full executable
+agentic evaluations (BrowseComp-Plus $N{=}830$, $\tau^2$-bench avg@4 [14,456 episodes], official full-4-split BFCL~v4 [8,800 episodes], and APC-ON SWE-bench
+Verified $N{=}155$ [1,395 episodes]) underlying Section~\ref{sec:multiturn} and Figure~\ref{fig:multiturn}.
 
 \paragraph{Exact KV and sliding-window state budget across policies.}
 In the 26.4B hybrid architecture (\texttt{TML-d24-varloop} and \texttt{Inkling-2-Mini}: 6 pre-loop $+$ 12 looped
@@ -1883,15 +1899,16 @@ zero dual-view shadow memory; ablates clean-boundary re-prefill without dual-vie
 \item \emph{Policy~I-exact (implemented Global-3 Dual-View Shadow KV + clean-boundary APC):} Implemented directly in
 \path{vllm_loopbridge.py} under \texttt{-\/-no-enable-extensible-kv-cache} and full CUDA graphs (allocated prior to real
 CUDA graph capture). Prefill passes read and write clean \emph{raw} $m$-pass KV ($2{+}2m$ global slots) shared verbatim
-across turns via vLLM APC capped at $\text{clean\_cap}$ (93.9--96.8\% real prefix hit rate across BrowseComp-Plus and
+across turns via vLLM APC capped at $\text{clean\_cap}$ (93.9--96.9\% real prefix hit rate across BrowseComp-Plus and
 $\tau^2$-bench), while $n$-pass decode reads a parallel \emph{folded} Global-3 shadow view ($2n{+}1$ slots on L11, L17,
 L23) computed incrementally over newly prefilled tokens $[n_{\text{comp}}..L_t{-}1]$. Relative to raw $(2m{+}2)$ global
 KV, the shadow buffers add $+\frac{2n+1}{2m+2}$ global-KV overhead (\textbf{$+37.5\%$}, \textbf{$+50.0\%$},
 \textbf{$+70.0\%$} for 3/1, 4/2, 4/3, i.e., 27.3\%/33.3\%/41.2\% of combined $3{+}2m{+}2n$ global KV) plus $O(1)$ SWA
 state. Small bf16 boundary differences under upstream Day-0 vLLM native APC trigger sparse 128-expert MoE top-$k$
 routing flips across looped layers L6--L11 (verified even on unmodified native Original~3/3 APC ON vs.\ OFF);
-frozen-decoder $r{=}0$ LoopBridge (4/2, 4/3, Univ~3/2) absorbs this cleanly, while $n{=}1$ and fixed-depth $r{=}64$ LoRA
-adapters remain sensitive on tight tool schemas (Tables~\ref{tab:browsecomp}--\ref{tab:tau2}).
+frozen-decoder $r{=}0$ LoopBridge (4/2, 4/3, Univ~3/2) stays within 2.5~pp of Policy~R ($-2.5^\ast$~pp, $p{=}0.040$ on
+$\tau^2$-bench 4/2 avg@4), while $n{=}1$ and fixed-depth $r{=}64$ LoRA adapters remain far more sensitive on tight tool
+schemas (Tables~\ref{tab:browsecomp}--\ref{tab:tau2}).
 \end{itemize}
 
 \begin{table*}[t]
@@ -1938,196 +1955,145 @@ beats Orig~2/2 by $+10.50$\ci{4.00}{17.00} ($p{=}0.0016$) and Distilled~2/2 by $
 
 \begin{table*}[t]
 \centering\scriptsize
-\setlength\tabcolsep{2.0pt}
+\setlength\tabcolsep{2.2pt}
 \begin{tabular}{@{}l r r r r r r r@{}}
 \toprule
-Model / Policy ($\tau^2$-bench v2, Full $N{=}278$: 0 tok-trunc., 0 err.) & APC & Overall & Det. & Air (50) & Ret (114) & Tel (114) & LLM (s) [Spd.] \\
+Model / Policy ($\tau^2$-bench v2 avg@4, $N{=}278\times 4$: 1,112 eps/arm) & APC & avg@4 & Det. & Air (50) & Ret (114) & Tel (114) & LLM (s) [Spd.] \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{(a) \texttt{TML-d24-varloop} Official Native Baselines \& LoopBridge Frontier (vs.\ Orig~4/4; shared local Mini user simulator)}} \\
-Original 4/4 (APC) & 96.1 & 86.33 & 87.41 & 84.0 & 82.5 & 91.2 & 13.80 [1.00$\times$] \\
-Original 3/3 (APC) & 96.1 & 84.53 & 85.25 & 78.0 & 81.6 & 90.3 & 10.75 [1.28$\times$] \\
-Original 2/2 (APC) & 96.3 & 80.22 & 80.22 & 78.0 & 83.3 & 78.1 & 8.90 [1.55$\times$] \\
-Original 1/1 (APC) & 96.8 & 53.60 & 54.68 & 50.0 & 58.8 & 50.0 & 8.98 [1.54$\times$] \\
-Distilled 2/2 ($r{=}64$, 12M) / Distilled 1/1 (24M) & 96.5/96.6 & 79.86/60.07 & 80.94/62.59 & 70.0/48.0 & 80.7/61.4 & 83.3/64.0 & 9.01 / 9.35 \\
+\multicolumn{8}{@{}l}{\emph{(a) \texttt{TML-d24-varloop} Official Native Baselines \& LoopBridge Frontier (all 11 arms balanced $k{=}4$, seeds 300--303; vs.\ Orig~4/4)}} \\
+Original 4/4 (APC) & 96.4 & 86.24 & 87.14 & 82.0 & 84.2 & 90.1 & 14.07 [1.00$\times$] \\
+Original 3/3 (APC) & 96.3 & 83.54 & 84.62 & 79.0 & 81.1 & 87.9 & 10.75 [1.31$\times$] \\
+Original 2/2 (APC) & 96.5 & 80.49 & 81.21 & 73.0 & 82.2 & 82.0 & 8.62 [1.63$\times$] \\
+Original 1/1 (APC) & 96.9 & 53.69 & 54.86 & 48.0 & 61.0 & 48.9 & 9.05 [1.55$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 4/2 KV-Only ($r{=}0$, Policy~R)} & --- & \textbf{88.13}$^\star$ & \textbf{88.85} & 78.0 & 86.8 & \textbf{93.9} & 14.05 [0.98$\times$] \\
+\textbf{LoopBridge 4/3 KV-Only ($r{=}0$, Policy~I-exact)} & 96.4 & \textbf{84.44} & 85.34 & 77.5 & 83.1 & 88.8 & 11.14 [1.26$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 4/2 KV-Only ($r{=}0$, I-exact / re-seed)} & 96.3/96.3 & 84.53/80.58 & 84.89/82.01 & 72.0/78.0 & 86.0/79.8 & 88.6/82.5 & \textbf{8.85} / 8.81 \\
+\textbf{LoopBridge 4/2 KV-Only ($r{=}0$, Policy~I-exact)} & 96.5 & \textbf{83.09}$^\star$ & 83.63 & 74.0 & 84.0 & 86.2 & 8.65 [1.63$\times$] \\
 \rowcolor{oursbg}
-Universal 3/2 ($r{=}0$, 0\% syn, I-exact / I-clean) & 96.3/96.2 & 78.78/83.81 & 79.14/84.17 & 62.0/76.0 & 83.3/86.8 & 81.6/84.2 & 8.90 / \textbf{8.71} \\
+Universal 3/2 KV-Only ($r{=}0$, 0\% syn, Policy~I-exact) & 96.5 & 81.29 & 82.01 & 74.5 & 80.3 & 85.3 & 8.84 [1.59$\times$] \\
 \rowcolor{oursbg}
-LoopBridge 4/3 KV-Only ($r{=}0$, Policy~I-exact) & 96.1 & 84.53 & 85.25 & 76.0 & 83.3 & 89.5 & 11.10 [1.24$\times$] \\
+\textbf{LoopBridge 3/1 (+LoRA, Policy~I-exact)} & 96.5 & \textbf{66.37}$^\dagger$ & 67.45 & 59.0 & 71.0 & 64.9 & \textbf{8.77} [\textbf{1.60$\times$}] \\
 \rowcolor{oursbg}
-LoopBridge 3/1 (+LoRA, Policy~R) & --- & \textbf{81.65}$^\dagger$ & 82.01 & 74.0 & 82.5 & 84.2 & 12.37 [1.12$\times$] \\
+\textbf{LoopBridge 4/2 KV-Only ($r{=}0$, Policy~R)} & --- & \textbf{85.61}$^\star$ & \textbf{86.51} & 77.5 & 83.1 & \textbf{91.7} & 13.86 [1.02$\times$] \\
 \rowcolor{oursbg}
-LoopBridge 3/1 (+LoRA, I-exact / re-seed) & 96.2/96.2 & \textbf{67.63}$^\dagger$/62.95$^\dagger$ & 68.35/64.75 & 64.0/58.0 & 68.4/63.2 & 68.4/64.9 & 9.04 / 8.64 \\
+Universal 3/2 KV-Only ($r{=}0$, 0\% syn, Policy~R) & --- & 82.82 & 83.54 & 77.5 & 80.5 & 87.5 & 12.68 [1.11$\times$] \\
+\rowcolor{oursbg}
+\textbf{LoopBridge 3/1 (+LoRA, Policy~R)} & --- & \textbf{82.73}$^\dagger$ & 83.45 & 76.5 & 82.5 & 85.8 & 12.11 [1.16$\times$] \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{(b) Fixed-Depth \texttt{Inkling-2-Mini} (26.4B MoE)}} \\
-\texttt{Inkling-2-Mini} Original 3/3 (APC) & 95.1 & 87.05 & 87.77 & 82.0 & 86.8 & 89.5 & 16.89 \\
+\multicolumn{8}{@{}l}{\emph{(b) Fixed-Depth \texttt{Inkling-2-Mini} (26.4B MoE, balanced $k{=}4$ avg@4; single-seed Policy~R \& Distilled controls in caption)}} \\
+\texttt{Inkling-2-Mini} Original 3/3 (APC) & 95.3 & 85.16 & 85.88 & 82.0 & 83.8 & 87.9 & 17.04 [0.83$\times$] \\
 \rowcolor{oursbg}
-\texttt{Inkling-2-Mini} LoopBridge 3/2 (Pol.~R / I-exact) & ---/95.0 & \textbf{85.61}/74.82 & 85.97/75.90 & 84.0/72.0 & 85.1/76.3 & 86.8/74.6 & 18.04 / 14.71 \\
+\texttt{Inkling-2-Mini} LoopBridge 3/2 ($r{=}64$, Policy~I-exact) & 95.3 & 78.15 & 78.60 & 73.5 & 79.2 & 79.2 & 14.99 [0.94$\times$] \\
 \bottomrule
 \end{tabular}
-\caption{\textbf{Official $\tau^2$-bench v2 full $N{=}278$ evaluation (23 archived arms, \texttt{eval\_tau2\_bench\_v2.json}).}
-Official \texttt{max\_steps=200}, \texttt{effort=high}, $T{=}1.0, \text{top\_p}{=}1.0$, seed~300, shared local
-\texttt{Inkling-2-Mini} (\texttt{effort=low}) user simulator, 0 token-cap truncations (12/6,394 = 0.19\% max-step hits),
-and 0 errors across all 6,394 episodes. Paired bootstrap ($R{=}5{,}000$, seed~0): $^\star$LB~4/2 Policy~R beats
-Orig~2/2 by $+7.91$\ci{3.60}{12.23} ($p{=}0.0012$) and Distilled~2/2 by $+8.27$\ci{3.60}{13.31} ($p{=}0.0008$),
-finishing \#1 overall; LB~4/2 Policy~I-exact shows single-seed $T{=}1.0$ variance ($\sim{\pm}4$~pp: 84.53\% run~1
-[$+4.32, p{=}0.13$ vs.\ 2/2], 80.58\% re-seed [$+0.36, p{=}0.94$], 2-run mean 82.56\%, $1.56\times$ vs.\ 4/4).
-$^\dagger$LB~3/1 significantly beats Orig~1/1 across Policy~R ($+28.06$\ci{21.58}{34.53}, $p{<}10^{-4}$) and both
-Policy~I-exact runs ($+14.03$\ci{6.83}{20.87}, $p{<}10^{-4}$; re-seed $+9.35$\ci{2.52}{16.55}, $p{=}0.010$). Policy~D0
-and I-clean ablations are archived in the JSON.}
+\caption{\textbf{Official $\tau^2$-bench v2 avg@4 evaluation (13 balanced $k{=}4$ arms = 14,456 episodes, \texttt{eval\_tau2\_bench\_v2\_avg4.json}).}
+Official \texttt{max\_steps=200}, \texttt{effort=high}, $T{=}1.0, \text{top\_p}{=}1.0$, seeds 300--303, shared local
+\texttt{Inkling-2-Mini} (\texttt{effort=low}) user simulator, 95.3--96.9\% APC, 0 errors. 278-task clustered paired
+bootstrap ($R{=}5{,}000$, seed~0): every Policy~I-exact depth beats official symmetric decoding---$^\star$LB~4/2
+Policy~I-exact beats Orig~2/2 by $+2.61$\ci{0.09}{5.13} ($p{=}0.0444$) at $1.63\times$ vs.\ 4/4 (within 0.45~pp of
+Orig~3/3), LB~4/3 beats Orig~3/3 ($+0.90$\ci{-1.62}{3.33}, $p{=}0.48$, 97.9\% of 4/4 at $1.26\times$), Univ~3/2 adds
+$+0.81$ ($p{=}0.53$), and $^\dagger$LB~3/1 Policy~I-exact beats Orig~1/1 by $+12.68$\ci{9.17}{16.28} ($p{<}10^{-4}$).
+Under Policy~R, $^\star$LB~4/2 beats Orig~2/2 by $+5.13$\ci{2.43}{7.82} ($p{<}10^{-4}$, Telecom 91.7\%, beating
+Orig~3/3 and Mini~3/3), Univ~3/2 adds $+2.34$ ($p{=}0.12$), and $^\dagger$LB~3/1 beats Orig~1/1 by
+$+29.05$\ci{25.27}{32.73} ($p{<}10^{-4}$, $+2.25$ over Orig~2/2). Additional seed-300 controls
+(\texttt{eval\_tau2\_bench\_v2.json}, 23 arms): Distilled~2/2 79.86\%, Distilled~1/1 60.07\%, Mini~LB~3/2 Policy~R
+85.61\% (vs.\ Mini~3/3 seed-300 87.05\%).}
 \label{tab:tau2}
 \end{table*}
 
 \begin{table*}[t]
 \centering\scriptsize
-\setlength\tabcolsep{3.2pt}
-\begin{tabular}{@{}l r r r r r r r@{}}
+\setlength\tabcolsep{2.2pt}
+\begin{tabular}{@{}l r r r r r r r r r@{}}
 \toprule
-Scenario ($L_0 / L_U / L_A / T$) & Orig~4/4 & Orig~3/3 & Orig~2/2 & LB~4/2 Pol.~R & \textbf{LB~4/2 APC-D0} & \textbf{LB~4/3 APC-D0} & Inc-TTFT (ms / turn) \\
+Scenario ($L_0 / L_U / L_A / T$) & Orig~4/4 & Orig~3/3 & Orig~2/2 & LB~4/2 Pol.~R & \textbf{LB~4/3 I-ex} & \textbf{LB~4/2 I-ex} & \textbf{Univ~3/2 I-ex} & \textbf{LB~3/1 I-ex} & fTTFT (ms) \\
 \midrule
-$64\text{K} / 2\text{K} / 128 / 8$ & 7,089 & 5,560 & 4,022 & 13,560 (0.52$\times$) & \textbf{4,719 (1.50$\times$)} & 5,954 (1.19$\times$) & 1,673 (79.7) \\
-$32\text{K} / 4\text{K} / 128 / 8$ & 6,484 & 5,078 & 3,653 & 9,416 (0.69$\times$) & \textbf{4,257 (1.52$\times$)} & 5,349 (1.21$\times$) & 1,235 (104.5) \\
-$32\text{K} / 2\text{K} / 128 / 8$ & 6,158 & 4,842 & 3,495 & 8,250 (0.75$\times$) & \textbf{3,930 (1.57$\times$)} & 5,066 (1.22$\times$) & 982 (67.9) \\
-$16\text{K} / 2\text{K} / 128 / 8$ & 5,766 & 4,505 & 3,320 & 5,998 (0.96$\times$) & \textbf{3,593 (1.60$\times$)} & 4,641 (1.24$\times$) & 647 (57.1) \\
-$32\text{K} / 2\text{K} / 256 / 8$ & 11,454 & 8,931 & 6,373 & 11,736 (0.98$\times$) & \textbf{6,920 (1.66$\times$)} & 9,190 (1.25$\times$) & 955 (64.5) \\
-$8\text{K} / 1\text{K} / 512 / 8$ & 20,812 & 16,213 & 11,663 & 13,905 (1.50$\times$) & \textbf{12,249 (1.70$\times$)} & 16,323 (1.27$\times$) & 435 (43.4) \\
-$32\text{K} / 2\text{K} / 1024 / 6$ & 32,520 & 25,290 & 18,075 & 22,352 (1.45$\times$) & \textbf{18,648 (1.74$\times$)} & 25,544 (1.27$\times$) & 893 (77.6) \\
-$32\text{K} / 2\text{K} / 2048 / 6$ & 64,487 & 50,270 & 35,955 & 41,046 (1.57$\times$) & \textbf{36,655 (1.76$\times$)} & 50,463 (1.28$\times$) & 993 (97.9) \\
+$64\text{K} / 2\text{K} / 128 / 8$ & 7,137 & 5,595 & 4,067 & 13,560 (0.53$\times$) & 6,020 (1.19$\times$) & \textbf{4,741 (1.51$\times$)} & 4,434 (1.61$\times$) & \textbf{3,818 (1.87$\times$)} & 82.3 / 82.4 \\
+$32\text{K} / 4\text{K} / 128 / 8$ & 6,520 & 5,096 & 3,710 & 9,416 (0.69$\times$) & 5,428 (1.20$\times$) & \textbf{4,218 (1.55$\times$)} & 3,965 (1.64$\times$) & \textbf{3,467 (1.88$\times$)} & 104.8 / 107.7 \\
+$32\text{K} / 2\text{K} / 128 / 8$ & 6,213 & 4,853 & 3,508 & 8,250 (0.75$\times$) & 5,106 (1.22$\times$) & \textbf{3,885 (1.60$\times$)} & 3,708 (1.68$\times$) & \textbf{3,210 (1.94$\times$)} & 70.2 / 68.8 \\
+$16\text{K} / 2\text{K} / 128 / 8$ & 5,788 & 4,531 & 3,322 & 5,998 (0.96$\times$) & 4,712 (1.23$\times$) & \textbf{3,510 (1.65$\times$)} & 3,409 (1.70$\times$) & \textbf{2,938 (1.97$\times$)} & 58.4 / 59.5 \\
+$32\text{K} / 2\text{K} / 256 / 8$ & 11,524 & 8,988 & 6,473 & 11,736 (0.98$\times$) & 9,285 (1.24$\times$) & \textbf{6,839 (1.69$\times$)} & 6,696 (1.72$\times$) & \textbf{5,649 (2.04$\times$)} & 69.6 / 69.4 \\
+$8\text{K} / 1\text{K} / 512 / 8$ & 20,833 & 16,254 & 11,628 & 13,905 (1.50$\times$) & 16,488 (1.26$\times$) & \textbf{11,790 (1.77$\times$)} & 11,739 (1.77$\times$) & \textbf{10,167 (2.05$\times$)} & 45.0 / 48.0 \\
+$32\text{K} / 2\text{K} / 1024 / 6$ & 32,558 & 25,387 & 18,257 & 22,352 (1.46$\times$) & 25,815 (1.26$\times$) & \textbf{18,485 (1.76$\times$)} & 18,483 (1.76$\times$) & \textbf{15,337 (2.12$\times$)} & 80.2 / 81.6 \\
+$32\text{K} / 2\text{K} / 2048 / 6$ & 64,603 & 50,360 & 36,100 & 41,046 (1.57$\times$) & 51,008 (1.27$\times$) & \textbf{36,322 (1.78$\times$)} & 36,383 (1.78$\times$) & \textbf{29,730 (2.17$\times$)} & 103.7 / 103.7 \\
 \bottomrule
 \end{tabular}
-\caption{\textbf{Isolated 1$\times$ B300 multi-turn serving grid (\texttt{TML-d24-varloop}, Day-0 vLLM, \texttt{multiturn\_systems\_b300.json}).}
-Median sum of end-to-end wall-clock milliseconds across all $T$ turns (speedup vs.\ prefix-cached Original~4/4 in
-parentheses). All APC arms achieve 83.6--83.7\% real vLLM prefix-cache hit rates. Policy~R disables prefix caching and
-re-prefills the full transcript each turn, becoming slower than APC~4/4 whenever $L_A{\le}256$ (down to $0.52\times$ at
-$64\text{K}/128$). Policy~APC-D0 sustains $1.50$--$1.76\times$ speedup across every scenario ($1.19$--$1.28\times$ for
-4/3). The rightmost column measures pure incremental 4-pass prefill TTFT over uncached tokens ($|A_{t-1}|{+}|U_t|$) on
-follow-up turns (total sum across $T$ turns, with median per-follow-up-turn TTFT in parentheses), quantifying Policy~I's
-incremental prefill floor ($43.4$--$104.5$~ms/turn vs.\ $230$--$1{,}345$~ms/turn for Policy~R).}
+\caption{\textbf{Isolated 1$\times$ B300 live Policy~I-exact multi-turn serving grid (\texttt{TML-d24-varloop}, Day-0 vLLM, \texttt{multiturn\_systems\_iex\_b300.json}).}
+Median sum of end-to-end wall-clock milliseconds across all $T$ turns (3 repeats/scenario; speedup vs.\ prefix-cached Original~4/4 in
+parentheses; Policy~R column from \texttt{multiturn\_systems\_b300.json}). All 8 live APC arms achieve an \textbf{identical 83.74--83.75\%} real vLLM prefix-cache hit rate (0.00~pp hit-rate loss from Policy~I-exact). Policy~R disables prefix caching and
+re-prefills the full transcript each turn, slowing to $0.53\times$ at $64\text{K}/128$. By contrast, live \emph{Policy~I-exact} sustains
+\textbf{$1.51$--$1.78\times$} (LB~4/2), \textbf{$1.61$--$1.78\times$} (Univ~3/2), \textbf{$1.19$--$1.27\times$} (LB~4/3), and
+\textbf{$1.87$--$2.17\times$} (LB~3/1) real wall-clock speedups across every workload, with median follow-up turn TTFT (rightmost column) matching
+Original~4/4 to within $\le 3$~ms (e.g., 103.7 vs.\ 103.7~ms at $L_A{=}2048$, and only $+0.61\%$ total latency overhead vs.\ Original~2/2).}
 \label{tab:mt_systems}
 \end{table*}
 
 \begin{table*}[t]
 \centering\scriptsize
-\setlength\tabcolsep{3.4pt}
-\begin{tabular}{@{}l r r r r r r r r@{}}
+\setlength\tabcolsep{2.8pt}
+\begin{tabular}{@{}l r r r r r r r r r@{}}
 \toprule
- & & \multicolumn{3}{c}{\texttt{multi\_turn\_base} (400 eps)} & \multicolumn{3}{c}{\texttt{multi\_turn\_long\_context} (400 eps)} & \\
-\cmidrule(lr){3-5}\cmidrule(lr){6-8}
-Model / Policy (BFCL~v4 Multi-Turn, avg@2) & APC (\%) & Acc (\%) & LLM (s) & Gen/st & Acc (\%) & LLM (s) & Gen/st & Avg (\%) \\
+Model / Policy (Official BFCL~v4 Full 4-Split, $N{=}800$) & APC (\%) & \textbf{All (800)} & Base & Long & MissF & MissP & LLM (s) & Spd.\ (4/4) & Trunc. \\
 \midrule
-\multicolumn{9}{@{}l}{\emph{(a) \texttt{TML-d24-varloop} (26.4B MoE, effort=medium; 10 arms, 8,000 executable episodes)}} \\
-Original 4/4 (APC) & 91.5 & 48.75 & 11.01 & 121 & 43.75 & 17.71 & 196 & 46.25 \\
-Original 3/3 (APC) & 91.6 & 51.50 & 8.90 & 123 & 47.50 & 13.50 & 189 & 49.50 \\
-Original 2/2 (APC) & 91.3 & 50.00 & 6.96 & 133 & 46.50 & 11.19 & 213 & 48.25 \\
-Distilled 2/2 ($r{=}64$, 12M, APC) & 91.6 & 47.00 & 6.55 & 123 & 40.50 & 9.79 & 183 & 43.75 \\
-Training-free 4/2 Anchored (Policy~R) & -- & 49.75 & 10.19 & 125 & 43.00 & 18.44 & 194 & 46.38 \\
-LoopBridge 4/3 KV-Only (Policy~R) & -- & 49.00 & 12.42 & 124 & 42.25 & 21.35 & 186 & 45.62 \\
-\rowcolor{oursbg}
-LoopBridge 4/3 KV-Only (Policy~APC-D0) & 91.5 & 49.50 & 8.63 & 123 & 42.50 & 12.96 & 181 & 46.00 \\
-LoopBridge 4/2 KV-Only (Policy~R) & -- & 48.25 & 10.24 & 125 & 38.75 & 18.49 & 190 & 43.50 \\
-\rowcolor{oursbg}
-\textbf{LoopBridge 4/2 KV-Only (Policy~APC-D0)} & 91.5 & 49.00 & 6.68 & 126 & \textbf{46.75}$^\star$ & 10.47 & 195 & \textbf{47.88} \\
-\rowcolor{oursbg}
-Universal 3/2 KV-Only (Policy~APC-D0) & 91.5 & 48.25 & 6.51 & 124 & 42.75 & 10.24 & 191 & 45.50 \\
+\multicolumn{10}{@{}l}{\emph{(a) Official Native Symmetric Baselines ($T{=}0.001, \text{max\_steps}{=}20, \text{effort=high}$; 8,800 executable episodes total)}} \\
+Original 4/4 (APC) & 93.3 & 44.12 & 55.00 & 51.00 & 35.50 & 35.00 & 23.24 & 1.00$\times$ & 35 \\
+Original 3/3 (APC) & 92.9 & 45.62 & 53.50 & 48.50 & 43.50 & 37.00 & 18.05 & 1.29$\times$ & 31 \\
+Original 2/2 (APC) & 92.8 & 46.25 & 53.00 & 51.50 & 47.50 & 33.00 & 15.11 & 1.54$\times$ & 65 \\
+Original 1/1 (APC) & 94.6 & 35.75 & 43.00 & 32.50 & 39.00 & 28.50 & 18.78 & 1.24$\times$ & 161 \\
+\texttt{Inkling-2-Mini} Original 3/3 (APC) & 92.6 & 46.00 & 53.00 & 46.50 & 46.00 & 38.50 & 23.19 & 1.00$\times$ & 65 \\
 \midrule
-\multicolumn{9}{@{}l}{\emph{(b) \texttt{TML-d24-varloop} ultra-short output stress test (effort=low, 90--149 tok/step; 4 arms, 3,200 episodes)}} \\
-Original 4/4 (APC, low) & 91.8 & 44.00 & 7.92 & 90 & 44.00 & 10.84 & 122 & 44.00 \\
-Original 2/2 (APC, low) & 91.6 & 48.25 & 5.36 & 101 & 40.75 & 7.68 & 149 & 44.50 \\
-LoopBridge 4/2 KV-Only (Policy~R, low) & -- & 44.75 & 8.33 & 95 & 39.25 & 14.31 & 135 & 42.00 \\
+\multicolumn{10}{@{}l}{\emph{(b) LoopBridge Live Policy~I-exact (APC-ON) \& Exact Re-Prefill Policy~R Controls (\texttt{TML-d24-varloop})}} \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 4/2 KV-Only (Policy~APC-D0, low)} & 91.6 & \textbf{48.75} & \textbf{5.21} & 94 & \textbf{45.25} & \textbf{7.63} & 139 & \textbf{47.00}$^\dagger$ \\
-\midrule
-\multicolumn{9}{@{}l}{\emph{(c) Fixed-depth \texttt{Inkling-2-Mini} (26.4B MoE, effort=medium; 5 arms, 4,000 executable episodes)}} \\
-Original 3/3 (APC) & 91.4 & 53.00 & 9.79 & 136 & 43.50 & 14.45 & 199 & 48.25 \\
-Original 2/2 (APC; 724/800 trunc.\ collapse) & 63.8 & 0.00 & 90.40 & 6,738 & 0.00 & 89.16 & 6,637 & 0.00 \\
-Distilled 2/2 ($r{=}64$, 24M, APC) & 91.3 & 47.75 & 8.11 & 146 & 36.75 & 11.33 & 212 & 42.25 \\
+LoopBridge 4/3 KV-Only ($r{=}0$, Policy~I-exact) & 93.0 & 45.38 & 57.50 & 50.00 & 39.00 & 35.00 & 19.13 & 1.21$\times$ & 42 \\
 \rowcolor{oursbg}
-LoopBridge 3/2 (24M, Policy~APC-D0) & 91.5 & \textbf{49.50} & \textbf{8.09} & 146 & 39.25 & 12.29 & 227 & 44.38 \\
+\textbf{LoopBridge 4/2 KV-Only ($r{=}0$, Policy~I-exact)} & 92.8 & \textbf{48.00}$^\star$ & \textbf{59.50} & 46.50 & 46.50 & \textbf{39.50} & \textbf{12.70} & \textbf{1.83$\times$} & \textbf{23} \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 3/2 (24M, Policy~R [I sem.])} & -- & 48.75 & 9.97 & 135 & \textbf{44.50}$^\ddagger$ & 17.94 & 198 & \textbf{46.62}$^\ddagger$ \\
+Universal 3/2 KV-Only ($r{=}0$, 0\% syn, Policy~I-exact) & 92.9 & 45.25 & 50.50 & \textbf{51.50} & 45.00 & 34.00 & 13.01 & 1.79$\times$ & 29 \\
+\rowcolor{oursbg}
+\textbf{LoopBridge 3/1 (+LoRA, Policy~I-exact)} & 93.4 & \textbf{41.62}$^\dagger$ & 47.00 & 42.00 & 43.50 & 34.00 & 13.29 & 1.75$\times$ & 90 \\
+\rowcolor{oursbg}
+LoopBridge 4/2 KV-Only ($r{=}0$, Policy~R) & 0.0 & 42.12 & 50.00 & 41.00 & 43.00 & 34.50 & 18.78 & 1.24$\times$ & 30 \\
+\rowcolor{oursbg}
+\textbf{LoopBridge 3/1 (+LoRA, Policy~R)} & 0.0 & \textbf{48.25}$^\ddagger$ & 55.50 & 49.50 & \textbf{48.50} & \textbf{39.50} & 17.21 & 1.35$\times$ & 67 \\
 \bottomrule
 \end{tabular}
-\caption{\textbf{Official BFCL~v4 Multi-Turn evaluation across all 19 arms (15,200 stateful executable episodes, avg@2, \texttt{eval\_bfcl\_multiturn.json}).}
-Each arm runs 200 unique multi-turn tasks $\times$ 2 seeds ($400$ episodes/split) over live Python tool-calling
-environments ($\sim$12--13 LLM steps/episode). Paired bootstrap CIs are item-clustered over the 200 unique task IDs
-(5,000 resamples, seed~0). $^\star$On \texttt{long\_context}, \texttt{LB~4/2~KV-Only (APC-D0)} preserves Orig~2/2
-($+0.25$, $p{=}0.96$; overall $-0.38$, $p{=}0.86$) while significantly beating both \texttt{Policy~R}
-($+8.00$\ci{3.00}{13.00}, $p{=}0.0044$; $1.77\times$ faster) and \texttt{Distilled~2/2} ($+6.25$\ci{1.50}{11.00},
-$p{=}0.0124$) at $1.69\times$ APC~4/4 speed ($+4.38$\ci{0.62}{8.12}, $p{=}0.025$ vs.\ Policy~R and
-$+4.12$\ci{0.62}{7.75}, $p{=}0.026$ vs.\ Distilled~2/2 overall; note \texttt{LB~4/3 APC-D0} dips vs.\ Orig~3/3 on
-\texttt{long\_context}, $-5.00$\ci{-9.25}{-0.75}, $p{=}0.028$).
-$^\dagger$Under ultra-short \texttt{effort=low}, \texttt{APC-D0} leads both accuracy and latency on both splits
-($+5.00$\ci{1.50}{8.50}, $p{=}0.0060$ vs.\ Policy~R; $1.88\times$ faster on \texttt{long\_context}, $1.42$--$1.52\times$
-faster than APC~4/4). $^\ddagger$On fixed-depth \texttt{Inkling-2-Mini}, \texttt{LB~3/2 (Policy~R [I sem.])} significantly
-beats \texttt{Distilled~2/2} on \texttt{long\_context} ($+7.75$\ci{2.50}{12.75}, $p{=}0.0044$) and overall
-($+4.38$\ci{0.38}{8.25}, $p{=}0.038$), exceeding Original~3/3's 43.50\% on \texttt{long\_context} (timed at Policy~R
-latency; live Policy~I-exact is evaluated on BrowseComp-Plus and $\tau^2$-bench in Tables~\ref{tab:browsecomp}--\ref{tab:tau2}).}
+\caption{\textbf{Official BFCL~v4 Multi-Turn full 4-split evaluation (11 arms $\times$ 800 tasks = 8,800 executable episodes, \texttt{eval\_bfcl\_v4\_full.json}).}
+Evaluated across all four official Gorilla BFCL~v4 splits (200 tasks each: \texttt{base}, \texttt{long\_context}, \texttt{miss\_func} with exact append-only holdout injection, and \texttt{miss\_param}) using official greedy $T{=}0.001$, \texttt{max\_steps=20}, and \texttt{effort=high} (all 800 tasks paired bootstrap, $R{=}5{,}000$, seed~0).
+$^\star$Frozen-decoder ($r{=}0$) \textbf{LB~4/2 Policy~I-exact} achieves \#1 APC accuracy (48.00\%), \#1 fastest latency (12.70~s, \textbf{$1.83\times$} vs.\ Orig~4/4), and lowest truncations (23/800), significantly beating Orig~4/4 ($+3.88$\ci{0.62}{7.12}, $p{=}0.0188$) while outscoring Orig~3/3 ($+2.38$, $1.42\times$), Mini~3/3 ($+2.00$, $1.83\times$), and Orig~2/2 ($+1.75$, $p{=}0.32$, $1.19\times$; identical 92.8\% APC).
+$^\dagger$\textbf{LB~3/1 Policy~I-exact} significantly beats Orig~1/1 ($+5.88$\ci{2.12}{9.50}, $p{=}0.0024$) while running $1.41\times$ faster ($1.75\times$ vs.\ 4/4).
+$^\ddagger$\textbf{LB~3/1 Policy~R} reaches \#1 overall accuracy (48.25\%: $+12.50$\ci{8.75}{16.38}, $p{<}10^{-4}$ vs.\ 1/1; $+6.62^\ast, p{=}0.0008$ vs.\ 3/1 Policy~I-exact; $+4.12$\ci{0.88}{7.38}, $p{=}0.0140$ at $1.35\times$ vs.\ 4/4), whereas $r{=}0$ LB~4/2 Policy~R dips under greedy $T{=}0.001$ (42.12\%, $-4.12$ vs.\ 2/2, $p{=}0.0148$), showing that Policy~I-exact dominates Policy~R in both accuracy ($+5.88^\ast, p{=}0.0004$) and speed ($1.48\times$) on $r{=}0$ 4/2 tool calling. Earlier 19-arm 2-split ablations (including \texttt{effort=low} and \texttt{Inkling-2-Mini} 2/2 collapse rescue) remain archived in \texttt{eval\_bfcl\_multiturn.json}.}
 \label{tab:bfcl_mt}
 \end{table*}
 
 \begin{table*}[t]
 \centering\scriptsize
 \setlength\tabcolsep{3.8pt}
-\begin{tabular}{@{}l r r r r r r r@{}}
+\begin{tabular}{@{}l r r r r r@{}}
 \toprule
-Model / Policy (Official SWE-bench Verified, $N{=}50$) & APC (\%) & Resolved & LLM (s) & Spd. & Steps & Gen/st & Max Ctx \\
+Model / Policy (Official SWE-bench Verified, Full $N{=}155$, \texttt{high/200}) & APC (\%) & Resolved & LLM (s) & Spd.\ (4/4) & Mean Steps \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{(a) \texttt{TML-d24-varloop} at $n{\ge}2$ (frozen decoder $r{=}0$ for KV-Only; speedup vs.\ Orig~4/4)}} \\
-Original 4/4 (APC) & 96.3 & 32/50 (64.0\%) & 89.7 & 1.00$\times$ & 44.0 & 318 & 43.1K \\
-Original 3/3 (APC) & 96.2 & 30/50 (60.0\%) & 62.3 & 1.44$\times$ & 43.1 & 296 & 40.6K \\
-Original 2/2 (APC) & 96.3 & 34/50 (68.0\%) & 47.1 & 1.90$\times$ & 43.9 & 301 & 41.2K \\
-Distilled 2/2 ($r{=}64$, 12M, APC) & 96.4 & 30/50 (60.0\%) & 45.4 & 1.98$\times$ & 44.0 & 288 & 40.9K \\
-\rowcolor{oursbg}
-LoopBridge 4/3 KV-Only ($r{=}0$, Policy~APC-D0) & 96.3 & 32/50 (64.0\%) & 72.3 & 1.24$\times$ & 46.0 & 314 & 44.2K \\
-LoopBridge 4/2 KV-Only ($r{=}0$, Policy~R [I sem.]) & -- & \textbf{35/50 (70.0\%)} & 100.4 & 0.89$\times$ & 46.5 & 318 & 44.3K \\
-\rowcolor{oursbg}
-LoopBridge 4/2 KV-Only ($r{=}0$, Policy~APC-D0) & 96.5 & 34/50 (68.0\%) & 51.4 & 1.75$\times$ & 47.5 & 296 & 44.8K \\
-\rowcolor{oursbg}
-LoopBridge 4/2 KV-Only ($r{=}0$, Policy~APC-S) & 96.5 & 34/50 (68.0\%) & \textbf{50.1} & \textbf{1.79$\times$} & 46.7 & 291 & 44.3K \\
-\rowcolor{oursbg}
-\textbf{Universal 3/2 KV-Only ($r{=}0$, 0\% synth, APC-D0)} & 96.4 & \textbf{35/50 (70.0\%)} & \textbf{50.4} & \textbf{1.78$\times$} & 45.8 & 303 & 44.9K \\
+\multicolumn{6}{@{}l}{\emph{(a) Official Native Symmetric Baselines (APC-ON, $T{=}1.0, \text{top\_p}{=}1.0$, \texttt{git diff HEAD}, 2-sided gold-patch verified)}} \\
+\texttt{Inkling-2-Mini} Original 3/3 (APC) & 97.87 & \textbf{120/155 (77.42\%)} & 147.9 & 1.01$\times$ & 64.3 \\
+Original 4/4 (APC) & 97.84 & 115/155 (74.19\%) & 149.2 & 1.00$\times$ & 63.7 \\
+Original 3/3 (APC) & 97.94 & 118/155 (76.13\%) & 111.6 & 1.34$\times$ & 63.3 \\
+Original 2/2 (APC) & 97.92 & 116/155 (74.84\%) & 92.5 & 1.61$\times$ & 68.3 \\
+Original 1/1 (APC) & 98.63 & 80/155 (51.61\%) & 133.3 & 1.12$\times$ & 116.3 \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{(b) \texttt{TML-d24-varloop} at $n{=}1$: four-policy causal ladder + matched Distilled~1/1 (speedup vs.\ Orig~4/4)}} \\
-Original 1/1 (APC) & 96.6 & 16/50 (32.0\%) & 76.0 & 1.18$\times$ & 55.1 & 409 & 58.3K \\
-Distilled 1/1 ($r{=}64$, 24M, APC) & 96.6 & 20/50 (40.0\%) & \textbf{54.7} & \textbf{1.64$\times$} & 51.5 & 312 & 53.0K \\
+\multicolumn{6}{@{}l}{\emph{(b) LoopBridge Live Policy~I-exact Frontier (\texttt{TML-d24-varloop}, APC-ON)}} \\
 \rowcolor{oursbg}
-LoopBridge 3/1 (24M, Policy~APC-D0) & 96.5 & 22/50 (44.0\%) & 58.7 & 1.53$\times$ & 50.6 & 343 & 51.2K \\
+LoopBridge 4/3 KV-Only ($r{=}0$, Policy~I-exact) & 97.93 & \textbf{117/155 (75.48\%)} & 113.5 & 1.31$\times$ & 64.5 \\
 \rowcolor{oursbg}
-LoopBridge 3/1 (24M, Policy~APC-S) & 96.6 & 23/50 (46.0\%) & 66.2 & 1.35$\times$ & 54.1 & 357 & 52.5K \\
+\textbf{Universal 3/2 KV-Only ($r{=}0$, 0\% syn, Policy~I-exact)} & 97.95 & 115/155 (74.19\%) & \textbf{84.2} & \textbf{1.77$\times$} & 68.2 \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 3/1 (24M, Policy~R [I sem.])} & -- & \textbf{35/50 (70.0\%)}$^\star$ & 92.7 & 0.97$\times$ & 48.2 & 331 & 47.6K \\
-\midrule
-\multicolumn{8}{@{}l}{\emph{(c) Fixed-depth \texttt{Inkling-2-Mini} (honest multi-turn boundary; speedup vs.\ Mini Orig~3/3)}} \\
-Original 3/3 (APC) & 96.1 & 36/50 (72.0\%) & 64.7 & 1.00$\times$ & 37.2 & 360 & 32.6K \\
-Distilled 2/2 (24M, APC) & 96.0 & 35/50 (70.0\%) & 49.8 & 1.30$\times$ & 40.1 & 350 & 33.8K \\
+LoopBridge 4/2 KV-Only ($r{=}0$, Policy~I-exact) & 97.91 & 108/155 (69.68\%) & 87.7 & 1.70$\times$ & 66.8 \\
 \rowcolor{oursbg}
-LoopBridge 3/2 (24M, Policy~R [I sem.]) & -- & 31/50 (62.0\%) & 78.1 & 0.83$\times$ & 38.8 & 405 & 35.3K \\
-\rowcolor{oursbg}
-LoopBridge 3/2 (24M, Policy~APC-D0) & 96.2 & 29/50 (58.0\%) & 53.9 & 1.20$\times$ & 42.4 & 357 & 38.2K \\
-\rowcolor{oursbg}
-LoopBridge 3/2 (24M, Policy~APC-S) & 96.1 & 25/50 (50.0\%) & 60.8 & 1.06$\times$ & 45.2 & 377 & 41.5K \\
+\textbf{LoopBridge 3/1 (+LoRA, Policy~I-exact)} & 98.50 & \textbf{92/155 (59.35\%)}$^\dagger$ & 114.6 & 1.30$\times$ & 95.0 \\
 \bottomrule
 \end{tabular}
-\caption{\textbf{Official SWE-bench Verified evaluation across 19 arms ($N{=}50$ gold-verified tasks, \texttt{mini-swe-agent} bash-only, 60-step cap, \texttt{eval\_swebench\_verified\_n50.json}).}
-All patches are graded in isolated git worktrees using the official \texttt{swebench/harness/grading.py} test specs
-(0 harness errors). Real vLLM prefix-cache hit rates reach 96.0--96.6\% across all APC arms; \emph{Policy~R [I sem.]}
-rows report exact full-re-prefill accuracy at measured Policy~R latency (live Global-3 dual-view \emph{Policy~I-exact}
-is evaluated on BrowseComp-Plus and $\tau^2$-bench in Tables~\ref{tab:browsecomp}--\ref{tab:tau2}).
-On \texttt{TML-d24-varloop} at $n{=}2$, frozen-decoder ($r{=}0$) \texttt{Universal~3/2~KV-Only (APC-D0)} (70.0\%,
-50.4~s, $1.78\times$ vs.\ Orig~4/4) and \texttt{LB~4/2~KV-Only} (68.0\%, 50.1--51.4~s, $1.75$--$1.79\times$) preserve
-\texttt{Orig~2/2}'s 68.0\% (47.1~s, $1.90\times$) while avoiding $r{=}64$ \texttt{Distilled~2/2}'s regression
-(60.0\%; Univ~3/2 vs.\ Dist~2/2: directional $+10.0$\ci{0.0}{20.0}, $p{=}0.058$). At $n{=}1$, the four-policy causal
-ladder ($32\% \to 44\% \to 46\% \to 70\%$) plus matched 24M \texttt{Distilled~1/1} (40.0\%, 54.7~s) isolates upgrading
-shallow 1-loop assistant tokens $A_{t-1}$ ($^\star$$+38.0$\ci{24.0}{52.0} vs.\ Original~1/1, $+30.0$\ci{18.0}{44.0}
-vs.\ Distilled~1/1, $+26.0$\ci{14.0}{38.0} vs.\ APC-D0, $+24.0$\ci{12.0}{36.0} vs.\ APC-S, all $p{<}10^{-4}$; APC-D0 vs.\
-Dist~1/1 $+4.0$\ci{-6.0}{14.0}, $p{=}0.56$; APC-S $+6.0$\ci{-6.0}{18.0}, $p{=}0.40$). On fixed-depth
-\texttt{Inkling-2-Mini}, single-turn \texttt{LB~3/2} trails \texttt{Distilled~2/2} ($-8.0$\ci{-18.0}{2.0}, $p{=}0.20$
-under Policy~R; $-12.0$\ci{-22.0}{-2.0}, $p{=}0.032$ under APC-D0; $-20.0$\ci{-34.0}{-6.0}, $p{=}0.0036$ under APC-S,
-where folding tool outputs without upgrading shallow $A_{t-1}$ splits the representation), cleanly delineating where
-multi-turn-aware asymmetric distillation is needed.}
+\caption{\textbf{Official SWE-bench Verified audit-clean evaluation across all 9 arms (Full $N{=}155$ pure-Python subset = 1,395 episodes, \texttt{high/200}, \texttt{eval\_swebench\_high200\_v2.json}).}
+All patches are extracted via \texttt{git diff HEAD} and graded in isolated worktrees using official \texttt{swebench/harness/grading.py} specs verified with two-sided gold-patch sanity checks (0 harness errors; real vLLM APC 97.84--98.63\%).
+Native resolution aligns closely with Thinking Machines' published $N{=}500$ depth saturation curve (Mini~3/3 77.4\% vs.\ 79.2\% card; VarLoop 2/2--4/4 flat at 74.2--76.1\% with a sharp drop at 1/1 to 51.6\%).
+Because $n{\ge}2$ already saturates on this 155-task pure-Python subset (no $n{=}2{\to}4$ headroom to recover), LoopBridge's accuracy gain concentrates where depth headroom exists: at $n{=}1$, $^\dagger$\textbf{LB~3/1 Policy~I-exact} lifts resolve rate by $+7.74$~pp (\ci{0.00}{14.84}, marginal $p{=}0.0508$) while cutting mean steps from 116.3 to 95.0 and running $1.16\times$ faster than Orig~1/1 ($1.30\times$ vs.\ 4/4). At $n{\ge}2$, 0\%-synth \textbf{Univ~3/2} achieves the fastest LLM latency of all 9 arms (84.2~s, \textbf{$1.77\times$} vs.\ 4/4) while matching Orig~4/4's 74.19\% ($p{=}1.00$), \textbf{LB~4/3} reaches 75.48\% ($+1.29$~pp at $1.31\times$ vs.\ 4/4), and \textbf{LB~4/2} honestly dips to 69.68\% ($-5.16$~pp vs.\ 2/2, $p{=}0.0524$). Earlier 19-arm 60-step policy-ladder ablations (including Distilled~1/1--2/2 and \texttt{Inkling-2-Mini} 3/2) remain archived in \texttt{eval\_swebench\_verified\_n50.json}.}
 \label{tab:swebench}
 \end{table*}
 
@@ -2139,8 +2105,8 @@ Code, per-item scores, and provenance records are available in the anonymous sup
 We recompute every paired difference, interval, mean, timing ratio, and decode throughput from released per-item records
 with \path{ouro/scripts/paper_numbers.py} (\texttt{compute}) for Ouro and \path{inkling/make_figs.py} for 26.4B MoEs
 (\path{inkling/results/eval_official_exact*.json}, \path{eval_official_align_topp1.json}, \path{vllm_sse_*.json},
-\path{systems_rebuttal/}, \path{multiturn_systems_b300.json}, \path{eval_browsecomp_plus_v2.json},
-\path{eval_tau2_bench_v2.json}, \path{eval_bfcl_multiturn.json}, and \path{eval_swebench_verified_n50.json}).
+\path{systems_rebuttal/}, \path{multiturn_systems_iex_b300.json}, \path{multiturn_systems_b300.json}, \path{eval_browsecomp_plus_v2.json},
+\path{eval_tau2_bench_v2_avg4.json}, \path{eval_tau2_bench_v2.json}, \path{eval_bfcl_v4_full.json}, \path{eval_swebench_high200_v2.json}, and legacy ablations).
 Run manifests, logs, per-item outputs, training configs, and SHA256 checkpoint hashes are saved under
 \path{ouro/results/provenance} and \path{inkling/results}. Re-running the Ouro main-table cells from scratch gives at
 least 99.6\% identical item scores on GSM8K and MMLU and 94--100\% on RULER-16K (443/520 items on 4/2), with averages

@@ -58,32 +58,38 @@ Main findings (95% paired bootstrap intervals in the paper):
     ladder 48.9 -> 49.7 -> 50.0 5-Bench and 26.7 -> 29.6 -> 31.4 MRCR [+4.70 [+0.84, +8.53], p=0.017]).
 - Multi-turn and agentic serving (implemented Policy I-exact Global-3 Dual-View Shadow KV + clean-boundary APC in Day-0
   vLLM, adding +(2n+1)/(2m+2) global-KV overhead relative to raw (2m+2) global KV = +37.5%/+50.0%/+70.0% for 3/1, 4/2,
-  4/3, i.e., 27.3%/33.3%/41.2% of combined global KV; evaluated across full BrowseComp-Plus N=830, full tau2-bench N=278,
-  1x B300 8-scenario grid, 19-arm BFCL v4 Multi-Turn [15,200 eps], and 19-arm official SWE-bench Verified [N=50]):
+  4/3, i.e., 27.3%/33.3%/41.2% of combined global KV; evaluated across full BrowseComp-Plus N=830, full tau2-bench avg@4
+  [13 balanced k=4 arms = 14,456 eps], isolated 1x B300 live Policy I-exact 8-scenario grid, official full-4-split BFCL v4
+  [11 arms x 800 = 8,800 eps], and APC-ON official SWE-bench Verified [9 arms x N=155 = 1,395 eps]):
+  * Official single-turn alignment (eval_official_align_topp1.json, exact Thinking Machines T=1.0, top_p=1.0, avg@4, uncapped):
+    ALL 6/6 native models (18/18 cells) align tightly (mean signed delta = +0.06 pp on n>=2, -0.45 pp all 18, mean |delta|=1.53 pp);
+    r=0 LB 4/2 sweeps 3/3 over Orig 2/2 (GPQA 80.68% +2.40* p=0.0260, GW 57.21%, MRCR 70.64%), 0%-synth Univ 3/2 lifts MRCR 512K
+    by +7.90* (76.14%, p=0.0008), and LB 4/3 ties Orig 4/4 on GPQA (82.58%) and beats Orig 3/3 on GW (62.44%).
   * BrowseComp-Plus v2 (N=830 full, 100K-doc offline BM25, external Qwen3-32B-FP8 blind judge, 0/9,500 parse errors,
     93.9-95.6% real APC): Inkling-2-Mini 3/3 hits 52.29% (exceeding published o3 BM25 49.3% and GPT-4.1 14.6%); on
     TML-varloop, Policy I-exact strictly dominates official Original n/n at n <= 2 (Univ 3/2 45.30% @ 52.06s [1.98x vs 4/4],
     +4.46* p=0.0060 over Orig 2/2 40.84% @ 53.12s; LB 4/2 44.58% @ 54.04s [1.91x], +3.73* p=0.0260; LB 3/1 38.67% @ 40.29s
     [2.56x], +12.17* p<1e-4 over Orig 1/1 26.51% @ 41.88s), while LB 4/3 (48.80%, 1.31x) matches Orig 4/4 (48.31%) & 3/3 (49.28%).
-  * tau2-bench v2 (N=278 full across Airline 50 + Retail 114 + Telecom 114, shared local Inkling-2-Mini user simulator,
-    0 token-cap truncations, 12/6,394 = 0.19% max-step hits at 200, 0 errors, 95.0-96.8% APC): native baselines scale
-    monotonically (1/1 53.6% -> 2/2 80.2% -> 3/3 84.5% -> 4/4 86.3%; Mini 3/3 87.1%). LB 3/1 beats Orig 1/1 by +14.03*
-    (67.6%, p<1e-4; re-seed 63.0%, +9.35*, p=0.010) under Policy I-exact and +28.06* (81.7%, p<1e-4) under Policy R; LB 4/2
-    Policy I-exact reaches 84.5% @ 8.85s (1.56x vs 4/4; re-seed 80.6%, 2-run mean 82.6%, directional under single-seed T=1.0
-    variance), while exact re-prefill Policy R 4/2 hits 88.13% (#1 overall, +7.91* vs 2/2, p=0.0012; +8.27* vs Dist 2/2, p=0.0008).
-  * Hardware crossover (1x B300): naive full re-prefill (Policy R, APC off) drops to 0.52-0.75x vs APC 4/4 on short-output
-    turns (crossing 1.0x at L_A ~ 256), whereas prefix-cached LoopBridge sustains 1.50-1.76x speedup across all 8 workloads.
-  * BFCL v4 Multi-Turn (91.3-91.8% APC): on TML-varloop, APC-D0 preserves Orig 2/2 (46.8% vs 46.5% long_context; 47.9% vs
-    48.3% avg) while flipping Policy R by +8.00 [+3.00, +13.00] (p=0.0044, 1.77x) and avoiding Distilled 2/2 LoRA drift
-    (+6.25 [+1.50, +11.00], p=0.0124; 1.69x vs APC 4/4), and sweeps effort=low (47.0% vs 44.5% Orig 2/2, 44.0% APC 4/4,
-    42.0% Policy R [+5.0*, p=0.0060]). On fixed-depth Mini, Orig 2/2 collapses to 0.0%, APC-D0 rescues to 49.5%/39.2%, and
-    Policy R [Policy I semantics] reaches 44.5% long_context (+7.75 [+2.50, +12.75], p=0.0044 vs Distilled 2/2).
-  * Official SWE-bench Verified (96.0-96.6% APC, 0 harness errors): at n=2 on TML-varloop, r=0 Universal 3/2 (70.0%, 50.4s,
-    1.78x vs 4/4) and LB 4/2 D0/APC-S (68.0%, 50.1-51.4s, 1.75-1.79x) match Orig 2/2 (68.0%, 47.1s, 1.90x) while avoiding
-    Distilled 2/2 drift (60.0%; directional +10.0 [0.0, +20.0], p=0.058). At n=1, the 4-policy ladder + matched Distilled
-    1/1 (32% Orig -> 40% Dist 1/1 -> 44% D0 -> 46% APC-S -> 70% Policy R [I sem.], +38.0* vs 1/1 and +30.0* vs Dist 1/1,
-    p<1e-4) isolates upgrading shallow A_{t-1}. Honest boundary: single-turn Mini LB 3/2 (50-62%) trails Distilled 2/2 (70%;
-    -12.0 p=0.032 APC-D0, -20.0 p=0.0036 APC-S, -8.0 p=0.20 Policy R).
+  * tau2-bench v2 avg@4 (N=278x4 = 1,112 eps/arm across 13 balanced k=4 arms = 14,456 eps, Airline 50 + Retail 114 + Telecom 114,
+    shared local Inkling-2-Mini user simulator, 0 errors, 95.3-96.9% APC): native baselines scale monotonically (1/1 53.69% ->
+    2/2 80.49% -> 3/3 83.54% -> 4/4 86.24%; Mini 3/3 85.16%). Every Policy I-exact depth beats official symmetric decoding:
+    LB 4/2 reaches 83.09% @ 8.65s (+2.61* [+0.09, +5.13], p=0.0444 vs 2/2, 1.63x vs 4/4), LB 3/1 reaches 66.37% @ 8.77s (+12.68*
+    [+9.17, +16.28], p<1e-4 vs 1/1, 1.60x), Univ 3/2 reaches 81.29% (+0.81), and LB 4/3 reaches 84.44% (+0.90 vs 3/3, 97.9% of 4/4
+    at 1.26x). Policy R 4/2 hits 85.61% (+5.13*, p<1e-4 vs 2/2, Telecom 91.7%), and Policy R 3/1 hits 82.73% (+29.05*, p<1e-4).
+  * Live Policy I-exact hardware crossover (1x B300, multiturn_systems_iex_b300.json): all 8 isolated APC arms achieve identical
+    83.74-83.75% prefix-cache hit rates (0.00 pp loss). Disabling APC (Policy R) drops 4/2 to 0.53x vs APC 4/4 at 64K/128,
+    whereas live Policy I-exact sustains 1.51-1.78x (4/2), 1.61-1.78x (Univ 3/2), 1.19-1.27x (4/3), and 1.87-2.17x (3/1) across
+    all 8 workloads (103.7 vs 103.7 ms follow-up TTFT and +0.61% total latency overhead vs Orig 2/2 at L_A=2048).
+  * Official BFCL v4 Full 4-Split (N=800, 11 arms = 8,800 eps, T=0.001, max_steps=20, effort=high, 92.6-94.6% APC): r=0 LB 4/2
+    Policy I-exact takes #1 APC accuracy (48.00%), #1 fastest latency (12.70s, 1.83x vs Orig 4/4), and lowest truncations (23/800),
+    significantly beating Orig 4/4 (+3.88* [+0.62, +7.12], p=0.0188) and outscoring Orig 3/3 (45.62%), Mini 3/3 (46.00%), and
+    Orig 2/2 (46.25%); LB 3/1 Policy I-exact beats Orig 1/1 by +5.88* (41.62% vs 35.75%, p=0.0024, 1.41x faster); LB 3/1 Policy R
+    hits #1 overall (48.25%, +12.50* vs 1/1, +4.12* p=0.0140 at 1.35x vs 4/4).
+  * Official SWE-bench Verified high200 v2 (N=155 pure-Python subset, 9 arms = 1,395 eps, APC-ON 97.8-98.6%, git diff HEAD,
+    2-sided gold-patch verified): native Mini 3/3 77.42%, VL 3/3 76.13%, 2/2 74.84%, 4/4 74.19%, 1/1 51.61% (matching official
+    n>=2 depth saturation); LB 3/1 Policy I-exact lifts n=1 by +7.74 pp (59.35% @ 114.6s, p=0.0508, 1.16x faster than 1/1),
+    0%-synth Univ 3/2 achieves #1 fastest latency (74.19% @ 84.2s, 1.77x vs 4/4), LB 4/3 reaches 75.48% (+1.29 at 1.31x vs 4/4),
+    and LB 4/2 dips to 69.68% (-5.16 vs 2/2, p=0.0524).
 - Baselines: the Ouro distilled baselines move by at most 0.9 points over 0.3x-3x learning rates (0.7 at rank 16, 0.9 at rank 80).
 
 Limitations stated by the author: timing on one GPU architecture (B300) up to batch 32; on short-output 128K-256K
@@ -92,17 +98,17 @@ still beat equal-m Orig 4/4 end-to-end at 262K); under unconstrained single-stre
 models, n=1 decoders inflate chain-of-thought length by 1.4-1.8x so n >= 2 dominates B=1 wall time whereas n=1 leads in
 batched throughput cost; live multi-turn Policy I-exact adds +(2n+1)/(2m+2) global-KV shadow overhead (+37.5%/+50.0%/+70.0%
 for 3/1, 4/2, 4/3, i.e., 27.3%/33.3%/41.2% of combined global KV under --no-enable-extensible-kv-cache), and small bf16
-boundary differences under upstream Day-0 vLLM APC trigger sparse 128-expert MoE top-k routing flips across looped L6-L11
-that frozen-decoder r=0 adapters absorb cleanly while n=1 and fixed-depth r=64 LoRA remain more sensitive under tight tool
-schemas (tau2 -10.8-18.7 pp vs Policy R; Mini 3/2 15.8% empties on BrowseComp-Plus); single-turn asymmetric LoRA on
-fixed-depth Inkling-2-Mini trails tied distillation on 40-step SWE-bench bash trajectories (50-62% vs 70%).
+boundary differences under upstream Day-0 vLLM APC trigger sparse 128-expert MoE top-k routing flips across looped L6-L11:
+frozen-decoder r=0 adapters stay within 2.5 pp of Policy R (-2.5* pp, p=0.040 on tau2-bench 4/2 avg@4), while n=1 and
+fixed-depth r=64 LoRA remain far more sensitive under tight tool schemas (-16.4* pp on tau2-bench 3/1 avg@4; -10.8 pp on
+Mini 3/2 seed-300; Mini 3/2 15.8% empties on BrowseComp-Plus).
 
 ## Docs
 - README.md: findings, 26.4B vLLM single-turn & multi-turn agentic results, quick start, repository map
 - REPRODUCE.md: every table and figure -> script -> result file; Ouro and 26.4B vLLM commands
-- paper/loopbridge.pdf: the 41-page paper (<=8-page ACL main body + Appendices A-P)
+- paper/loopbridge.pdf: the 42-page paper (<=8-page ACL main body + Appendices A-P)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/results/: 26.4B sparse-MoE official-exact avg@4 (31 arms) & avg@1 per-item JSONs, eval_official_align_topp1.json, isolated Day-0 vLLM Blackwell timing logs, systems_rebuttal/, eval_browsecomp_plus_v2.json, eval_tau2_bench_v2.json, multiturn_systems_b300.json, eval_bfcl_multiturn.json, and eval_swebench_verified_n50.json
+- inkling/results/: 26.4B sparse-MoE official-exact avg@4 (31 arms) & avg@1 per-item JSONs, eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + flagship LoopBridge), isolated Day-0 vLLM Blackwell timing logs, systems_rebuttal/, eval_browsecomp_plus_v2.json, eval_tau2_bench_v2_avg4.json (13 balanced k=4 arms = 14,456 eps), eval_tau2_bench_v2.json, multiturn_systems_iex_b300.json (live Policy I-exact 8-arm isolated B300 grid), multiturn_systems_b300.json, eval_bfcl_v4_full.json (11 arms x 800 = 8,800 eps), eval_swebench_high200_v2.json (9 arms x N=155 = 1,395 eps)
 - ouro/results/provenance/: Ouro run manifests, logs, configs, and checkpoint hashes
 - docs/ARCHIVE.md: public ModelScope checkpoints/data (`torushy/LoopBridge`, `torushy/LoopBridge-Data`) and cold-archive notes
 - Checkpoints (ModelScope, 16 adapters: 8 Ouro + 8 26.4B MoE): https://modelscope.cn/models/torushy/LoopBridge
