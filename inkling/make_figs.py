@@ -309,30 +309,32 @@ def make_speed_fig(vllm_vl: dict) -> None:
         ]
 
     ax2.axhline(1.0, color=NAT_LIGHT, ls=":", lw=0.9, zorder=1)
-    ax2.plot(xs, speedups("orig_5_5"), ":", color=NAT_LIGHT, marker="v", ms=3.5, lw=1.0, label="Original 5/5 (0.83×)")
-    ax2.plot(xs, speedups("orig_3_3"), "--", color=NAT, marker="o", ms=3.6, lw=1.05, label="Original 3/3")
-    ax2.plot(xs, speedups("lb_4_3_kvonly_12m"), "-", color=OURS_LIGHT, marker="s", mfc="white", mec=OURS_DARK, mew=1.2, ms=4.8, lw=1.5, label="LoopBridge 4/3 (KV-only)")
-    ax2.plot(xs, speedups("orig_2_2"), "--", color="#707070", marker="o", ms=3.6, lw=1.05, label="Original 2/2")
-    ax2.plot(xs, speedups("lb_4_2_kvonly_12m"), "-", color=OURS, marker="s", ms=4.5, lw=1.6, label="LoopBridge 4/2 (KV-only)")
-    ax2.plot(xs, speedups("orig_1_1"), "--", color=DIST, marker="^", ms=4.0, lw=1.05, label="Original 1/1")
-    ax2.plot(xs, speedups("lb_3_1_24m"), "-", color=OURS_DARK, marker="s", ms=4.2, lw=1.5, label="LoopBridge 3/1 (+LoRA)")
+    ax2.plot(xs, speedups("orig_5_5"), ":", color=NAT_LIGHT, marker="v", ms=3.4, lw=1.0, zorder=2, label="Original 5/5")
+    ax2.plot(xs, speedups("lb_4_3_kvonly_12m"), "-", color=OURS_LIGHT, marker="s", mfc="white", mec=OURS_DARK, mew=1.1, ms=4.8, lw=1.55, zorder=3, label="LoopBridge 4/3 (KV-only)")
+    ax2.plot(xs, speedups("orig_3_3"), "--", color=NAT, marker="o", ms=3.2, lw=1.10, zorder=6, label="Original 3/3")
+    ax2.plot(xs, speedups("lb_4_2_kvonly_12m"), "-", color=OURS, marker="s", ms=4.5, lw=1.65, zorder=3, label="LoopBridge 4/2 (KV-only)")
+    ax2.plot(xs, speedups("orig_2_2"), "--", color="#555555", marker="o", ms=3.2, lw=1.10, zorder=6, label="Original 2/2")
+    ax2.plot(xs, speedups("lb_4_1_24m"), "-", color=OURS_DARK, marker="s", ms=4.3, lw=1.55, zorder=3, label="LoopBridge 4/1 (+LoRA)")
+    ax2.plot(xs, speedups("orig_1_1"), "--", color="#333333", marker="^", ms=3.6, lw=1.10, zorder=6, label="Original 1/1")
 
     for arm, col, dy in [
-        ("lb_3_1_24m", OURS_DARK, 5.5),
+        ("lb_4_1_24m", OURS_DARK, 5.5),
         ("lb_4_2_kvonly_12m", OURS, 5.5),
         ("lb_4_3_kvonly_12m", OURS_DARK, 5.5),
     ]:
         val = speedups(arm)[-1]
         ax2.annotate(f"{val:.2f}×", (xs[-1], val), xytext=(-2, dy), textcoords="offset points", fontsize=7.0, fontweight="bold", color=col, ha="center")
+    ax2.annotate(f"{speedups('orig_5_5')[-1]:.2f}×", (xs[-1], speedups("orig_5_5")[-1]), xytext=(-2, 4.5), textcoords="offset points", fontsize=6.5, color=NAT, ha="center")
 
     ax2.set_xticks(xs)
     ax2.set_xticklabels([lab for _, lab in cfgs], fontsize=7.8)
     ax2.set_xlabel("Prompt length L and batch size B (1× B300, vLLM)", fontsize=8.0)
     ax2.set_ylabel("Pure decode speedup vs. Original 4/4", fontsize=8.0)
-    ax2.set_ylim(0.68, 3.38)
+    ax2.set_ylim(0.68, 3.08)
     ax2.grid(axis="y", color=GRID, lw=0.6)
-    ax2.set_title("1× B300 pure decode speedup (0% KV-fold overhead)", fontsize=8.2, fontweight="bold", pad=6)
-    ax2.legend(loc="upper left", ncol=2, fontsize=6.8, columnspacing=0.85, handletextpad=0.40, handlelength=1.45, labelspacing=0.30)
+    ax2.set_title("1× B300 pure decode speedup (folded KV maps)", fontsize=8.2, fontweight="bold", pad=26)
+    ax2.legend(loc="upper center", bbox_to_anchor=(0.50, 1.18), ncol=4, fontsize=5.8, columnspacing=0.75, handletextpad=0.30, handlelength=1.25, frameon=False)
+    fig.subplots_adjust(top=0.80, bottom=0.18)
 
     save(fig, "fig_inkling_speed")
 
@@ -349,12 +351,12 @@ def make_main_body_pareto_fig(evals_avg1: dict, evals_avg4: dict, vllm_vl: dict)
     bks3 = ["gpqa_diamond_high", "graphwalks_bfs_256k", "mrcr_8n_256k_512k"]
     b_labels = ["GPQA\nDiamond", "GraphWalks\n256K", "MRCR v2\n512K"]
 
-    y_44 = [topp1["vl_orig_4_4"][b]["score_pct"] for b in bks3]
-    y_22 = [topp1["vl_orig_2_2"][b]["score_pct"] for b in bks3]
-    y_42_kv = [topp1["vl_lb_4_2_kvonly"][b]["score_pct"] for b in bks3]
-    y_42_op = [topp1["vl_lb_4_2_onpolicy"][b]["score_pct"] for b in bks3]
-    y_11 = [topp1["vl_orig_1_1"][b]["score_pct"] for b in bks3]
-    y_41 = [topp1["vl_lb_4_1"][b]["score_pct"] for b in bks3]
+    y_44 = [topp1["vl_orig_4_4"][b]["score"] * 100.0 for b in bks3]
+    y_22 = [topp1["vl_orig_2_2"][b]["score"] * 100.0 for b in bks3]
+    y_42_kv = [topp1["vl_lb_4_2_kvonly"][b]["score"] * 100.0 for b in bks3]
+    y_42_op = [topp1["vl_lb_4_2_onpolicy"][b]["score"] * 100.0 for b in bks3]
+    y_11 = [topp1["vl_orig_1_1"][b]["score"] * 100.0 for b in bks3]
+    y_41 = [topp1["vl_lb_4_1"][b]["score"] * 100.0 for b in bks3]
 
     fig, (ax1, ax2) = plt.subplots(
         1, 2, figsize=(7.25, 2.55), sharey=True, gridspec_kw={"width_ratios": [1.18, 0.96], "wspace": 0.14}
@@ -378,9 +380,10 @@ def make_main_body_pareto_fig(evals_avg1: dict, evals_avg4: dict, vllm_vl: dict)
         diff = best - y_22[j]
         y_top = max(best, y_44[j]) + 2.4 if abs(best - y_44[j]) < 7.5 else best + 2.4
         x_top = x[j] if y_42_kv[j] >= y_42_op[j] else x[j] + bw
+        tag = " (r=0)" if y_42_kv[j] >= y_42_op[j] else ""
         ax1.text(
-            x_top, y_top, f"+{diff:.1f}*",
-            ha="center", va="bottom", fontsize=6.6, fontweight="bold", color=OURS_DARK,
+            x_top, y_top, f"+{diff:.1f}*{tag}",
+            ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=OURS_DARK,
             bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.22), zorder=7,
         )
 
@@ -392,10 +395,10 @@ def make_main_body_pareto_fig(evals_avg1: dict, evals_avg4: dict, vllm_vl: dict)
     ax1.set_yticks([0, 20, 40, 60, 80, 100])
     ax1.grid(axis="y", color=GRID, lw=0.55)
     ax1.set_axisbelow(True)
-    ax1.set_title("(a) Decode n = 2 (~1.8× speed): +5.3* avg over 2/2", fontsize=7.6, fontweight="bold", pad=6.0)
+    ax1.set_title("(a) Decode n = 2 (1.73× decode): +5.3* avg (+LoRA)", fontsize=7.4, fontweight="bold", pad=6.0)
 
     # =========================================================================
-    # Panel (b): n = 1 Decode (~2.5x Speed) — LoopBridge 4/1 (+LoRA)
+    # Panel (b): n = 1 Decode (2.72x isolated 128K B=4) — LoopBridge 4/1 (+LoRA)
     # =========================================================================
     bw1 = 0.30
     ax2.bar(x - bw1 / 2, y_11, width=bw1 * 0.92, color=NAT_LIGHT, edgecolor="white", lw=0.45, zorder=3)
@@ -418,7 +421,7 @@ def make_main_body_pareto_fig(evals_avg1: dict, evals_avg4: dict, vllm_vl: dict)
     ax2.set_xlim(-0.52, 2.52)
     ax2.grid(axis="y", color=GRID, lw=0.55)
     ax2.set_axisbelow(True)
-    ax2.set_title("(b) Decode n = 1 (~2.5× speed): +11.1* avg over 1/1", fontsize=7.6, fontweight="bold", pad=6.0)
+    ax2.set_title("(b) Decode n = 1 (2.72× decode): +11.1* avg (+LoRA)", fontsize=7.4, fontweight="bold", pad=6.0)
 
     h, l = ax1.get_legend_handles_labels()
     h.append(plt.Line2D([], [], color=NAT, ls=":", lw=1.25))
@@ -440,183 +443,144 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
     )
 
     # =========================================================================
-    # Panel (a): Variable-depth TML-d24-varloop (n >= 2, 5xavg@4)
-    # Includes matched full-LoRA Distilled 2/2 (r=64, 46.9M) & 0%-synth Universal 3/2 (1 wt)!
+    # Panel (a): Variable-depth TML-d24-varloop (5xavg@4) — FULL 2x2 factorial + Tied KV 3/3!
+    # Honestly includes Tied KV 3/3 (74.3% >= LB 4/3 74.1%) proving native-depth saturation,
+    # AND all 4 cells of the 2x2 causal factorial (m in {2,4} x {0%-synth, full})!
     # =========================================================================
     n2_arms = [
         ("vl_native_2_2", "Orig\n2/2", NAT_LIGHT, False),
-        ("vl_kvonly_2_2_t4_12m", "Tied KV\n2/2", "#7FB0E8", False),
+        ("vl_kvonly_2_2_t4_12m", "Tied KV\n2/2", DIST, False),
+        ("vl_kvonly_2_2_nosynth_12m", "Tied KV\n0% syn", "#7FB0E8", False),
         ("vl_distilled_2_2_t4_12m", "Dist 2/2\n(r=64)", DIST, False),
-        ("vl_tf_4_2_tail", "No-train\n4/2", "#A8A8A8", False),
-        ("vl_lb_4_2_kvonly_12m", "LB 4/2\n(r=0)", OURS, True),
-        ("vl_lb_univ_3_2_nosynth", "Univ 3/2\n(0% syn)", OURS_DARK, True),
+        ("vl_tf_4_2_tail", "No-train\n4/2", NAT_LIGHT, False),
+        ("vl_lb_4_2_kvonly_nosynth_12m", "LB 4/2\n0% syn", OURS_LIGHT, True),
+        ("vl_lb_4_2_kvonly_12m", "LB 4/2\n(r=0)", OURS_DARK, True),
     ]
     n3_arms = [
         ("vl_native_3_3", "Orig\n3/3", NAT_LIGHT, False),
-        ("vl_tf_4_3_anchored", "No-train\n4/3", "#A8A8A8", False),
+        ("vl_kvonly_3_3_t4_12m", "Tied KV\n3/3", DIST, False),
+        ("vl_tf_4_3_anchored", "No-train\n4/3", NAT_LIGHT, False),
         ("vl_lb_4_3_kvonly_12m", "LB 4/3\n(r=0)", OURS_DARK, True),
     ]
-    pos1 = [0.0, 1.04, 2.08, 3.12, 4.16, 5.20, 6.60, 7.64, 8.68]
+    pos1 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.35, 8.35, 9.35, 10.35]
     all_a = n2_arms + n3_arms
-    w = 0.35
+    w = 0.64
     m5_a = [macro_pct(evals_avg4, a, BENCH_KEYS) for a, _, _, _ in all_a]
     m3_a = [macro_pct(evals_avg4, a, LONG_KEYS) for a, _, _, _ in all_a]
     cols_a = [c for _, _, c, _ in all_a]
 
-    bars5_a = ax1.bar([p - w / 2 for p in pos1], m5_a, width=w, color=cols_a, edgecolor="white", lw=0.45, zorder=3)
-    bars3_a = ax1.bar([p + w / 2 for p in pos1], m3_a, width=w, color=cols_a, alpha=0.42, edgecolor=NAT, lw=0.55, hatch="///", zorder=3)
+    bars5_a = ax1.bar(pos1, m5_a, width=w, color=cols_a, edgecolor="white", lw=0.45, zorder=3)
+    ax1.scatter(pos1, m3_a, marker="D", s=20, facecolor="white", edgecolor=INK, lw=0.80, zorder=6)
 
     ceil44 = macro_pct(evals_avg4, "vl_native_4_4", BENCH_KEYS)
-    ax1.axhline(ceil44, color=NAT, ls=":", lw=0.95, zorder=1)
-    ax1.text(-0.42, ceil44 + 0.45, f"Original 4/4 ceiling ({ceil44:.1f}%)", fontsize=5.7, color=NAT, ha="left", va="bottom")
+    ax1.axhline(ceil44, color=NAT, ls=":", lw=0.95, zorder=2)
+    ax1.text(-0.42, ceil44 + 0.55, f"Original 4/4 ceiling ({ceil44:.1f}%)", fontsize=5.6, color=NAT, ha="left", va="bottom")
 
     for i, (bar, (_, _, _, is_ours)) in enumerate(zip(bars5_a, all_a)):
         h = bar.get_height()
-        # * denotes 95% clustered CI excludes zero vs Orig 2/2
-        suf = "*" if i in (2, 3, 4, 5) else ""
-        dx = -2.2 if i in (2, 3) else (1.0 if i == 5 else (-2.0 if i == 7 else (1.8 if i == 8 else -0.8)))
-        # Lift 74.0 / 74.1 cleanly above the 74.9% dotted Original 4/4 ceiling line (zero overlap!)
-        dy = 7.5 if i in (7, 8) else 2.0
-        ax1.annotate(
-            f"{h:.1f}{suf}",
-            (bar.get_x() + bar.get_width() / 2, h),
-            xytext=(dx, dy),
-            textcoords="offset points",
-            ha="center", va="bottom",
-            fontsize=5.1,
-            fontweight="bold" if is_ours else "normal",
-            color=OURS_DARK if is_ours else INK,
-            bbox=dict(facecolor="white", edgecolor="none", pad=0.28, alpha=1.0) if i in (7, 8) else None,
-            zorder=9,
-        )
-    for i, (bar, (_, _, _, is_ours)) in enumerate(zip(bars3_a, all_a)):
-        h = bar.get_height()
-        suf = "*" if i in (2, 3, 4, 5) else ""
-        ax1.annotate(
-            f"{h:.1f}{suf}",
-            (bar.get_x() + bar.get_width() / 2, h),
-            xytext=(2.3, 1.8),
-            textcoords="offset points",
-            ha="center", va="bottom",
-            fontsize=4.55,
-            color=OURS_DARK if is_ours else NAT,
-            bbox=dict(facecolor="white", edgecolor="none", pad=0.14, alpha=0.82),
-            zorder=6,
-        )
+        # Distinct symbol: † clears Orig 2/2 (95% CI); * clears matched Tied KV 2/2 (95% CI)
+        if i == 6:
+            suf = "*†"
+        elif i in (3, 4):
+            suf = "†"
+        else:
+            suf = ""
+        # Place n=3 numbers cleanly INSIDE the bar top (white) so they never chop the 74.9% ceiling line!
+        if i >= 7:
+            ax1.text(pos1[i], h - 0.55, f"{h:.1f}", ha="center", va="top", fontsize=5.0,
+                     fontweight="bold" if is_ours else "normal", color="white", zorder=7)
+        else:
+            ax1.annotate(
+                f"{h:.1f}{suf}", (pos1[i], h), xytext=(0, 2.0), textcoords="offset points",
+                ha="center", va="bottom", fontsize=5.15,
+                fontweight="bold" if is_ours else "normal",
+                color=OURS_DARK if is_ours else INK, zorder=7,
+            )
 
-    d5_n2 = m5_a[5] - m5_a[0]
-    d5_kv = m5_a[4] - m5_a[1]
-    rec_n3 = 100.0 * m5_a[8] / ceil44
-    ax1.axvline(5.90, color=GRID, lw=1.0)
-    ax1.text(2.60, 82.0, f"n = 2 (1.75× decode)\n+{d5_n2:.1f}* vs 2/2 · +{d5_kv:.1f}* vs Tied KV", fontsize=5.45, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
-    ax1.text(7.64, 82.0, f"n = 3 (1.27× decode)\n{rec_n3:.1f}% of Original 4/4", fontsize=5.45, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
+    d5_n2 = m5_a[6] - m5_a[0]
+    d5_kv = m5_a[6] - m5_a[1]
+    ax1.axvline(6.68, color=GRID, lw=1.0)
+    ax1.text(3.00, 83.2, f"n = 2 (2×2 factorial)\nLB 4/2: +{d5_n2:.1f}† vs 2/2 · +{d5_kv:.1f}* vs Tied KV", fontsize=4.95, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
+    ax1.text(8.85, 83.2, "n = 3 (native depth)\nsaturated (~74%)", fontsize=5.0, fontweight="bold", color=NAT, ha="center", va="top", linespacing=1.15)
 
     ax1.set_xticks(pos1)
-    ax1.set_xticklabels([lab for _, lab, _, _ in all_a], fontsize=5.35)
-    ax1.set_ylabel("Accuracy (%, 5×avg@4)", fontsize=7.5)
-    ax1.set_ylim(56.0, 83.4)
+    ax1.set_xticklabels([lab for _, lab, _, _ in all_a], fontsize=4.85)
+    ax1.set_ylabel("Accuracy (%, 5×avg@4)", fontsize=7.4)
+    ax1.set_ylim(56.0, 84.0)
     ax1.grid(axis="y", color=GRID, lw=0.6)
     ax1.set_axisbelow(True)
-    ax1.set_title("(a) Variable-depth TML-d24-varloop (n ≥ 2): KV Bridge (r=0)", fontsize=7.5, fontweight="bold", pad=6)
+    ax1.set_title("(a) TML-d24-varloop (5×avg@4): 2×2 Controls & n=3 Saturation", fontsize=7.0, fontweight="bold", pad=6)
 
     # =========================================================================
-    # Panel (b): Fixed-depth Inkling-2-Mini & TML-varloop n=1 (5xavg@4)
-    # Strictly locked 24M-token matched controls (only collapse baselines @1)
+    # Panel (b): Strictly matched 5xavg@4 locked-24M comparisons (NO mixed @1 bars!)
+    # @1 unadapted diagnostics shown cleanly as dashed reference / callout note!
     # =========================================================================
     mini_b = [
-        (evals_avg1, "mini_tf_3_2_anchored", "No-train\n3/2 (@1)", NAT_LIGHT, False),
         (evals_avg4, "mini_distilled_2_2_v3", "Distilled\n2/2", DIST, False),
         (evals_avg4, "mini_lb_3_2_24m", "LB\n3/2", OURS_DARK, True),
     ]
     vl1_b = [
-        (evals_avg1, "vl_native_1_1", "Orig\n1/1 (@1)", NAT_LIGHT, False),
         (evals_avg4, "vl_distilled_1_1_24m", "Distilled\n1/1", DIST, False),
         (evals_avg4, "vl_lb_3_1_24m", "LB\n3/1", OURS_DARK, True),
     ]
-    pos2 = [0.0, 1.08, 2.16, 3.66, 4.74, 5.82]
+    pos2 = [0.0, 1.0, 2.5, 3.5]
     all_b = mini_b + vl1_b
     m5_b = [macro_pct(src, a, BENCH_KEYS) for src, a, _, _, _ in all_b]
     m3_b = [macro_pct(src, a, LONG_KEYS) for src, a, _, _, _ in all_b]
     cols_b = [c for _, _, _, c, _ in all_b]
 
-    bars5_b = ax2.bar([p - w / 2 for p in pos2], m5_b, width=w, color=cols_b, edgecolor="white", lw=0.45, zorder=3)
-    bars3_b = ax2.bar([p + w / 2 for p in pos2], m3_b, width=w, color=cols_b, alpha=0.42, edgecolor=NAT, lw=0.55, hatch="///", zorder=3)
+    bars5_b = ax2.bar(pos2, m5_b, width=0.56, color=cols_b, edgecolor="white", lw=0.5, zorder=3)
+    ax2.scatter(pos2, m3_b, marker="D", s=24, facecolor="white", edgecolor=INK, lw=0.85, zorder=6)
 
-    # Inkling-2-Mini Orig 3/3 teacher ceiling (5xavg@4, left half only!)
     mini_ceil = macro_pct(evals_avg4, "mini_orig_3_3_cap57k", BENCH_KEYS)
-    ax2.hlines(mini_ceil, -0.45, 2.75, colors=NAT, linestyles=":", lw=0.95, zorder=1)
-    ax2.text(1.08, mini_ceil + 1.0, f"Original 3/3 ({mini_ceil:.1f}%)", fontsize=5.8, color=NAT, ha="center", va="bottom")
+    orig11_at1 = macro_pct(evals_avg1, "vl_native_1_1", BENCH_KEYS)
+    ax2.hlines(mini_ceil, -0.45, 1.45, colors=NAT, linestyles=":", lw=0.95, zorder=2)
+    ax2.text(0.50, mini_ceil + 1.0, f"Orig 3/3 ({mini_ceil:.1f}%)", fontsize=5.5, color=NAT, ha="center", va="bottom")
+    ax2.hlines(orig11_at1, 2.05, 3.95, colors=NAT, linestyles="--", lw=0.85, zorder=2)
+    ax2.text(3.00, orig11_at1 - 1.8, f"Orig 1/1 (@1): {orig11_at1:.1f}%", fontsize=4.9, color=INK, fontweight="bold", ha="center", va="top",
+             bbox=dict(facecolor="white", edgecolor="#D8D8D8", lw=0.4, alpha=0.92, pad=0.18), zorder=8)
+    ax2.text(0.50, 12.0, "No-train 3/2 (@1):\n2.2% (93% trunc.)", fontsize=5.0, color="#9E2A2B", fontweight="bold",
+             ha="center", va="center", linespacing=1.15,
+             bbox=dict(facecolor="#FFF5F5", edgecolor="#E6B8B8", lw=0.5, pad=0.25), zorder=7)
 
     for i, (bar, (_, _, _, _, is_ours)) in enumerate(zip(bars5_b, all_b)):
         h = bar.get_height()
         suf = "*" if is_ours else ""
         ax2.annotate(
-            f"{h:.1f}{suf}",
-            (bar.get_x() + bar.get_width() / 2, h),
-            xytext=(-1.2, 2.0),
-            textcoords="offset points",
-            ha="center", va="bottom",
-            fontsize=5.6,
+            f"{h:.1f}{suf}", (pos2[i], h), xytext=(0, 2.2), textcoords="offset points",
+            ha="center", va="bottom", fontsize=5.9,
             fontweight="bold" if is_ours else "normal",
-            color=OURS_DARK if is_ours else INK,
-            zorder=7,
-        )
-    for i, (bar, (_, _, _, _, is_ours)) in enumerate(zip(bars3_b, all_b)):
-        h = bar.get_height()
-        suf = "*" if is_ours else ""
-        ax2.annotate(
-            f"{h:.1f}{suf}",
-            (bar.get_x() + bar.get_width() / 2, h),
-            xytext=(2.6, 1.8),
-            textcoords="offset points",
-            ha="center", va="bottom",
-            fontsize=5.0,
-            color=OURS_DARK if is_ours else NAT,
-            bbox=dict(facecolor="white", edgecolor="none", pad=0.15, alpha=0.80),
-            zorder=6,
+            color=OURS_DARK if is_ours else INK, zorder=7,
         )
 
-    ax2.annotate(
-        "93% trunc.\n(collapse)",
-        (0.0, 6.0),
-        xytext=(0.05, 22.0),
-        fontsize=5.7,
-        color="#A02020",
-        ha="center",
-        fontweight="bold",
-        linespacing=1.1,
-        arrowprops=dict(arrowstyle="->", color="#A02020", lw=0.75),
-    )
-
-    d5_mini = m5_b[2] - m5_b[1]
-    d3_mini = m3_b[2] - m3_b[1]
-    d5_vl1 = m5_b[5] - m5_b[4]
-    d3_vl1 = m3_b[5] - m3_b[4]
-    ax2.axvline(2.91, color=GRID, lw=1.0)
-    ax2.text(1.08, 79.8, f"Inkling-2-Mini 3/2 (avg@4)\n+{d5_mini:.1f}* avg / +{d3_mini:.1f}* long", fontsize=5.6, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
-    ax2.text(4.74, 79.8, f"TML-varloop 3/1 (avg@4)\n+{d5_vl1:.1f}* avg / +{d3_vl1:.1f}* long", fontsize=5.6, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
+    d5_mini = m5_b[1] - m5_b[0]
+    d3_mini = m3_b[1] - m3_b[0]
+    d5_vl1 = m5_b[3] - m5_b[2]
+    d3_vl1 = m3_b[3] - m3_b[2]
+    ax2.axvline(1.75, color=GRID, lw=1.0)
+    ax2.text(0.50, 81.5, f"Mini 3/2 (avg@4)\n+{d5_mini:.1f}* / +{d3_mini:.1f}* long", fontsize=5.35, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
+    ax2.text(3.00, 81.5, f"VarLoop 3/1 (avg@4)\n+{d5_vl1:.1f}* / +{d3_vl1:.1f}* long", fontsize=5.35, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
 
     ax2.set_xticks(pos2)
     ax2.set_xticklabels([lab for _, _, lab, _, _ in all_b], fontsize=5.9)
-    ax2.set_ylabel("Accuracy (%)", fontsize=7.6)
-    ax2.set_ylim(0.0, 82.0)
+    ax2.set_ylabel("Accuracy (%)", fontsize=7.4)
+    ax2.set_ylim(0.0, 84.0)
     ax2.grid(axis="y", color=GRID, lw=0.6)
     ax2.set_axisbelow(True)
-    ax2.set_title("(b) Fixed-depth & n = 1 (locked 24M): +Merged LoRA", fontsize=7.5, fontweight="bold", pad=6)
+    ax2.set_title("(b) Fixed-depth & n=1 (locked 24M, avg@4)", fontsize=7.0, fontweight="bold", pad=6)
 
-    # Crisp shared 4-item legend across the top of the figure
     from matplotlib.patches import Patch
     h_leg = [
-        Patch(facecolor="#555555", edgecolor="white", label="Solid bar: 5-Bench Avg"),
-        Patch(facecolor="#B0B0B0", edgecolor=NAT, hatch="///", alpha=0.55, label="Hatched bar: 3-Long Avg (256K–1M)"),
+        Patch(facecolor=NAT_LIGHT, edgecolor="white", label="Original / No-train"),
+        Patch(facecolor=DIST, edgecolor="white", label="Tied KD / Tied KV (matched)"),
         Patch(facecolor=OURS_DARK, edgecolor="white", label="LoopBridge (ours)"),
-        Patch(facecolor=DIST, edgecolor="white", label="Tied baseline (matched data)"),
+        plt.Line2D([], [], marker="D", ls="none", ms=4.8, mfc="white", mec=INK, mew=0.85, label="Diamond: 3-Long Avg"),
     ]
     fig.legend(
         handles=h_leg, loc="upper center", bbox_to_anchor=(0.51, 1.03),
-        ncol=4, fontsize=6.2, frameon=False, handlelength=1.25, columnspacing=1.0, handletextpad=0.35,
+        ncol=4, fontsize=6.0, frameon=False, handlelength=1.15, columnspacing=0.95, handletextpad=0.32,
     )
-    fig.subplots_adjust(left=0.07, right=0.99, top=0.83, bottom=0.14, wspace=0.22)
+    fig.subplots_adjust(left=0.068, right=0.99, top=0.83, bottom=0.14, wspace=0.22)
     save(fig, "fig_inkling_controls")
 
 
@@ -660,9 +624,8 @@ def make_multiturn_agentic_fig() -> None:
         ("vl_orig_1_1_apc", "1/1"),
     ]]
     bc_lb = [(bc_pt(a), lab) for a, lab in [
-        ("vl_lb_4_3_kv_policy_iex", "4/3"),
         ("vl_lb_4_2_kv_policy_iex", "4/2"),
-        ("vl_lb_3_1_policy_iex", "3/1"),
+        ("vl_lb_4_1_policy_iex", "4/1"),
     ]]
 
     ax1.axhline(bc_nat[0][0][1], color=NAT_LIGHT, ls=":", lw=0.75, zorder=1)
@@ -672,37 +635,32 @@ def make_multiturn_agentic_fig() -> None:
 
     bc_lb_sorted = sorted(bc_lb, key=lambda z: z[0][0])
     ax1.plot([p[0][0] for p in bc_lb_sorted], [p[0][1] for p in bc_lb_sorted], "-", color=OURS, lw=1.85, zorder=3)
-    ax1.scatter([p[0][0] for p in bc_lb_sorted], [p[0][1] for p in bc_lb_sorted], marker="s", s=34, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge (ours)")
+    ax1.scatter([p[0][0] for p in bc_lb_sorted], [p[0][1] for p in bc_lb_sorted], marker="s", s=34, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge 4/n (ours)")
 
     (x22, y22, _), (x42, y42, _) = bc_pt("vl_orig_2_2_apc"), bc_pt("vl_lb_4_2_kv_policy_iex")
-    (x11, y11, _), (x31, y31, _) = bc_pt("vl_orig_1_1_apc"), bc_pt("vl_lb_3_1_policy_iex")
-    (x43, y43, _) = bc_pt("vl_lb_4_3_kv_policy_iex")
+    (x11, y11, _), (x41, y41, _) = bc_pt("vl_orig_1_1_apc"), bc_pt("vl_lb_4_1_policy_iex")
     ax1.annotate("", xy=(x42, y42 - 1.1), xytext=(x22, y22 + 1.1),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
-    ax1.annotate("", xy=(x31, y31 - 1.1), xytext=(x11, y11 + 1.1),
+    ax1.annotate("", xy=(x41 - 0.04, y41 - 1.1), xytext=(x11 + 0.04, y11 + 1.1),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
 
-    bc_nat_offs = {"4/4": (0, -11.0), "3/3": (3, -11.0), "2/2": (-10, -10.5), "1/1": (-9, -1.5)}
+    bc_nat_offs = {"4/4": (0, -11.0), "3/3": (0, 7.5), "2/2": (-10, -10.5), "1/1": (-9, -1.5)}
     for (x, y, lat), lab in bc_nat:
         ox, oy = bc_nat_offs[lab]
         ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=5.7, color=NAT, ha="center")
 
-    ax1.annotate(f"4/3 (r=0): {y43:.1f}%\n(98.5% of 4/4)", (x43, y43), xytext=(12, 9.5), textcoords="offset points",
-                 fontsize=5.2, color=OURS_DARK, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
-                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.22),
-                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
-    ax1.annotate(f"4/2 (r=0): {y42:.1f}%\n(+{y42-y22:.1f}*, {x42:.2f}×)", (x42, y42), xytext=(8, 6.0), textcoords="offset points",
+    ax1.annotate(f"4/2 (r=0): {y42:.1f}%\n(+{y42-y22:.1f}*, {x42:.2f}×)", (x42, y42), xytext=(8, 8.0), textcoords="offset points",
                  fontsize=5.2, color=OURS_DARK, fontweight="bold", ha="left", va="bottom", linespacing=1.08,
                  bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.20),
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
-    ax1.annotate(f"3/1 (+LoRA): {y31:.1f}%\n(+{y31-y11:.1f}*, {x31:.2f}×)", (x31, y31), xytext=(8.5, -8.0), textcoords="offset points",
-                 fontsize=4.9, color=OURS_DARK, fontweight="bold", ha="left", va="top", linespacing=1.08,
+    ax1.annotate(f"4/1 (+LoRA): {y41:.1f}%\n(+{y41-y11:.1f}*, {x41:.2f}×)", (x41, y41), xytext=(4, -13.0), textcoords="offset points",
+                 fontsize=5.0, color=OURS_DARK, fontweight="bold", ha="left", va="top", linespacing=1.08,
                  bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.20),
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
 
     ax1.set_xlabel("Speedup vs. Original 4/4 (×)", fontsize=6.6, labelpad=2.0)
     ax1.set_ylabel("Blind Judge Acc. (%, avg@2)", fontsize=6.6)
-    ax1.set_xlim(0.86, 3.62)
+    ax1.set_xlim(0.86, 3.85)
     ax1.set_ylim(22.0, 56.2)
     ax1.set_xticks([1.0, 1.5, 2.0, 2.5, 3.0])
     ax1.set_xticklabels(["1.0×", "1.5×", "2.0×", "2.5×", "3.0×"])
@@ -801,33 +759,164 @@ def make_multiturn_agentic_fig() -> None:
     y_lb43 = sp_hero("vl_lb_4_3_kv")
 
     ax3.axhline(1.0, color=NAT, ls=":", lw=0.85, zorder=1)
-    ax3.plot(xs, y_lb41, "-", color=OURS_LIGHT, lw=1.45, marker="^", ms=4.0, label="LB 4/1 (+30% KV)")
-    ax3.plot(xs, y_orig22, ":", color=NAT_LIGHT, lw=1.10, marker="o", ms=2.8, label="Orig 2/2")
-    ax3.plot(xs, y_lb42_kv, "-", color=OURS_DARK, lw=1.75, marker="s", ms=4.0, label="LB 4/2 r=0 (+50%)")
-    ax3.plot(xs, y_lb42_op, "--", color="#2A78D6", lw=1.15, marker="x", ms=3.8, label="LB 4/2 +LoRA")
-    ax3.plot(xs, y_lb43, "-", color=OURS, lw=1.25, marker="s", mfc="white", mec=OURS_DARK, mew=0.9, ms=3.6, label="LB 4/3 r=0 (+70%)")
+    ax3.plot(xs, y_lb41, "-", color=OURS_LIGHT, lw=1.65, marker="^", ms=4.4, label="LB 4/1 (+30% KV)")
+    ax3.plot(xs, y_lb42_kv, "-", color=OURS_DARK, lw=1.85, marker="s", ms=4.2, label="LB 4/2 (r=0 / +LoRA*, +50%)")
+    ax3.plot(xs, y_lb43, "-", color=OURS, lw=1.40, marker="s", mfc="white", mec=OURS_DARK, mew=0.95, ms=4.0, label="LB 4/3 r=0 (+70%)")
 
     ax3.annotate(f"{y_lb41[1]:.2f}×", (xs[1], y_lb41[1]), xytext=(0, 4.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="center")
     ax3.annotate(f"{y_lb41[-1]:.2f}×", (xs[-1], y_lb41[-1]), xytext=(-2, 4.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="right")
-    ax3.annotate(f"{y_lb42_kv[0]:.2f}×", (xs[0], y_lb42_kv[0]), xytext=(2, -10.0), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="left")
+    ax3.annotate(f"{y_lb42_kv[0]:.2f}×", (xs[0], y_lb42_kv[0]), xytext=(2, -10.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="left")
     ax3.annotate(f"{y_lb42_kv[-1]:.2f}×", (xs[-1], y_lb42_kv[-1]), xytext=(-2, -10.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="right")
     ax3.annotate(f"{y_lb43[-1]:.2f}×", (xs[-1], y_lb43[-1]), xytext=(-2, -10.0), textcoords="offset points", fontsize=5.1, fontweight="bold", color=OURS, ha="right")
+    ax3.text(xs[2], y_lb42_kv[2] - 0.14, "*+LoRA matches r=0 (<0.3%)", fontsize=4.5, color=OURS_DARK, ha="center", va="top")
 
     ax3.set_xticks(xs)
     ax3.set_xticklabels(wl_labels, fontsize=5.35)
     ax3.set_xlabel("1×B300 Workload (B=1; 78.8–79.4% APC)", fontsize=6.1, labelpad=2.5)
     ax3.set_ylabel("Live E2E speedup vs. Orig 4/4", fontsize=6.6)
     ax3.set_xlim(-0.28, 4.28)
-    ax3.set_ylim(0.46, 2.52)
+    ax3.set_ylim(0.55, 2.52)
     ax3.set_yticks([1.0, 1.5, 2.0, 2.5])
     ax3.set_yticklabels(["1.0×", "1.5×", "2.0×", "2.5×"])
     ax3.grid(axis="y", color=GRID, lw=0.55)
     ax3.set_axisbelow(True)
-    ax3.set_title("(c) Live 1×B300 E2E Speedup", fontsize=6.8, fontweight="bold", pad=5)
-    ax3.legend(loc="lower center", ncol=2, fontsize=4.65, columnspacing=0.95, handlelength=1.10, handletextpad=0.30, labelspacing=0.24, borderaxespad=0.32)
+    ax3.set_title("(c) Live 1×B300 Policy I-exact E2E", fontsize=6.8, fontweight="bold", pad=5)
+    ax3.legend(loc="lower center", ncol=1, fontsize=4.8, handlelength=1.20, handletextpad=0.35, labelspacing=0.22, borderaxespad=0.30)
 
     fig.subplots_adjust(left=0.062, right=0.992, top=0.88, bottom=0.18, wspace=0.24)
     save(fig, "fig_multiturn_agentic")
+
+
+def make_cost_per_solved_fig() -> None:
+    """ARC-Prize style 'Cost per Solved Task' (Expected LLM-Seconds / Solved Task = Mean LLM-s / Accuracy)
+    computed directly from released BrowseComp-Plus avg@2 (C=48, 8xB300) and external Qwen3-235B tau2-bench
+    avg@4 (C=18, 6xB300) archives. Exposes the naive-compression U-turn: Orig 1/1 rambles & fails so much that
+    it costs +17.5% to +29.9% MORE per solved task than Orig 2/2, while LoopBridge cuts cost-to-solve by 37-51%."""
+    bc_path = RES / "eval_browsecomp_plus_v2_avg2.json"
+    tau_path = RES / "eval_tau2_bench_qwen235b_avg4.json"
+    if not (bc_path.exists() and tau_path.exists()):
+        return
+
+    bc_d = json.load(open(bc_path))["arms"]
+    tau_d = json.load(open(tau_path))["arms"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.9, 2.55))
+
+    def _plot_panel(ax, nat_specs, lb_specs, title, xlabel, ylabel, xlim, ylim,
+                    nat_offs, lb_annots, uturn_text, uturn_xy, uturn_text_xy):
+        # Cost per solved task = mean_llm_s / (acc_pct / 100)
+        nx = [c for _, c, _ in nat_specs]
+        ny = [a for _, _, a in nat_specs]
+        lx = [c for _, c, _ in lb_specs]
+        ly = [a for _, _, a in lb_specs]
+
+        ax.axhline(ny[0], color=NAT_LIGHT, ls=":", lw=0.8, zorder=1)
+        # Original curve (dashed gray, shows U-turn back to the right at 1/1!)
+        ax.plot(nx, ny, "--", color=NAT_LIGHT, lw=1.45, zorder=2)
+        ax.scatter(nx, ny, s=32, color=NAT, edgecolor="white", lw=0.5, zorder=3, label="Original n/n (APC)")
+
+        # LoopBridge curve (solid orange, strictly up-and-left = cheaper AND more accurate!)
+        ax.plot(lx, ly, "-", color=OURS, lw=2.0, zorder=4)
+        ax.scatter(lx, ly, marker="s", s=38, color=OURS, edgecolor="white", lw=0.55, zorder=5, label="LoopBridge (ours)")
+
+        # Highlight naive 2/2 -> 1/1 U-turn arrow in muted crimson/dark-gray
+        ax.annotate("", xy=(nx[-1] - 0.02 * (xlim[1] - xlim[0]), ny[-1] + 0.03 * (ylim[1] - ylim[0])),
+                    xytext=(nx[-2] + 0.015 * (xlim[1] - xlim[0]), ny[-2] - 0.05 * (ylim[1] - ylim[0])),
+                    arrowprops=dict(arrowstyle="-|>", color="#B44C4C", lw=1.05, ls=":", mutation_scale=7.5), zorder=3)
+        ax.annotate(uturn_text, uturn_xy, xytext=uturn_text_xy, textcoords="data",
+                    fontsize=5.2, color="#9E2A2B", fontweight="bold", ha="left", va="center", linespacing=1.12,
+                    bbox=dict(facecolor="#FFF5F5", edgecolor="#E6B8B8", lw=0.5, pad=0.25), zorder=6)
+
+        for lab, x, y in nat_specs:
+            ox, oy = nat_offs[lab]
+            ax.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points",
+                        fontsize=5.8, color=NAT, ha="center", va="center")
+
+        for lab, x, y in lb_specs:
+            txt, xyoff, ha, va = lb_annots[lab]
+            ax.annotate(txt, (x, y), xytext=xyoff, textcoords="offset points",
+                        fontsize=5.35, color=OURS_DARK, fontweight="bold", ha=ha, va=va, linespacing=1.10,
+                        bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.18),
+                        arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=3.0), zorder=7)
+
+        ax.set_title(title, fontsize=7.0, fontweight="bold", pad=5.5)
+        ax.set_xlabel(xlabel, fontsize=6.4, labelpad=2.2)
+        ax.set_ylabel(ylabel, fontsize=6.5)
+        ax.set_xlim(*xlim)
+        ax.set_ylim(*ylim)
+        ax.grid(color=GRID, lw=0.55)
+        ax.set_axisbelow(True)
+        ax.legend(loc="lower right", fontsize=5.4, handlelength=1.25, handletextpad=0.35, frameon=True,
+                  facecolor="white", edgecolor="#E5E5E5", framealpha=0.92)
+
+    # Panel (a): BrowseComp-Plus avg@2 (C=48 on 8xB300)
+    def bc_c(arm):
+        acc = bc_d[arm]["avg2_judge_acc_pct"]
+        return (bc_d[arm]["mean_llm_s"] / (acc / 100.0), acc)
+
+    bc_nat = [
+        ("4/4", *bc_c("vl_orig_4_4_apc")),
+        ("3/3", *bc_c("vl_orig_3_3_apc")),
+        ("2/2", *bc_c("vl_orig_2_2_apc")),
+        ("1/1", *bc_c("vl_orig_1_1_apc")),
+    ]
+    bc_lb = [
+        ("4/2", *bc_c("vl_lb_4_2_kv_policy_iex")),
+        ("4/1", *bc_c("vl_lb_4_1_policy_iex")),
+    ]
+    c44_bc = bc_nat[0][1]
+    _plot_panel(
+        ax1, bc_nat, bc_lb,
+        title="(a) BrowseComp-Plus avg@2 (C=48, 8×B300)",
+        xlabel="Expected LLM-s / solved task (lower = cheaper ←)",
+        ylabel="Blind Judge Acc. (%, avg@2)",
+        xlim=(74, 232), ylim=(22.0, 56.5),
+        nat_offs={"4/4": (0, -10.5), "3/3": (0, 8.5), "2/2": (13, -2.0), "1/1": (13, 0.0)},
+        lb_annots={
+            "4/2": (f"4/2 (r=0): {bc_lb[0][1]:.0f}s\n(-{(1 - bc_lb[0][1]/c44_bc)*100:.0f}% vs 4/4)", (-4, 15), "center", "bottom"),
+            "4/1": (f"4/1 (+LoRA): {bc_lb[1][1]:.0f}s\n(-{(1 - bc_lb[1][1]/c44_bc)*100:.0f}% vs 4/4)", (4, -18), "center", "top"),
+        },
+        uturn_text="Naive 1/1 U-turn:\n+18% cost/solved\nvs 2/2 (36.5 steps)",
+        uturn_xy=(bc_nat[-1][1], bc_nat[-1][2]),
+        uturn_text_xy=(165, 34.0),
+    )
+
+    # Panel (b): External Qwen3-235B tau2-bench avg@4 (C=18 on 6xB300)
+    def tau_c(arm):
+        acc = tau_d[arm]["avg4_pass_all_pct"]
+        return (tau_d[arm]["mean_llm_s"] / (acc / 100.0), acc)
+
+    tau_nat = [
+        ("4/4", *tau_c("vl_orig_4_4_apc")),
+        ("3/3", *tau_c("vl_orig_3_3_apc")),
+        ("2/2", *tau_c("vl_orig_2_2_apc")),
+        ("1/1", *tau_c("vl_orig_1_1_apc")),
+    ]
+    tau_lb = [
+        ("4/3", *tau_c("vl_lb_4_3_kv_policy_iex")),
+        ("4/2", *tau_c("vl_lb_4_2_kv_policy_iex")),
+        ("4/1", *tau_c("vl_lb_4_1_policy_iex")),
+    ]
+    c44_tau = tau_nat[0][1]
+    _plot_panel(
+        ax2, tau_nat, tau_lb,
+        title="(b) τ²-bench avg@4 (Qwen3-235B, C=18, 6×B300)",
+        xlabel="Expected LLM-s / solved task (lower = cheaper ←)",
+        ylabel="Pass Rate (%, External 235B)",
+        xlim=(9.2, 20.2), ylim=(46.0, 86.5),
+        nat_offs={"4/4": (0, -10.5), "3/3": (12, -8.0), "2/2": (13, -3.5), "1/1": (13, 0.0)},
+        lb_annots={
+            "4/3": (f"4/3 (r=0): {tau_lb[0][1]:.1f}s\n(matches 4/4, -{(1 - tau_lb[0][1]/c44_tau)*100:.0f}%)", (14, 11), "left", "bottom"),
+            "4/2": (f"4/2 (r=0): {tau_lb[1][1]:.1f}s\n(-{(1 - tau_lb[1][1]/c44_tau)*100:.0f}% vs 4/4, min)", (-4, 15), "center", "bottom"),
+            "4/1": (f"4/1 (+LoRA): {tau_lb[2][1]:.1f}s\n(-{(1 - tau_lb[2][1]/c44_tau)*100:.0f}% vs 4/4)", (-10, -14), "right", "top"),
+        },
+        uturn_text="Naive 1/1 U-turn:\n+30% cost/solved\nvs 2/2 (2.8K tok)",
+        uturn_xy=(tau_nat[-1][1], tau_nat[-1][2]),
+        uturn_text_xy=(15.9, 59.0),
+    )
+
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.88, bottom=0.18, wspace=0.22)
+    save(fig, "fig_cost_per_solved")
 
 
 def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
@@ -974,9 +1063,10 @@ def main() -> None:
     make_appendix_controls_fig(evals_avg1, evals_avg4)
     make_speed_fig(vllm_vl)
     make_multiturn_agentic_fig()
+    make_cost_per_solved_fig()
     print(
         f"Generated {OUT / 'fig_inkling_main.pdf'}, {OUT / 'fig_inkling_controls.pdf'}, "
-        f"{OUT / 'fig_inkling_speed.pdf'}, and {OUT / 'fig_multiturn_agentic.pdf'}"
+        f"{OUT / 'fig_inkling_speed.pdf'}, {OUT / 'fig_multiturn_agentic.pdf'}, and {OUT / 'fig_cost_per_solved.pdf'}"
     )
     print_verified_summary(evals_avg1, evals_avg4)
 

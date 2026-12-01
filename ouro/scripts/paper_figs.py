@@ -81,37 +81,39 @@ def legend(fig, ours, labels, y=1.1, native="Original n/n (tied)", ncol=3, ours_
 
 
 def _load_inkling_teaser_data():
-    """Load verified 26.4B Inkling-2 numbers dynamically from inkling/results/ (zero hardcoding)."""
+    """Load verified 26.4B Inkling-2 numbers dynamically from inkling/results/ (zero hardcoding).
+    Uses strictly isolated 3-repeat single-GPU Day-0 vLLM 128K B=4 decode throughput (`vllm_sse_vl_*_long.json`),
+    eliminating multi-server B=1 host-dispatch jitter so equal-n arms align within ~1% physically."""
     ires = ROOT.parent / "inkling" / "results"
     topp1 = json.loads((ires / "eval_official_align_topp1.json").read_text())["arms"]
-    hero = json.loads((ires / "eval_b300_systems_hero.json").read_text())["arms"]
     bks = ["gpqa_diamond_high", "graphwalks_bfs_256k", "mrcr_8n_256k_512k"]
 
     def m3(arm):
-        return float(np.mean([topp1[arm][b]["score_pct"] for b in bks]))
+        return float(np.mean([topp1[arm][b]["score"] * 100.0 for b in bks]))
 
-    def tpot_128k(arm):
-        r = next(x for x in hero[arm]["matrix_b_reasoning_2k"] if x["prompt_len"] == 131072)
-        return float(r["tpot_mean_ms"])
+    def tps_128k_b4(fn):
+        rows = json.loads((ires / fn).read_text())["results"]
+        r = next(x for x in rows if x["L"] == 131072 and x["B"] == 4)
+        return float(r["agg_decode_tok_s"])
 
-    t44 = tpot_128k("vl_orig_4_4")
+    base = tps_128k_b4("vllm_sse_vl_vl_orig_4_4_long.json")
 
-    def dec_spd(arm):
-        return t44 / tpot_128k(arm)
+    def dec_spd(fn):
+        return tps_128k_b4(fn) / base
 
     return {
         "nat": [
-            (dec_spd("vl_orig_4_4"), m3("vl_orig_4_4"), "4/4"),
-            (dec_spd("vl_orig_3_3"), m3("vl_orig_3_3"), "3/3"),
-            (dec_spd("vl_orig_2_2"), m3("vl_orig_2_2"), "2/2"),
-            (dec_spd("vl_orig_1_1"), m3("vl_orig_1_1"), "1/1"),
+            (dec_spd("vllm_sse_vl_vl_orig_4_4_long.json"), m3("vl_orig_4_4"), "4/4"),
+            (dec_spd("vllm_sse_vl_vl_orig_3_3_long.json"), m3("vl_orig_3_3"), "3/3"),
+            (dec_spd("vllm_sse_vl_vl_orig_2_2_long.json"), m3("vl_orig_2_2"), "2/2"),
+            (dec_spd("vllm_sse_vl_vl_orig_1_1_long.json"), m3("vl_orig_1_1"), "1/1"),
         ],
         "lb": [
-            (dec_spd("vl_lb_4_3_kv"), m3("vl_lb_4_3_kvonly"), "4/3"),
-            (dec_spd("vl_lb_4_2_onpolicy"), m3("vl_lb_4_2_onpolicy"), "4/2"),
-            (dec_spd("vl_lb_4_1"), m3("vl_lb_4_1"), "4/1"),
+            (dec_spd("vllm_sse_vl_vl_lb_4_3_kvonly_12m_long.json"), m3("vl_lb_4_3_kvonly"), "4/3"),
+            (dec_spd("vllm_sse_vl_vl_lb_4_2_kvonly_12m_long.json"), m3("vl_lb_4_2_onpolicy"), "4/2"),
+            (dec_spd("vllm_sse_vl_vl_lb_4_1_24m_long.json"), m3("vl_lb_4_1"), "4/1"),
         ],
-        "lb_42_kv": (dec_spd("vl_lb_4_2_kv"), m3("vl_lb_4_2_kvonly")),
+        "lb_42_kv": (dec_spd("vllm_sse_vl_vl_lb_4_2_kvonly_12m_long.json"), m3("vl_lb_4_2_kvonly")),
     }
 
 
@@ -152,75 +154,64 @@ def fig_tps_teaser():
     # =========================================================================
     # Panel (a): Ouro-2.6B 11-Benchmark Average (m=1..4 x n=1..4) + Overall TPS
     # =========================================================================
-    xs = np.arange(1, 5)
-    bw = 0.185
-    offs = np.array([-1.5, -0.5, 0.5, 1.5]) * bw
+    # =========================================================================
+    # Panel (a): Ouro-2.6B — Clean paired Original n/n (grey) vs LoopBridge 4/n (orange)
+    # Focuses on sub-native n in {1, 2} where untying shifts the frontier (matching Panel b);
+    # n=3 is already near-saturated (70.8 vs 70.8; 4/4 ceiling 71.9); full 16-cell grid in App D.
+    # =========================================================================
+    xs = np.arange(1, 3)  # n = 1, 2 decode loops; Original 4/4 shown as clean ceiling line
+    bw = 0.32
+    orig_vals = [avg_cell[f"native{n}"] for n in (1, 2)]
+    lb_vals = [avg_cell[f"a4{n}"] for n in (1, 2)]
+    ceil_44 = avg_cell["native4"]
 
-    for m in range(1, 5):
-        vals = [avg_cell[f"a{m}{n}"] for n in range(1, 5)]
-        ax0.bar(
-            xs + offs[m - 1], vals, width=bw * 0.92,
-            color=M_COLS[m - 1], edgecolor=M_EDGE[m - 1],
-            linewidth=0.45 if m < 4 else 0.65, zorder=3,
-        )
+    # Dynamic measured LoopBridge 4/n E2E tok/s & wall-time speedup vs Original 4/4
+    def wall_spd(cond):
+        rs_b = [_time(t, "native4st") for t in TIMED]
+        rs_c = [_time(t, cond) for t in TIMED]
+        return sum(r["total_s"] for r in rs_b) / sum(r["total_s"] for r in rs_c)
 
-    pill = dict(fc="white", ec="none", alpha=0.92, pad=0.35)
-    for idx, n in enumerate(range(1, 5)):
-        nv = avg_cell[f"native{n}"]
-        a4 = avg_cell[f"a4{n}"]
-        ax0.hlines(nv, xs[idx] - 0.41, xs[idx] + 0.41, color=NAT, lw=1.35, ls="--", zorder=5)
-        y_lab = max(a4, nv) + 2.2 if n >= 3 else a4 + 1.5
-        ax0.text(
-            xs[idx] + offs[3], y_lab, f"{a4:.1f}",
-            ha="center", va="bottom", fontsize=6.6, color=OURS, fontweight="bold", zorder=6,
-        )
-        if n == 1:
-            ax0.text(xs[idx], nv - 4.0, f"Orig {nv:.1f}", ha="center", va="top", fontsize=5.6, color=NAT, zorder=6, bbox=pill)
-            ax0.text(xs[idx] + offs[3], a4 + 8.8, "+14.0", ha="center", va="bottom", fontsize=6.8, color=OURS, fontweight="bold", zorder=6)
-        elif n == 2:
-            ax0.text(xs[idx] - 0.39, nv + 1.6, f"{nv:.1f}", ha="left", va="bottom", fontsize=5.7, color=NAT, zorder=6)
-            ax0.text(xs[idx] + offs[3], a4 + 8.8, "+5.4", ha="center", va="bottom", fontsize=6.8, color=OURS, fontweight="bold", zorder=6)
-        else:
-            ax0.text(xs[idx] - 0.39, nv + 1.8, f"{nv:.1f}", ha="left", va="bottom", fontsize=5.7, color=NAT, zorder=6)
+    lb_tps_spd = {n: e2e_tps(f"a4x{n}pm") / tps_base for n in (1, 2)}
+    lb_wall_spd = {n: wall_spd(f"a4x{n}pm") for n in (1, 2)}
 
-    # X-axis labels with measured Original n/n TPS directly beneath each decode column n=1..4
-    xlabels = [
-        f"n = {n}\n{tps_n[n]:.1f} tok/s\n({tps_n[n] / tps_base:.1f}×)"
-        for n in range(1, 5)
-    ]
+    ax0.axhline(ceil_44, color=NAT, lw=1.15, ls=":", zorder=2)
+    ax0.text(0.46, ceil_44 + 2.4, f"Original 4/4 ceiling ({ceil_44:.1f}%, 1.0×)",
+             ha="left", va="bottom", fontsize=5.8, color=NAT, fontweight="bold")
+
+    ax0.bar(xs - bw / 2, orig_vals, width=bw * 0.90, color=NAT_LIGHT, edgecolor="white", lw=0.5, zorder=3, label="Original n/n (tied)")
+    ax0.bar(xs + bw / 2, lb_vals, width=bw * 0.90, color=OURS, edgecolor="white", lw=0.5, zorder=3, label="LoopBridge 4/n (ours)")
+
+    for i, n in enumerate((1, 2)):
+        ov, lv = orig_vals[i], lb_vals[i]
+        ax0.text(xs[i] - bw / 2, ov - 2.6, f"{ov:.1f}", ha="center", va="top", fontsize=6.4, color="white", fontweight="bold", zorder=5)
+        ax0.text(xs[i] + bw / 2, lv - 2.6, f"{lv:.1f}", ha="center", va="top", fontsize=6.4, color="white", fontweight="bold", zorder=5)
+        diff = lv - ov
+        y_lab = max(lv + 2.0, ceil_44 + 2.4) if n == 2 else lv + 2.0
+        ax0.text(xs[i] + bw / 2, y_lab, f"+{diff:.1f}", ha="center", va="bottom", fontsize=7.4, color=OURS, fontweight="bold", zorder=6)
+
+    xlabels = [f"n = {n} decode\n({lb_tps_spd[n]:.1f}× tok/s · {lb_wall_spd[n]:.1f}× wall)" for n in (1, 2)]
     ax0.set_xticks(xs)
-    ax0.set_xticklabels(xlabels, fontsize=6.0, linespacing=1.18)
-    ax0.tick_params(axis="x", length=0, pad=2.5, colors=INK)
-    # Compact left caption strictly inside axis label margin (zero gutter protrusion)
-    ax0.text(
-        -0.02, -0.105, "Orig\nTPS:", transform=ax0.transAxes,
-        ha="right", va="top", fontsize=5.4, color="#1D5C63", fontweight="bold", linespacing=1.15,
-    )
+    ax0.set_xticklabels(xlabels, fontsize=6.3, linespacing=1.18)
+    ax0.tick_params(axis="x", length=0, pad=3.0, colors=INK)
 
-    ax0.set_xlim(0.42, 4.56)
-    ax0.set_ylim(0, 89.5)
+    ax0.set_xlim(0.40, 2.60)
+    ax0.set_ylim(0, 88.5)
     ax0.set_yticks([0, 20, 40, 60, 80])
     ax0.set_ylabel("11-bench avg (%)", fontsize=7.0)
-    ax0.set_title("(a) Ouro-2.6B: 11-Benchmark Average & Speed", fontsize=7.4, color=INK, fontweight="bold", loc="left", pad=14.0)
+    ax0.set_title("(a) Ouro-2.6B: 11-Benchmark Average (m=4 prefill)", fontsize=7.4, color=INK, fontweight="bold", loc="left", pad=17.0)
     ax0.grid(axis="y", color="#EDEDED", lw=0.55)
     ax0.set_axisbelow(True)
     ax0.tick_params(axis="y", labelsize=6.6)
-
-    # Crisp single-row legend right between title and bars
-    h0 = [plt.Rectangle((0, 0), 1, 1, fc=M_COLS[i], ec=M_EDGE[i], lw=0.45) for i in range(4)]
-    h0.append(plt.Line2D([], [], color=NAT, lw=1.35, ls="--"))
-    l0 = ["m=1", "m=2", "m=3", "m=4 prefill", "Original n/n"]
-    ax0.legend(
-        h0, l0, loc="upper center", bbox_to_anchor=(0.50, 1.155),
-        ncol=5, fontsize=5.6, handlelength=0.95, columnspacing=0.55, handletextpad=0.25, frameon=False,
-    )
+    ax0.legend(loc="upper center", bbox_to_anchor=(0.50, 1.15), ncol=2, fontsize=6.0,
+               handlelength=1.15, columnspacing=1.1, handletextpad=0.35, frameon=False)
 
     # =========================================================================
     # Panel (b): 26.4B Inkling-2 (TML-d24-varloop, Official top_p=1.0, avg@4)
-    # Pure 2-series Pareto shift: Original n/n (grey) vs. LoopBridge n<=2 (orange)
+    # Strictly isolated 1xB300 128K B=4 decode speedup (vllm_sse_vl_*_long.json);
+    # sub-native n<=2 frontier (4/2 +LoRA, 4/1 +LoRA); n=3 saturation in Table 1.
     # =========================================================================
     nat = INKL["nat"]
-    lb = INKL["lb"][1:]  # Shifted single-turn Pareto frontier (4/2 and 4/1; 4/3 analyzed in Sec. 5.2 & Fig. 4)
+    lb = INKL["lb"][1:]  # Shifted sub-native frontier: 4/2 (+LoRA) & 4/1 (+LoRA)
     nx, ny = [p[0] for p in nat], [p[1] for p in nat]
     lx, ly = [p[0] for p in lb], [p[1] for p in lb]
 
@@ -233,27 +224,26 @@ def fig_tps_teaser():
         ox, oy = nat_offs[lab]
         ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=6.2, color=NAT, ha="right" if lab == "1/1" else "center")
 
-    # Shifted LoopBridge frontier (4/2, 4/1) strictly above Original n/n
     ax1.plot(lx, ly, "-", color=OURS, lw=1.90, zorder=3)
-    ax1.scatter(lx, ly, marker="s", s=38, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge 4/n (ours)")
+    ax1.scatter(lx, ly, marker="s", s=38, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge 4/n (+LoRA)")
 
-    # Clean upward Pareto-shift arrows from Original 2/2 -> 4/2 and 1/1 -> 4/1
-    ax1.annotate("", xy=(lx[0], ly[0] - 1.8), xytext=(nx[2], ny[2] + 1.8),
+    # Straight vertical upward Pareto shifts at physically matched decode speed!
+    ax1.annotate("", xy=(lx[0], ly[0] - 2.0), xytext=(nx[2], ny[2] + 2.0),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.0, mutation_scale=7.5), zorder=4)
-    ax1.annotate("", xy=(lx[1], ly[1] - 1.8), xytext=(nx[3] + 0.12, ny[3] + 1.8),
+    ax1.annotate("", xy=(lx[1], ly[1] - 2.2), xytext=(nx[3], ny[3] + 2.2),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.0, mutation_scale=7.5), zorder=4)
 
     ax1.annotate(
-        f"4/2: {ly[0]:.1f}% (+{ly[0] - ny[2]:.1f}* vs 2/2)\n{lx[0]:.2f}× decode speed",
-        (lx[0], ly[0]), xytext=(12, 11.5), textcoords="offset points",
-        fontsize=5.8, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.12,
+        f"4/2 (+LoRA): {ly[0]:.1f}%\n(+{ly[0] - ny[2]:.1f}* vs 2/2, {lx[0]:.2f}×)",
+        (lx[0], ly[0]), xytext=(14, 10.5), textcoords="offset points",
+        fontsize=5.7, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.12,
         bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.22),
         arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=3.0),
         zorder=6,
     )
     ax1.annotate(
-        f"4/1: {ly[1]:.1f}%\n(+{ly[1] - ny[3]:.1f}* vs 1/1, {lx[1]:.2f}×)",
-        (lx[1], ly[1]), xytext=(8, 11.5), textcoords="offset points",
+        f"4/1 (+LoRA): {ly[1]:.1f}%\n(+{ly[1] - ny[3]:.1f}* vs 1/1, {lx[1]:.2f}×)",
+        (lx[1], ly[1]), xytext=(8, 12.0), textcoords="offset points",
         fontsize=5.5, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.12,
         bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.24),
         arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=3.0),
@@ -261,10 +251,10 @@ def fig_tps_teaser():
     )
 
     ax1.set_title("(b) 26.4B Inkling-2 (Official top_p=1.0, avg@4)", fontsize=7.4, color=INK, fontweight="bold", loc="left", pad=4.0)
-    ax1.set_xlabel("128K decode speedup vs. Original 4/4 (1× B300)", fontsize=6.7, color=INK, labelpad=2.0)
+    ax1.set_xlabel("128K B=4 decode speedup vs. Original 4/4 (1× B300)", fontsize=6.5, color=INK, labelpad=2.0)
     ax1.set_ylabel("3-bench avg (%)", fontsize=7.0)
-    ax1.set_xlim(0.88, 3.55)
-    ax1.set_ylim(31.0, 91.5)
+    ax1.set_xlim(0.88, 3.68)
+    ax1.set_ylim(31.0, 93.0)
     ax1.set_xticks([1.0, 1.5, 2.0, 2.5, 3.0])
     ax1.set_xticklabels(["1.0×", "1.5×", "2.0×", "2.5×", "3.0×"])
     ax1.set_yticks([40, 50, 60, 70, 80])
@@ -295,10 +285,10 @@ def fig0():
     LIGHT = "#FDEBE3"
     GREY = "#F2F2F2"
 
-    # --- Top motivation strip: Why untie? Prefill <3% vs Decode >97% wall time (zero overlap!) ---
-    ax.text(1.0, 45.4, "Why untie?  Batch-1 CoT wall-time split (4 tasks, 1× B300):", ha="left", va="center", fontsize=6.8, color=INK, fontweight="bold")
+    # --- Top motivation strip: Why untie? Batch-1 short-prompt CoT wall-time split ---
+    ax.text(1.0, 45.4, "Why untie?  Batch-1 short-prompt CoT wall time (4 Ouro tasks, Orig 1/1; LB 4/1 ≤4.7% mean):", ha="left", va="center", fontsize=6.35, color=INK, fontweight="bold")
     bar_x, bar_y, bar_w, bar_h = 1.0, 40.3, 147.5, 3.3
-    p_w = max(3.0, bar_w * (p_mean / 100.0))   # visually legible sliver representing actual ~1.6%
+    p_w = max(2.8, bar_w * (p_mean / 100.0))
     ax.add_patch(Rectangle((bar_x, bar_y), p_w, bar_h, fc=OURS, ec=OURS, lw=0.6))
     ax.add_patch(Rectangle((bar_x + p_w, bar_y), bar_w - p_w, bar_h, fc="#E4E4E4", ec=NAT_LIGHT, lw=0.6))
     ax.text(bar_x + p_w + 1.8, bar_y + bar_h / 2,
@@ -321,32 +311,32 @@ def fig0():
     # Stage 1: Prefill (frozen backbone)
     box(1.0, 26.2, 24, 4.5, "prefill loop $m$")
     dots(13.0, 22.5); arrow(13.0, 24.1, 13.0, 25.9)
-    box(1.0, 15.8, 24, 4.5, "prefill loop $j(1)$")
+    box(1.0, 15.8, 24, 4.5, "prefill loops $2..m{-}1$", size=5.65)
     dots(13.0, 12.1); arrow(13.0, 13.7, 13.0, 15.5)
     box(1.0, 5.8, 24, 4.5, "prefill loop $1$")
     ax.text(13.0, 2.0, "Frozen model reads prompt\nonce in parallel ($m > n$)", ha="center", va="center", fontsize=5.7, color=NAT, linespacing=1.18)
 
-    # Stage 2: LoopBridge prompt KV-map folding (once per prompt)
-    box(35.5, 25.7, 48, 5.5, "mapped cache $n$ ($K, V$)\nOuro: $c_n{\\odot}K,\\, W_n V$  |  Inkling-2: $I{+} \\Delta_{n,p}$", fc=LIGHT, ec=OURS, lw=1.0, size=5.95)
+    # Stage 2: LoopBridge prompt KV-map folding (unified Ouro aligned + 26.4B MoE cross-pass + L23)
+    box(35.5, 25.7, 48, 5.5, "mapped prompt cache $n$ ($K', V'$)\nlinear KV bridge (folded once)", fc=LIGHT, ec=OURS, lw=1.0, size=6.1)
     dots(59.5, 22.5)
-    box(35.5, 15.3, 48, 5.5, "mapped cache $1$ ($K, V$)\nOuro: $c_1{\\odot}K,\\, W_1 V$  |  Inkling-2: $I{+} \\Delta_{1,p}$", fc=LIGHT, ec=OURS, lw=1.0, size=5.95)
-    ax.text(59.5, 8.6, "Folded once after prefill → 0% decode overhead\nOuro: all RoPE layers  |  Inkling-2: 3 global layers",
-            ha="center", va="center", fontsize=5.55, color=OURS, linespacing=1.28)
+    box(35.5, 15.3, 48, 5.5, "mapped prompt cache $1$ ($K', V'$)\nlinear KV bridge (folded once)", fc=LIGHT, ec=OURS, lw=1.0, size=6.1)
+    ax.text(65.0, 8.2, "Folded once after prefill → 0% decode compute overhead\nOuro: aligned $j(k)$ RoPE map · MoE: all-pass 3-global-layer (+L23)",
+            ha="center", va="center", fontsize=5.25, color=OURS, fontweight="bold", linespacing=1.28)
     arrow(25.5, 28.4, 35.0, 28.4, OURS); arrow(25.5, 18.0, 35.0, 18.0, OURS)
     ax.annotate("", xy=(35.0, 16.4), xytext=(25.5, 8.8),
                 arrowprops=dict(arrowstyle="-|>", lw=0.75, ls="--", color=OURS, alpha=0.65, mutation_scale=7))
     ax.text(30.3, 29.9, "$K,V$", ha="center", fontsize=6.4, color=NAT); ax.text(30.3, 19.5, "$K,V$", ha="center", fontsize=6.4, color=NAT)
 
-    # Stage 3: Decode (native speed) — generous width (42 units) so text never touches borders
-    box(92.5, 26.2, 42, 4.5, "decode loop $n$ (frozen or +LoRA)", ec=OURS, lw=0.95, size=5.85)
+    # Stage 3: Decode (native speed)
+    box(92.5, 26.2, 42, 4.5, "decode loop $n$ (frozen or +LoRA)", ec=OURS, lw=0.95, size=5.95)
     dots(113.5, 22.5); arrow(113.5, 24.1, 113.5, 25.9)
-    box(92.5, 15.8, 42, 4.5, "decode loop $1$ (frozen or +LoRA)", ec=OURS, lw=0.95, size=5.85)
+    box(92.5, 15.8, 42, 4.5, "decode loop $1$ (frozen or +LoRA)", ec=OURS, lw=0.95, size=5.95)
     box(107.0, 6.4, 13, 3.8, "token", fc="white", size=6.2)
     arrow(113.5, 10.5, 113.5, 15.5)
     arrow(84.0, 28.4, 92.0, 28.4, OURS); arrow(84.0, 18.0, 92.0, 18.0, OURS)
     arrow(135.0, 28.4, 139.8, 28.4); ax.text(140.8, 28.4, "next\ntoken", ha="left", va="center", fontsize=6.3, color=INK)
-    ax.text(113.5, 2.1, "Agents / $n{\\geq}2$ MoEs: frozen decoder (0.02% KV bridge)\nSingle-turn $n{\\leq}2$ / fixed-depth: merged LoRA (native speed)",
-            ha="center", va="center", fontsize=5.5, color=NAT, linespacing=1.18)
+    ax.text(113.5, 2.1, "MoE agents & top_p=0.95 ($n{\\geq}2$): frozen decoder ($r{=}0$, 0.02%)\nFixed-depth / $n{=}1$ / top_p=1.0 $n{=}2$ single-turn: merged LoRA",
+            ha="center", va="center", fontsize=5.35, color=NAT, linespacing=1.18)
     save(fig, "fig0_method")
 
 
@@ -404,8 +394,8 @@ def fig_equal():
         lo, hi = ax.get_ylim()
         span = hi - lo
         ax.set_ylim(min(lo, low - 0.42 * span), max(hi, max(e["ours"], e["native4"]) + 0.30 * span))
-        if "dist2" in e:   # Distilled 2/2, drawn a little left of n = 2: off the two points there and off the grey line
-            ax.scatter([1.62], [e["dist2"]], marker="^", s=20, color=DIST, zorder=3)
+        if "dist2" in e:   # Distilled 2/2, drawn just left of n = 2 (x=1.78) so it doesn't look like n=1.6
+            ax.scatter([1.78], [e["dist2"]], marker="^", s=22, color=DIST, zorder=3)
             lo, hi = ax.get_ylim()
             ax.set_ylim(min(lo, e["dist2"] - 0.06 * (hi - lo)), max(hi, e["dist2"] + 0.06 * (hi - lo)))
         ax.yaxis.set_major_locator(MaxNLocator(nbins=4))
@@ -436,7 +426,8 @@ def fig_lev():
         by_m = {k: v for k, v in by_m.items() if v}
         nat = series(f"{m} untied vs same-training control", "b")
         ns = sorted(nat)
-        ours = [(n, by_m[top][n], "") for n in ns if n in by_m[top] and n < top]   # fixed m = all loops; untied (m > n) only
+        # Plot ALL n including n = top honestly (exposing Lev-3B 2/2 = -1.8* trade-off!)
+        ours = [(n, by_m[top][n], "") for n in ns if n in by_m[top]]
         frontier(ax, [(n, nat[n], "") for n in ns], ours, m)
         g1 = next((r["diff"] for r in L if r["label"] == f"{m} untied vs same-training control" and r["depth"] == 1), None)
         if g1 is not None and 1 in nat and 1 in by_m[top]:
@@ -478,52 +469,50 @@ def tab_equal(model="1.4B-T"):
 
 
 def fig_aligned(panels=None, name="fig_taskmap_domains", ncols=4):
-    """Appendix D domain breakdown: 1x4 horizontal strip of four representative benchmarks (MMLU, BBH, GSM8K,
-    RULER-16K) across all 16 (m, n) prefill/decode pairs vs. Original n/n dashed (the 11-benchmark average now
-    leads the paper in Figure 1a, eliminating duplication)."""
+    """Appendix D domain breakdown: 1x4 delta heatmaps (LoopBridge m/n - Original n/n) across all 16 (m, n)
+    pairs on MMLU, BBH, GSM8K, and RULER-16K. Upper-left (m > n) glows warm orange (gains), lower-right
+    (m < n) turns cool blue/slate (drops), giving 0.5-second instant directional clarity without repeating Fig 1a's bars."""
+    from matplotlib.colors import LinearSegmentedColormap
+
     rows = PN.get("aligned_cells", [])
     if not rows:
         return drop(name)
     T = {r["bench"]: r for r in rows}
 
-    M_COLS = ["#FBD8C8", "#F7AC88", "#F1824F", OURS]
-    M_EDGE = ["#D49A7E", "#D67E56", "#C85C2D", "#B54417"]
-
-    fig, axes = plt.subplots(1, 4, figsize=(6.9, 1.88), sharey=True)
+    cmap = LinearSegmentedColormap.from_list("lb_div", ["#3B6EA5", "#E8EEF5", "#FFFFFF", "#FCD6C4", "#EB6834"])
+    fig, axes = plt.subplots(1, 4, figsize=(6.9, 2.05), sharey=True)
     dom_specs = [("MMLU", "MMLU (knowledge)"), ("BBH 3-shot", "BBH (reasoning)"),
                  ("GSM8K", "GSM8K (math)"), ("RULER-16K", "RULER-16K (retrieval)")]
 
-    xs = np.arange(1, 5)
-    bw = 0.185
-    offs = np.array([-1.5, -0.5, 0.5, 1.5]) * bw
-
     for idx_ax, (ax, (key, title)) in enumerate(zip(axes, dom_specs)):
         cell = T[key]
-        for m in range(1, 5):
-            vals = [cell[f"a{m}{n}"] for n in range(1, 5)]
-            ax.bar(xs + offs[m - 1], vals, width=bw * 0.92, color=M_COLS[m - 1], edgecolor=M_EDGE[m - 1],
-                   linewidth=0.45 if m < 4 else 0.6, zorder=3)
-        for idx, n in enumerate(range(1, 5)):
-            nv = cell[f"native{n}"]
-            ax.hlines(nv, xs[idx] - 0.40, xs[idx] + 0.40, color=NAT, lw=1.25, ls="--", zorder=5)
-        ax.set_title(title, fontsize=7.8, color=INK, fontweight="bold", pad=4)
-        ax.set_xticks(xs); ax.set_xticklabels([f"n={n}" for n in range(1, 5)], fontsize=7.2)
-        ax.set_xlim(0.45, 4.55)
-        ax.set_ylim(0, 88)
-        ax.set_yticks([0, 20, 40, 60, 80])
-        ax.set_xlabel("decode loops n", fontsize=7.4)
-        ax.grid(axis="y", color="#EDEDED", lw=0.5); ax.set_axisbelow(True)
-        ax.tick_params(axis="y", labelsize=7.2)
-        if idx_ax > 0:
-            ax.tick_params(labelleft=False)
-    axes[0].set_ylabel("accuracy (%)", fontsize=8.0)
-
-    handles = [plt.Rectangle((0, 0), 1, 1, fc=M_COLS[i], ec=M_EDGE[i], lw=0.5) for i in range(4)]
-    handles.append(plt.Line2D([], [], color=NAT, lw=1.4, ls="--"))
-    labels = ["LoopBridge: m=1", "m=2", "m=3", "m=4 (prefill loops)", "Original n/n"]
-    fig.legend(handles, labels, loc="upper center", ncol=5, fontsize=7.3, bbox_to_anchor=(0.52, 1.01),
-               handlelength=1.4, columnspacing=1.0, frameon=False)
-    fig.subplots_adjust(left=0.065, right=0.99, top=0.77, bottom=0.22, wspace=0.14)
+        # Rows: m = 4, 3, 2, 1 (top to bottom); Cols: n = 1, 2, 3, 4 (left to right)
+        mat = np.zeros((4, 4))
+        for r_i, m in enumerate((4, 3, 2, 1)):
+            for c_i, n in enumerate((1, 2, 3, 4)):
+                mat[r_i, c_i] = cell[f"a{m}{n}"] - cell[f"native{n}"]
+        ax.imshow(mat, cmap=cmap, vmin=-24.0, vmax=24.0, aspect="auto")
+        for r_i, m in enumerate((4, 3, 2, 1)):
+            for c_i, n in enumerate((1, 2, 3, 4)):
+                val = mat[r_i, c_i]
+                txt = "0.0" if abs(val) < 0.05 else f"{val:+.1f}"
+                col = "white" if abs(val) >= 14.0 else INK
+                wt = "bold" if (m > n and val > 0.05) else "normal"
+                ax.text(c_i, r_i, txt, ha="center", va="center", fontsize=5.8, color=col, fontweight=wt)
+        # High-contrast diagonal guide separating m > n (upper-left) from m < n (lower-right)
+        for k in range(4):
+            ax.add_patch(plt.Rectangle((k - 0.5, 3 - k - 0.5), 1, 1, fill=False, ec="#333333", lw=0.95, ls="--"))
+        ax.set_title(title, fontsize=7.6, color=INK, fontweight="bold", pad=4.5)
+        ax.set_xticks(range(4)); ax.set_xticklabels([f"n={n}" for n in (1, 2, 3, 4)], fontsize=6.8)
+        ax.set_yticks(range(4)); ax.set_yticklabels([f"m={m}" for m in (4, 3, 2, 1)], fontsize=6.8)
+        ax.set_xlabel("decode loops n", fontsize=7.2)
+        ax.tick_params(length=0, pad=2.5)
+        for sp in ax.spines.values():
+            sp.set_visible(True); sp.set_color("#CCCCCC"); sp.set_linewidth(0.6)
+    axes[0].set_ylabel("prefill loops m", fontsize=7.5)
+    fig.suptitle("LoopBridge m/n − Original n/n (% pts): orange = gain (m > n), blue = drop (m < n)",
+                 fontsize=7.4, color=INK, fontweight="bold", y=0.98)
+    fig.subplots_adjust(left=0.075, right=0.99, top=0.78, bottom=0.20, wspace=0.12)
     save(fig, name)
 
 
@@ -670,64 +659,58 @@ def _time(task, cond, model="Ouro-2.6B"):
 
 
 def fig_time():
-    """Figure 2: on generation tasks the time of a request is almost all decoding. Share of the time per request spent
-    in prefill and decode for the released model at one loop (Original 1/1), base model, 200 requests per task; label:
-    prefill share and total seconds. The other configurations and HELMET are in Section 5.1 and Table 4 (Appendix A)."""
-    rows = [(t, _time(t, "native1st")) for t in TIMED]
-    rows = [(t, r) for t, r in rows if r]
+    """Appendix A: per-task prefill vs decode wall-time split (summed over 200 batch-1 requests)
+    comparing Original 1/1 and LoopBridge 4/1 side-by-side so the 4-pass prefill share (up to 4.7% on GSM8K) is transparent."""
+    rows = [(t, _time(t, "native1st"), _time(t, "a4x1pm")) for t in TIMED]
+    rows = [(t, r1, r4) for t, r1, r4 in rows if r1 and r4]
     if not rows:
         return drop("fig_time")
     rows.sort(key=lambda tr: tr[1]["prefill_share"])
-    fig, ax = plt.subplots(figsize=(3.3, 0.32 * len(rows) + 0.55))
-    for y, (t, r) in enumerate(rows):
-        p = r["prefill_share"]
-        ax.barh(y, p, color=INK, height=0.62, zorder=3)
-        ax.barh(y, 100 - p, left=p, color="#DADADA", height=0.62, zorder=2)
-        ax.text(p + 1.5, y, f"prefill {p:.1f}%", va="center", ha="left", fontsize=7.5, color=INK, zorder=4)
-        ax.text(98.5, y, f"{r['total_s']:.1f} s / request", va="center", ha="right", fontsize=7, color=NAT, zorder=4)
-    ax.set_yticks(range(len(rows))); ax.set_yticklabels([t for t, _ in rows], fontsize=8)
+    fig, ax = plt.subplots(figsize=(3.35, 0.52 * len(rows) + 0.62))
+    bh = 0.34
+    for y, (t, r1, r4) in enumerate(rows):
+        for dy, r, col, tag in ((+0.19, r1, NAT, "1/1"), (-0.19, r4, OURS, "4/1")):
+            p = r["prefill_share"]
+            ax.barh(y + dy, p, color=col, height=bh, zorder=3)
+            ax.barh(y + dy, 100 - p, left=p, color="#E4E4E4", height=bh, zorder=2)
+            ax.text(p + 1.5, y + dy, f"{tag}: {p:.1f}%", va="center", ha="left", fontsize=6.4, color=col if tag == "4/1" else INK, fontweight="bold" if tag == "4/1" else "normal", zorder=4)
+            ax.text(98.5, y + dy, f"{r['total_s']:.1f}s", va="center", ha="right", fontsize=6.3, color=NAT, zorder=4)
+    ax.set_yticks(range(len(rows))); ax.set_yticklabels([t for t, _, _ in rows], fontsize=7.6)
     ax.set_xlim(0, 100); ax.set_xticks([0, 25, 50, 75, 100]); ax.set_xticklabels(["0", "25", "50", "75", "100%"])
-    ax.set_xlabel("share of total time (batch 1)")
+    ax.set_xlabel("share of summed wall time (200 batch-1 reqs)", fontsize=7.4)
     ax.spines["left"].set_visible(False); ax.tick_params(axis="y", length=0)
-    ax.legend([plt.Rectangle((0, 0), 1, 1, color=INK), plt.Rectangle((0, 0), 1, 1, color="#DADADA")], ["prefill", "decode"],
-              loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, fontsize=7.5, handlelength=1.2)
+    ax.legend([plt.Rectangle((0, 0), 1, 1, color=NAT), plt.Rectangle((0, 0), 1, 1, color=OURS), plt.Rectangle((0, 0), 1, 1, color="#E4E4E4")],
+              ["Orig 1/1 prefill", "LB 4/1 prefill", "decode"],
+              loc="lower center", bbox_to_anchor=(0.48, 1.01), ncol=3, fontsize=6.6, handlelength=1.0, columnspacing=0.9)
     save(fig, "fig_time")
 
 
 def fig_depth():
-    """Figure 10 (Appendix B, full data behind Figure 5): per timed task, accuracy (full evaluation set) against prefill
-    loops m at decode n = 1 (violet) and n = 2 (green), for m <= 4 (solid) and wide m <= 16 (dashed)."""
+    """Appendix B: full prefill depth sweep up to m = 16 (honestly showing the m = 12, 16 off-manifold collapse
+    on both m<=4 and wide m<=16 adapters!). Unified palette: Orange (n=1) & Charcoal (n=2)."""
     rows = PN.get("depth_sweep", [])
     tasks = [t for t in TIMED if any(r["bench"] == SWEEP_NAME[t] for r in rows)]
     if not tasks:
         return drop("fig_depth")
-    timed = False   # accuracy only (time against m: Table 4 and Section 5.5)
-    nrow = 2 if timed else 1   # the time row only once per-request timings exist
-    fig, axes = plt.subplots(nrow, len(tasks), figsize=(1.75 * len(tasks), 1.3 + 1.25 * nrow), squeeze=False)
+    fig, axes = plt.subplots(1, len(tasks), figsize=(1.75 * len(tasks), 2.55), squeeze=False)
     for j, t in enumerate(tasks):
-        for n, col in ((1, N1), (2, N2)):
+        for n, col in ((1, OURS), (2, "#333333")):
             for wide, ls in ((False, "-"), (True, "--")):
                 r = next((r for r in rows if r["bench"] == SWEEP_NAME[t] and r["n"] == n and r["adapter"] == ("wide" if wide else "m<=4")), None)
                 if r:
-                    ms = sorted(int(m) for m in r["quality"] if int(m) <= 8)   # beyond 8: outside the main training range
-                    axes[0, j].plot(ms, [r["quality"][str(m)] if str(m) in r["quality"] else r["quality"][m] for m in ms],
-                                    ls, color=col, marker="s", ms=2.5, lw=1.2)
-            pts = [(m, _time(t, f"a{m}x{n}sb")) for m in (1, 2, 3, 4, 6, 8, 12, 16)]
-            pts = [(m, r) for m, r in pts if r]
-            if pts and timed:
-                axes[1, j].plot([m for m, _ in pts], [r["total_s"] for _, r in pts], "-", color=col, marker="s", ms=2.5, lw=1.2)
-                axes[1, j].plot([m for m, _ in pts], [r["prefill_s"] for _, r in pts], ":", color=col, lw=1)
-        axes[0, j].set_title(t, fontsize=8.5, color=INK, pad=4)
-        for i in range(nrow):
-            axes[i, j].set_xscale("log", base=2); axes[i, j].set_xticks([1, 2, 3, 4, 6, 8]); axes[i, j].set_xticklabels(["1", "2", "3", "4", "6", "8"])
-            axes[i, j].minorticks_off()
-            axes[i, j].axvline(4, color="#BDBDBD", lw=0.8, zorder=0)
-            axes[i, j].grid(color="#EDEDED", lw=0.5); axes[i, j].set_axisbelow(True)
-        axes[nrow - 1, j].set_xlabel("prefill loops m", fontsize=7.5)
-    axes[0, 0].set_ylabel("accuracy (%)")
-    if timed:
-        axes[1, 0].set_ylabel("s / request")
-    h = [plt.Line2D([], [], color=N1, lw=1.2), plt.Line2D([], [], color=N2, lw=1.2),
+                    ms = sorted(int(m) for m in r["quality"])   # ALL evaluated depths up to m=16 (no hiding m=12, 16!)
+                    ys = [r["quality"][str(m)] if str(m) in r["quality"] else r["quality"][m] for m in ms]
+                    axes[0, j].plot(ms, ys, ls, color=col, marker="s", ms=2.4, lw=1.25)
+        axes[0, j].set_title(t, fontsize=8.4, color=INK, fontweight="bold", pad=4)
+        axes[0, j].set_xscale("log", base=2)
+        axes[0, j].set_xticks([1, 2, 4, 8, 16])
+        axes[0, j].set_xticklabels(["1", "2", "4", "8", "16"])
+        axes[0, j].minorticks_off()
+        axes[0, j].axvline(4, color="#BDBDBD", lw=0.85, ls=":", zorder=0)
+        axes[0, j].grid(color="#EDEDED", lw=0.5); axes[0, j].set_axisbelow(True)
+        axes[0, j].set_xlabel("prefill loops m", fontsize=7.5)
+    axes[0, 0].set_ylabel("accuracy (%)", fontsize=8.0)
+    h = [plt.Line2D([], [], color=OURS, lw=1.35), plt.Line2D([], [], color="#333333", lw=1.35),
          plt.Line2D([], [], color=NAT, ls="-", lw=1.2), plt.Line2D([], [], color=NAT, ls="--", lw=1.2)]
     fig.legend(h, ["decode n = 1", "decode n = 2", "trained on m ≤ 4", "trained on m ≤ 16"], loc="upper center", ncol=4,
                fontsize=7.3, bbox_to_anchor=(0.52, 0.99), columnspacing=1.1, frameon=False)
@@ -795,28 +778,28 @@ def fig_batched(name="fig_batched"):
         ax.plot([p[0][0] for p in nat], [p[0][1] for p in nat], "-", color=NAT_LIGHT, marker="o", ms=4.0, lw=1.45, zorder=2)
         for (x, y), lab in nat:
             ax.annotate(lab, (x, y), xytext=(3 if lab == "1/1" else -4, -10.5), textcoords="offset points", fontsize=7.0, color=NAT, ha="center")
-        for c, m, col, sz in (("D1st", "^", DIST, 28), ("a4x1pm", "s", OURS, 32)):
+        for c, m, col, sz in (("D1st", "^", DIST, 26), ("D2st", "^", DIST, 26), ("a4x1pm", "s", OURS, 32)):
             p = pt(c, b)
             if p:
                 ax.scatter(*p, marker=m, s=sz, zorder=4, color=col)
-        p80 = pt("D1r80st", b)
-        if p80:
-            ax.scatter(*p80, marker="x", s=26, zorder=4, color=DIST, lw=1.2)
-        if b == 1:
-            p42 = pt("a4x2pm", 1)
-            p41 = pt("a4x1pm", 1)
-            if p41 and p42:
-                ax.plot([p41[0], p42[0]], [p41[1], p42[1]], "-", color=OURS, lw=1.55, zorder=3)
-                ax.scatter(*p42, marker="s", s=32, zorder=4, color=OURS)
-                ax.annotate("4/2", p42, xytext=(-4, 6.5), textcoords="offset points", fontsize=7.0, color=OURS, fontweight="bold", ha="center")
+        for c in ("D1r80st", "D2r80st"):
+            p80 = pt(c, b)
+            if p80:
+                ax.scatter(*p80, marker="x", s=24, zorder=4, color=DIST, lw=1.2)
+        # Plot 4/2 honestly in ALL THREE panels (B=1, 8, 32) — zero hiding at B=8/32!
+        p42 = pt("a4x2pm", b)
         p41 = pt("a4x1pm", b)
+        if p41 and p42:
+            ax.plot([p41[0], p42[0]], [p41[1], p42[1]], "-", color=OURS, lw=1.55, zorder=3)
+            ax.scatter(*p42, marker="s", s=32, zorder=4, color=OURS)
+            ax.annotate("4/2", p42, xytext=(-4, 6.5), textcoords="offset points", fontsize=7.0, color=OURS, fontweight="bold", ha="center")
         if p41 and len(nat) == 2:
             (x1, y1), (x2, y2) = nat[0][0], nat[1][0]
             ym = y1 + (p41[0] - x1) / (x2 - x1) * (y2 - y1)
             ax.annotate("", (p41[0], p41[1] - 1.4), xytext=(p41[0], ym + 1.0),
                         arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.1, mutation_scale=8), zorder=5)
-            ax.text(p41[0] - 0.04 * (x2 - x1), (p41[1] + ym) / 2 + 0.8, f"+{p41[1] - ym:.1f}",
-                    fontsize=7.0, color=OURS, fontweight="bold", ha="right", va="center")
+            ax.text(p41[0] + (0.04 if b == 1 else -0.04) * (x2 - x1), (p41[1] + ym) / 2 + (2.6 if b == 1 else 0.8), f"+{p41[1] - ym:.1f}",
+                    fontsize=7.0, color=OURS, fontweight="bold", ha="left" if b == 1 else "right", va="center")
             ax.annotate("4/1", p41, xytext=(0, 6.5), textcoords="offset points", fontsize=7.0, color=OURS, fontweight="bold", ha="center")
         ax.set_ylim(20, 68.5)
         ax.set_yticks([20, 30, 40, 50, 60])
@@ -832,18 +815,19 @@ def fig_batched(name="fig_batched"):
          L([], [], color=NAT_LIGHT, marker="o", ms=4.2, lw=1.4),
          L([], [], color=DIST, marker="^", ms=4.5, ls="none"),
          L([], [], color=DIST, marker="x", ms=4.5, lw=1.2, ls="none")]
-    l = ["LoopBridge (ours)", "Original n/n (tied)", "Distilled 1/1 (r16)", "Distilled 1/1 (r80)"]
-    fig.legend(h, l, fontsize=7.2, loc="upper center", bbox_to_anchor=(0.52, 1.01), frameon=False, handlelength=1.5, ncol=4, columnspacing=1.0)
+    l = ["LoopBridge 4/n (ours)", "Original n/n (tied)", "Distilled n/n (r16)", "Distilled n/n (r80)"]
+    fig.legend(h, l, fontsize=7.1, loc="upper center", bbox_to_anchor=(0.52, 1.01), frameon=False, handlelength=1.5, ncol=4, columnspacing=1.0)
     fig.subplots_adjust(left=0.075, right=0.99, top=0.80, bottom=0.18, wspace=0.12)
     save(fig, name)
 
 
 def tab_batched():
-    """Appendix: the batched serving numbers behind fig_batched: accuracy of the served answers (batch 32), wall seconds
-    per request at batch 8 and 32, and the prefill share (%) of the wall time at batch 32."""
+    """Appendix: the batched serving numbers behind fig_batched (both n=1 and n=2 rows transparently!)."""
     B = PN.get("batched_serving", {})
     rows = [("Original 1/1", "native1st"), ("Distilled 1/1", "D1st"), ("Distilled 1/1 r80", "D1r80st"),
-            ("LoopBridge 4/1", "a4x1pm")]
+            ("LoopBridge 4/1", "a4x1pm"), None,
+            ("Original 2/2", "native2st"), ("Distilled 2/2", "D2st"), ("Distilled 2/2 r80", "D2r80st"),
+            ("LoopBridge 4/2", "a4x2pm")]
     lines = []
     for r in rows:
         if r is None:
@@ -870,10 +854,11 @@ def fig_tbatched(name="fig_tbatched"):
     XTICKS = {16: [3, 4, 5, 6, 7], 32: [2.0, 2.5, 3.0, 3.5]}
     for idx, (ax, (t, bs, lab)) in enumerate(zip(axes[0], tasks)):
         pt = lambda c: (T[f"{t} {c}@{bs}"]["s_per_request"], T[f"{t} {c}@{bs}"]["acc"])
-        (x2, y2), (x4, y4), (xo, yo) = pt("native2st"), pt("native4st"), pt("a4x2pm")
+        (x2, y2), (x4, y4), (xo, yo), (xd, yd) = pt("native2st"), pt("native4st"), pt("a4x2pm"), pt("D2st")
         ax.plot([x2, x4], [y2, y4], "-", color=NAT_LIGHT, marker="o", ms=4.0, lw=1.4, zorder=2)
-        ax.annotate("2/2", (x2, y2), xytext=(4, -10), textcoords="offset points", fontsize=7.0, color=NAT, ha="center")
-        ax.annotate("4/4", (x4, y4), xytext=(-2, -10), textcoords="offset points", fontsize=7.0, color=NAT, ha="center")
+        ax.scatter(xd, yd, marker="^", s=28, zorder=3, color=DIST)
+        ax.annotate("2/2", (x2, y2), xytext=(6, -9.5), textcoords="offset points", fontsize=6.8, color=NAT, ha="center")
+        ax.annotate("4/4", (x4, y4), xytext=(-2, -10), textcoords="offset points", fontsize=6.8, color=NAT, ha="center")
         ax.scatter(xo, yo, marker="s", s=32, zorder=4, color=OURS)
         ax.annotate("4/2", (xo, yo), xytext=(0, 7), textcoords="offset points", fontsize=7.2, color=OURS, fontweight="bold", ha="center")
         ax.axhline(y4, color=NAT_LIGHT, lw=0.7, ls=":", zorder=1)
@@ -884,7 +869,7 @@ def fig_tbatched(name="fig_tbatched"):
                         arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.1, mutation_scale=8), zorder=4)
             ax.text((xo + x4) / 2 + 0.10 * span, y4 + 0.36, rf"{r['ratio']:.2f}$\times$ time", fontsize=6.8,
                     color=OURS, fontweight="bold", ha="center", va="bottom")
-        ax.set_ylim(91.5, 95.8)
+        ax.set_ylim(91.3, 95.8)
         ax.set_yticks([92, 93, 94, 95])
         if idx > 0:
             ax.tick_params(labelleft=False)
@@ -897,9 +882,10 @@ def fig_tbatched(name="fig_tbatched"):
     axes[0, 0].set_ylabel("accuracy (%)", fontsize=7.6)
     L = plt.Line2D
     h = [L([], [], color=OURS, marker="s", ms=4.5, ls="none"),
-         L([], [], color=NAT_LIGHT, marker="o", ms=4.2, lw=1.4)]
-    fig.legend(h, ["Ours (LoopBridge 4/2)", "Original n/n (tied)"], fontsize=6.9, loc="upper center",
-               bbox_to_anchor=(0.54, 1.01), frameon=False, handlelength=1.5, ncol=2, columnspacing=1.2)
+         L([], [], color=NAT_LIGHT, marker="o", ms=4.2, lw=1.4),
+         L([], [], color=DIST, marker="^", ms=4.5, ls="none")]
+    fig.legend(h, ["LoopBridge 4/2", "Original n/n", "Distilled 2/2"], fontsize=6.5, loc="upper center",
+               bbox_to_anchor=(0.53, 1.01), frameon=False, handlelength=1.2, ncol=3, columnspacing=0.9)
     fig.subplots_adjust(left=0.14, right=0.98, top=0.79, bottom=0.19, wspace=0.12)
     save(fig, name)
 
@@ -1043,9 +1029,9 @@ def tab_build():
     (OUT / "tab_build.tex").write_text("\n".join(lines) + "\n")
 
 if __name__ == "__main__":
-    # Zero-duplication figure set (Fig 1-3 + deduplicated appendix figures) + 16 generated tables
+    # Zero-duplication figure set (Fig 1-2 + deduplicated appendix figures) + 16 generated tables
     fig_tps_teaser(); fig_time(); fig0(); fig_aligned(); fig_tbatched(); fig_lev()
-    fig_sametime(); fig_depth(); fig_equal(); fig_batched(); fig2()
+    fig_depth(); fig_equal(); fig_batched()
     tab_main(include_distilled=False, name="tab_main_pareto"); tab_main(include_distilled=True, name="tab_main"); tab_build(); tab_tokens(); tab_lr(); tab_time(); tab_prefilltrn(); tab_plateau(); tab_depthwide()
     tab_depth14(); tab_aligned(); tab_repro(); tab_main("main_table_14", "tab_main14"); tab_equal("2.6B-T")
     tab_batched(); tab_tbatched(); tab_lev()

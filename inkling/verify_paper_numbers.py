@@ -202,9 +202,9 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
         ("4/3", "vl_lb_4_3_kvonly", "vl_lb_4_3_kv_policy_iex", False, "vl_lb_4_3_kv_policy_iex", "vl_lb_4_3_kv"),
         ("2/2", "vl_orig_2_2", "vl_orig_2_2_apc", False, "vl_orig_2_2_apc", "vl_orig_2_2"),
         ("4/2_kv", "vl_lb_4_2_kvonly", "vl_lb_4_2_kv_policy_iex", False, "vl_lb_4_2_kv_policy_iex", "vl_lb_4_2_kv"),
-        ("4/2_lora", "vl_lb_4_2_onpolicy", "vl_lb_4_2_onpolicy_iex", True, "vl_lb_4_2_onpolicy_iex", "vl_lb_4_2_onpolicy"),
+        ("4/2_lora", "vl_lb_4_2_onpolicy", "vl_lb_4_2_onpolicy_iex", False, "vl_lb_4_2_onpolicy_iex", "vl_lb_4_2_onpolicy"),
         ("1/1", "vl_orig_1_1", "vl_orig_1_1_apc", False, "vl_orig_1_1_apc", "vl_orig_1_1"),
-        ("4/1", "vl_lb_4_1", "vl_lb_4_1_policy_iex", True, "vl_lb_4_1_policy_iex", "vl_lb_4_1"),
+        ("4/1", "vl_lb_4_1", "vl_lb_4_1_policy_iex", False, "vl_lb_4_1_policy_iex", "vl_lb_4_1"),
         ("3/1", "vl_lb_3_1", "vl_lb_3_1_policy_iex", False, "vl_lb_3_1_policy_iex", None),
     ]
     rows = _parse_rows(_extract_table_block(tex, "tab:inkling_pareto"))
@@ -518,7 +518,8 @@ def verify_tables_23_24_25(tex: str, v: Verifier) -> None:
     t23_ext = [r for r in t23_rows if r[1] == "830"]
     core_keys = [
         "vl_orig_4_4_apc", "vl_orig_3_3_apc", "vl_orig_2_2_apc", "vl_orig_1_1_apc",
-        "vl_lb_4_3_kv_policy_iex", "vl_lb_4_2_kv_policy_iex", "vl_lb_3_1_policy_iex", "mini_orig_3_3_apc",
+        "vl_lb_4_3_kv_policy_iex", "vl_lb_4_2_kv_policy_iex", "vl_lb_4_2_onpolicy_iex",
+        "vl_lb_4_1_policy_iex", "vl_lb_3_1_policy_iex", "mini_orig_3_3_apc",
     ]
     v.eq("tab23_core_row_count", len(t23_core), len(core_keys))
     for row, ak in zip(t23_core, core_keys):
@@ -531,7 +532,7 @@ def verify_tables_23_24_25(tex: str, v: Verifier) -> None:
         v.eq(f"tab23:{ak}:lat", _floats(row[7])[0], round(a["mean_llm_s"], 2))
         if row[8] != "--":
             v.eq(f"tab23:{ak}:spd", _floats(row[8])[0], round(bc_lat44 / a["mean_llm_s"], 2))
-    ext_keys = ["vl_lb_4_2_onpolicy_iex", "vl_lb_4_1_policy_iex", "vl_lb_5_3_kv_policy_iex"]
+    ext_keys = ["vl_lb_5_3_kv_policy_iex"]
     v.eq("tab23_ext_row_count", len(t23_ext), len(ext_keys))
     for row, ak in zip(t23_ext, ext_keys):
         a = bcs[ak]
