@@ -13,7 +13,7 @@ The paper's numbers come from these places, all in this commit:
 3. **Decision-model records** (`ouro/results/lev/`): per-depth LevBench development outputs for the Lev appendix.
 4. **26.4B sparse-MoE Day-0 vLLM & multi-turn agentic records** (`inkling/results/eval_official_align_topp1.json`, `eval_browsecomp_plus_v2_avg2.json`, `eval_browsecomp_plus_s100_extended.json`, `eval_browsecomp_plus_v2.json`, `eval_tau2_bench_qwen235b_avg4.json`, `eval_b300_systems_hero.json`, `provenance.json`, plus Appendix controls in `eval_official_exact_avg4.json`, `eval_official_exact.json`, `eval_vllm_*.json`, `vllm_sse_*.json`, `poisson_saturated_rebuttal.json`, `systems_rebuttal/`, `multiturn_systems_iex_b300.json`, `multiturn_systems_b300.json`, and `eval_tau2_bench_v2_avg4.json`):
    unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn scores (`GPQA Diamond` 198×4, `GraphWalks BFS 256K` 100×4, `MRCR v2 8n 256K–512K` 100×4; all 6/6 native models = 18/18 official cards + LoopBridge `3/1, 4/1, 4/2 r=0, 4/2 +LoRA, 4/3 r=0, 4/3 +LoRA, 5/3 r=0`), full **BrowseComp-Plus avg@2** (`N=830×2 = 13,280` core episodes, external `Qwen3-32B-FP8` blind judge, `0` parse errors + seed-100 `N=830` extended arms), full **external `Qwen3-235B` τ²-bench avg@4** (`N=278×4 × 12 arms = 13,344` episodes, `0` errors / `0` truncations), isolated 8-GPU `1×B300` live vLLM systems & physical VRAM hero matrix (`eval_b300_systems_hero.json`), and Appendix N 65K-cap controlled `5×avg@4` sweeps (31 arms = 133,424 rollouts).
-   `uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro` asserts **0 discrepancies across all 999 printed cells, BibTeX/LaTeX labels, and Ouro statistics** in one command; `uv run --with numpy --with matplotlib python inkling/make_figs.py` recomputes every 26.4B and multi-turn item-clustered paired bootstrap 95% CI (5,000 resamples, seed 0) and redraws Figures 3, 4, 15, and 16.
+   `uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro` asserts **0 discrepancies across all 1,153 printed cells, BibTeX/LaTeX labels, and Ouro statistics** in one command; `uv run --with numpy --with matplotlib python inkling/make_figs.py` recomputes every 26.4B and multi-turn item-clustered paired bootstrap 95% CI (5,000 resamples, seed 0) and redraws Figures 3, 4, 15, and 16.
 
 `ouro/scripts/paper_figs.py` draws Figures 1–2, 5–9, and 11–14 (plus generated Ouro tables) from `paper_numbers.json`.
 
@@ -34,7 +34,7 @@ The paper's numbers come from these places, all in this commit:
 | Appendix Figures 11–13 & Tables 15–16 (B=1/8/32 wall-time frontiers, Thinking batched GSM8K & 8K decode microbenchmark) | `time_breakdown`, `batched_serving`, `thinking_batched`, `think_frontier`, `throughput` | `time_controls.sh`, `time_batch.sh`, Thinking continuous-batching runs, `tput_*.sh` |
 | Appendix Figure 14 & Table 19 (Lev decision models, Appendix M) | `lev` | Lev scripts (`ouro/lev/train_rd.sh`, `lev_mn.sh`) |
 | Appendix Table 6 (Trainable prefill, Appendix B) | `prefill_trainable` | `launch_variant.sh prefill / w8` (`SEED=2,3`) |
-| Appendix L (Design variants: unrestricted key maps & fixed-depth `m=4` LoRA) | `main_table`, `CMP` (`Table 6`), `time_breakdown`, `batched_serving` | `launch_variant.sh fixed4`, `launch_v.sh` |
+| Appendix L (Design variants: unrestricted key maps & fixed-depth `m=4` LoRA) | `main_table`, `CMP` (Tables 17--18), `time_breakdown`, `batched_serving` | `launch_variant.sh fixed4`, `launch_v.sh` |
 | Appendix H (MATH-500 exemplar check & Table 10 reproduction) | `repro`, `CMP` rows "Aligned MATH" | `math0_q.sh ARM=a` |
 
 Every number quoted in the text has a check in `paper_numbers.py`; `compute` prints `!!` next to any that disagrees.
@@ -56,9 +56,9 @@ and `uv run --with numpy --with matplotlib python ouro/scripts/paper_figs.py` re
 - **Released LoopBridge Checkpoints (ModelScope, public, SHA256-verified — 21 adapters):**
   [`https://modelscope.cn/models/torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge)
   (8 Ouro adapters: `ouro-2.6b/loopbridge`, `loopbridge-wide`, `loopbridge-onecache`; `ouro-2.6b-thinking/loopbridge`, `loopbridge-onecache`; `ouro-1.4b/loopbridge`, `loopbridge-onecache`; `ouro-1.4b-thinking/loopbridge-onecache`; plus **13 26.4B sparse-MoE adapters**: flagship `tml-d24-varloop/loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, `loopbridge-univ-0synth-18m`, `loopbridge-3x2-v2-48m`, `loopbridge-3x1-v2-48m`; and `inkling-2-mini/loopbridge-3x2-v2-48m`, `loopbridge-3x2-24m`, `loopbridge-3x1-24m`; SHA256s archived in `inkling/results/provenance.json` and in `SHA256SUMS.txt` on ModelScope).
-- **Prepared Distillation & Eval Data (ModelScope, public, 13-gram-clean, GPQA-free — 8 archives):**
+- **Prepared Distillation & Eval Data (ModelScope, public, SHA256-verified — 8 archives):**
   [`https://modelscope.cn/datasets/torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
-  (Ouro: `mix-data-48m.tar.gz`, `bench.tar.gz`, `bench-mini.tar.gz`; 26.4B Inkling-2/VarLoop: `train-varloop-v5-onpolicy-t4.tar.gz`, `train-varloop-v5-t4.tar.gz`, `train-varloop-v5-nosynth-t4.tar.gz`, `train-inkling-v3.tar.gz`, `train-mini-v4-gkd.tar.gz`).
+  (5 GPQA-free, 13-gram-decontaminated 26.4B Inkling-2/VarLoop corpora: `train-varloop-v5-onpolicy-t4.tar.gz`, `train-varloop-v5-t4.tar.gz`, `train-varloop-v5-nosynth-t4.tar.gz`, `train-inkling-v3.tar.gz`, `train-mini-v4-gkd.tar.gz`; plus 1 Ouro 48M training mix `mix-data-48m.tar.gz` [post-hoc 13-gram audited in Appendix G] and 2 Ouro evaluation sets `bench.tar.gz`, `bench-mini.tar.gz`).
 - **Base Models (Hugging Face / ModelScope):**
   `ByteDance/Ouro-2.6B` ([ModelScope](https://modelscope.cn/models/bytedance-community/Ouro-2.6B)),
   `ByteDance/Ouro-1.4B` ([ModelScope](https://modelscope.cn/models/bytedance-community/Ouro-1.4B)),
@@ -145,16 +145,19 @@ figure and table to its runs and generators.
 Requires Thinking Machines' Day-0 vLLM Blackwell environment (`vllm`, `PyTorch 2.14+cu130`, NVIDIA B300; see `environments/inkling/requirements.txt`). Note: `python -m inkling.vllm_loopbridge serve` automatically bootstraps its vLLM patch hook via `PYTHONPATH` (`sitecustomize.py`), so zero manual `.pth` installation is needed (optional: `python -m inkling.vllm_loopbridge install-hook`).
 
 ```bash
-# 1. Single-command CPU verification of EVERY printed table cell in the 41-page paper + unit tests
+# 1. Single-command CPU verification of EVERY printed table cell in the paper + unit tests
 uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro
 PYTHONPATH=. uv run --with numpy --with pytest python inkling/test_scorers.py
 uv run --with numpy --with matplotlib python inkling/make_figs.py
 
-# 2. Download all 21 checkpoints & 8 GPQA-free training datasets from ModelScope
+# 2. Download all 21 checkpoints & 8 dataset archives from ModelScope (and extract .tar.gz)
 modelscope download --model torushy/LoopBridge --local_dir ./checkpoints
 modelscope download --dataset torushy/LoopBridge-Data --local_dir ./data_ms
+for f in ./data_ms/*.tar.gz; do tar -xzf "$f" -C ./data_ms; done
 
-# 3. Prepare exact official 256K-1M evaluation splits directly from HuggingFace (GPQA, LCB v6, MRCR, GraphWalks, LongBench v2)
+# 3. Prepare exact official 256K-1M evaluation splits directly from HuggingFace
+#    (Requires HF_TOKEN with gated access to Idavidrein/gpqa)
+export HF_TOKEN=hf_...
 python -m inkling.prepare_official_exact --model-path /path/to/TML-d24-varloop-research --output ./eval_official_exact --from-hf
 
 # 4. Train flagship LoopBridge arms (or run all via inkling/scripts/train_flagship_arms.sh)
@@ -179,8 +182,8 @@ python -m inkling.eval_vllm --urls http://127.0.0.1:8000 --model /path/to/TML-d2
 # 7. Full-suite portable 8x B300 launchers (Tables 1, 11, 23, 24, 25)
 #    inkling/scripts/train_flagship_arms.sh
 #    inkling/scripts/run_official_topp1.sh
-#    inkling/scripts/run_browsecomp_plus.sh
-#    inkling/scripts/run_tau2_qwen235b.sh
+#    inkling/scripts/run_browsecomp_plus.sh   # expects BC_DATA with Tevatron/browsecomp-plus queries_ds/ & corpus_ds/
+#    inkling/scripts/run_tau2_qwen235b.sh     # requires editable tau2-bench install + TAU2_DATA_DIR
 #    inkling/scripts/run_b300_systems_hero.sh
 ```
 

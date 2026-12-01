@@ -12,7 +12,7 @@ Architecture:
     (0 extra VRAM, 0 runtime overhead, native `loop_num_passes=n` speed).
   - LoopBridge (m/n) & Training-Free (m/n):
       * Keeps frozen base non-expert weights for m-pass prefill (bit-exact Original m/m prefill).
-      * Keeps static merged decode-side non-expert weight buffers (~480 MB total across layers 6..23)
+      * Keeps static merged decode-side non-expert weight buffers (~0.95 GiB total across layers 6..23)
         sharing 100% of the 25B NVFP4/MXFP8 MoE experts zero-copy.
       * Pure Prefill (`num_prefill_tokens > 0, num_decode_tokens == 0`): runs all m passes with frozen
         base weights, then folds Global-3 Cross-Pass KV Fusion maps (L11, L17, L23) ONCE into the
@@ -82,7 +82,7 @@ def _apply_delta_to_vllm_model(
     """Apply HF InklingLoopBridgeSystem trainable_state to a loaded vLLM Inkling2LoopModel.
 
     If `in_place=True` (Distilled n/n): mutates loaded base weights directly (0 extra VRAM).
-    If `in_place=False` (LoopBridge m/n): attaches static `_lb_*_dec` GPU buffers (~480 MB total)
+    If `in_place=False` (LoopBridge m/n): attaches static `_lb_*_dec` GPU buffers (~0.95 GiB total)
     so prefill reads frozen base weights and decode CUDA graphs read static decode buffers cleanly.
     """
     dev = model.embed_tokens.weight.device
@@ -745,9 +745,9 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
         free_slots = self.max_num_running_reqs - len(dec_reqs)
 
         # Prefer a pure-prefill step whenever new prompts wait and capacity exists (or a prefill chunk is active)
+        newly_started = pre_reqs
         if pre_reqs or (has_waiting and free_slots > 0 and not throttle_prefills):
             saved_max = self.max_num_running_reqs
-            newly_started = pre_reqs
             self.running = pre_reqs
             self.max_num_running_reqs = max(len(pre_reqs), free_slots)
             try:
@@ -783,7 +783,7 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
             self.waiting = saved_waiting
             self.kv_holding_waiting = saved_kv_hold
             self.async_kv_waiting = saved_async_kv
-            self.running = remaining_dec + pre_reqs
+            self.running = remaining_dec + newly_started
 
     sched_mod.Scheduler.schedule = _patched_schedule
 
@@ -924,29 +924,40 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                                     actual_c = int(ncomp_cpu[req_idx])
                             self._lb_req_computed[rid] = actual_c
                             self._lb_req_should_fold[rid] = True
-                            self._lb_req_fold_start[rid] = 0
+                            # Under inc_exact, fold writes to private shadow KV so folding [0..plen] is safe;
+                            # under in-place policies (inc_clean/suffix_fold), only fold uncached suffix [actual_c..plen].
+                            self._lb_req_fold_start[rid] = 0 if mt_policy == "inc_exact" else actual_c
                             plen = self._lb_req_prompt_len.get(rid)
                             # If APC re-hit the entire prompt (`actual_c >= plen`), fold shadow KV BEFORE
-                            # this decode step runs so decode reads valid mapped shadow blocks immediately.
+                            # this step runs so decode/recompute reads valid mapped shadow blocks immediately.
                             if plen is not None and actual_c >= plen and mt_policy == "inc_exact":
-                                pre_step_folds.append((rid, 0, plen))
-                                self._lb_req_should_fold[rid] = False
+                                pre_step_folds.append((rid, 0, actual_c))
+                                n_sched_r = int(scheduler_output.num_scheduled_tokens.get(rid, 1))
+                                if n_sched_r > 1:
+                                    # Also fold newly recomputed tokens [actual_c..actual_c+n_sched_r) after step.
+                                    self._lb_req_fold_start[rid] = actual_c
+                                    self._lb_req_should_fold[rid] = True
+                                else:
+                                    self._lb_req_should_fold[rid] = False
 
             any_prefill = False
             any_decode = False
             for rid, n_sched in scheduler_output.num_scheduled_tokens.items():
                 plen = self._lb_req_prompt_len.get(rid)
                 prev_c = self._lb_req_computed.get(rid, 0)
-                if plen is not None and prev_c < plen:
+                n_s = int(n_sched)
+                if (plen is not None and prev_c < plen) or n_s > 1:
                     any_prefill = True
-                    new_c = prev_c + int(n_sched)
+                    new_c = prev_c + n_s
                     self._lb_req_computed[rid] = new_c
-                    if new_c >= plen and self._lb_req_should_fold.get(rid, True):
-                        completed_prefills.append((rid, self._lb_req_fold_start.get(rid, 0), plen))
+                    if plen is not None and new_c >= plen and self._lb_req_should_fold.get(rid, True):
+                        fold_end = new_c if mt_policy == "inc_exact" else plen
+                        completed_prefills.append((rid, self._lb_req_fold_start.get(rid, 0), fold_end))
+                        self._lb_req_should_fold[rid] = False
                 else:
                     any_decode = True
                     if rid in self._lb_req_computed:
-                        self._lb_req_computed[rid] = prev_c + int(n_sched)
+                        self._lb_req_computed[rid] = prev_c + n_s
             # Every prefill chunk runs m passes (identical under CUDA graphs and --enforce-eager); decode runs n
             step_is_decode = any_decode and (not any_prefill)
 
@@ -1103,13 +1114,21 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.cmd == "install-hook":
-        sp = next(args.venv.glob("lib/python*/site-packages"))
-        pth = ensure_pth_hook(sp, args.repo)
+        sp_candidates = list(args.venv.glob("lib*/python*/site-packages"))
+        if not sp_candidates:
+            raise FileNotFoundError(f"Could not locate site-packages under {args.venv}")
+        pth = ensure_pth_hook(sp_candidates[0], args.repo)
         print(f"Installed hook: {pth}")
         return
 
     assert args.m >= args.n, f"LoopBridge requires m >= n (got m={args.m}, n={args.n})"
-    use_apc = bool(args.enable_prefix_caching or args.multi_turn_policy in ("d0", "suffix_fold", "inc_clean", "inc_exact"))
+    if args.multi_turn_policy == "reprefill" and args.enable_prefix_caching:
+        print(
+            "[LoopBridge-vLLM] WARNING: --enable-prefix-caching is incompatible with --multi-turn-policy reprefill "
+            "(in-place folding would mutate shared APC blocks); disabling APC. Use --multi-turn-policy inc_exact for APC.",
+            flush=True,
+        )
+    use_apc = args.multi_turn_policy in ("d0", "suffix_fold", "inc_clean", "inc_exact")
     # Policy I-exact disables extensible-kv-cache virtual over-reservation and sizes gpu_util for
     # exact physical shadow allocation: (2n+1) Global shadow buffers out of ~(2m+2) KV pool units.
     if args.multi_turn_policy == "inc_exact":
@@ -1151,16 +1170,26 @@ def main() -> None:
     ]
     if args.mode == "distilled" or args.m != 3:
         passes = args.n if args.mode == "distilled" else args.m
+        base_loop_cfg = {
+            "num_passes": 3,
+            "core_start": 6,
+            "core_end": 18,
+            "gate_rank": 64,
+            "is_varloop": True,
+        }
+        cfg_json_p = Path(args.model) / "config.json"
+        if cfg_json_p.exists():
+            try:
+                raw_cfg = json.loads(cfg_json_p.read_text())
+                tc = raw_cfg.get("text_config", raw_cfg)
+                if isinstance(tc.get("loop_config"), dict):
+                    base_loop_cfg = dict(tc["loop_config"])
+            except Exception:
+                pass
         overrides = json.dumps(
             {
                 "text_config": {
-                    "loop_config": {
-                        "num_passes": 3,
-                        "core_start": 6,
-                        "core_end": 18,
-                        "gate_rank": 64,
-                        "is_varloop": True,
-                    },
+                    "loop_config": base_loop_cfg,
                     "loop_num_passes": passes,
                 }
             }

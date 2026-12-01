@@ -20,7 +20,7 @@ SUBS = [
     (r"\usepackage[review]{acl}", r"\usepackage[preprint]{acl}"),
     (r"\author{Anonymous ACL submission}", r"\author{Yang Hu}"),
     ("{../figs/", "{figs/"),
-    ("\\end{abstract}", f"Code, results and per-item outputs: \\url{{{URL}}}.\n\\end{{abstract}}"),
+    ("\\end{abstract}", f"Code and data:\\newline\\url{{{URL}}}.\n\\end{{abstract}}"),
     ("in the anonymous supplementary material", f"at \\url{{{URL}}}"),
 ]
 
@@ -67,7 +67,7 @@ def main():
 
 def plain(t):
     """LaTeX abstract -> arXiv plain text."""
-    t = re.sub(r"Code, results and per-item outputs: \\url\{[^}]*\}\.", "", t)
+    t = re.sub(r"Code and data:\\newline\\url\{[^}]*\}\.", "", t)
     t = re.sub(r"(\d)\$\\times\$([A-Za-z0-9])", r"\1x\2", t)
     t = re.sub(r"\$([0-9.]+)\\times\$", r"\1x", t)
     t = re.sub(r"\$([0-9.]+)\$--\$([0-9.]+)\\times\$", r"\1-\2x", t)

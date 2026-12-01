@@ -3,7 +3,7 @@
 # All 8 arms run simultaneously on dedicated GPUs 0..7 with identical max-model-len=262144, enable-prefix-caching,
 # max-num-batched-tokens=16384, and --no-enable-extensible-kv-cache (gpu_util=0.55; LB 4/3 auto-capped at 0.52).
 # Usage:
-#   MODEL_VL=/path/to/tml-d24-varloop DATA_EVAL=./eval_official_exact CKPT_DIR=./checkpoints \
+#   MODEL_VL=/path/to/tml-d24-varloop DATA_EVAL=./eval_official_exact CKPT_DIR=./checkpoints/tml-d24-varloop \
 #     bash inkling/scripts/run_b300_systems_hero.sh
 set -euo pipefail
 
@@ -12,7 +12,8 @@ export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
 
 MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
 DATA_EVAL="${DATA_EVAL:?Set DATA_EVAL to eval_official_exact directory}"
-CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge/tml-d24-varloop directory}"
+CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge (or its tml-d24-varloop subdir)}"
+[[ -d "${CKPT_DIR}/tml-d24-varloop" ]] && CKPT_DIR="${CKPT_DIR}/tml-d24-varloop"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/bench_b300_hero}"
 VLLM_PY="${VLLM_PY:-python3}"
 VLLM_BIN="${VLLM_BIN:-vllm}"

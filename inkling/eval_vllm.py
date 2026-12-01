@@ -160,7 +160,12 @@ def main():
                     try:
                         eff_max = row.get("max_new_tokens", 16384)
                         if args.max_model_len > 0:
-                            eff_max = max(256, min(eff_max, args.max_model_len - len(row["prompt_ids"]) - 64))
+                            headroom = args.max_model_len - len(row["prompt_ids"]) - 64
+                            if headroom <= 0:
+                                raise ValueError(
+                                    f"Prompt length {len(row['prompt_ids'])} exceeds max_model_len {args.max_model_len} for {jid}"
+                                )
+                            eff_max = min(eff_max, headroom)
                         raw_txt, n_gen, reason, wall_s = _post_completion(
                             url,
                             args.model,

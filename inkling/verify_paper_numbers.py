@@ -229,7 +229,11 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
         v.eq(f"tab1:{tag}:mrcr", _floats(row[4])[0], r_hu(mrcr, 1))
         avg_cell = _floats(row[5])
         v.eq(f"tab1:{tag}:avg3", avg_cell[0], r_hu(avg3, 1))
-        v.eq(f"tab1:{tag}:dec_spd", avg_cell[1], r_hu(spd_dec, 2))
+        if k_hero is not None:
+            v.eq(f"tab1:{tag}:dec_spd", avg_cell[1], r_hu(spd_dec, 2))
+        else:
+            v.check_true(f"tab1:{tag}:dec_spd_dash", "--" in row[5], f"Expected '--' for {tag} 240K B=1 col, got {row[5]!r}")
+            v.eq(f"tab1:{tag}:sse_256k_b2_ref", r_hu(sse_31_spd, 2), 2.76)
         v.eq(f"tab1:{tag}:bc_acc", _floats(row[6])[0], r_hu(bc_acc, 1))
         v.eq(f"tab1:{tag}:bc_lat", _floats(row[7])[0], r_hu(bc_lat, 1))
         v.eq(f"tab1:{tag}:bc_spd", _floats(row[8])[0], r_hu(bc_spd, 2))
@@ -278,10 +282,25 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
 
 def verify_tables_20_21(tex: str, v: Verifier) -> None:
     ea4 = json.loads((RES_DIR / "eval_official_exact_avg4.json").read_text())
+    ea1 = json.loads((RES_DIR / "eval_official_exact.json").read_text())
+    for fallback_fn, prefix in (
+        ("eval_vllm_varloop.json", ""),
+        ("eval_vllm_lcb_fixed_v3.json", "mini_"),
+        ("eval_vllm_official_v3.json", "mini_"),
+    ):
+        fp = RES_DIR / fallback_fn
+        if fp.exists():
+            fb = json.loads(fp.read_text())
+            for raw_k, metrics in fb.items():
+                ak = raw_k if raw_k in ea1 else f"{prefix}{raw_k}"
+                if ak in ea1 and isinstance(metrics, dict):
+                    for bk in ("gpqa_diamond_high", "livecodebench_v6_high"):
+                        if bk not in ea1[ak] and bk in metrics:
+                            ea1[ak][bk] = metrics[bk]
     b5 = ("gpqa_diamond_high", "livecodebench_v6_high", "mrcr_8n_256k_512k", "graphwalks_bfs_256k", "longbench_v2_1m")
 
-    def check_arm_row(tag: str, row: list[str], arm_key: str, has_pure4: bool = True) -> None:
-        d = ea4[arm_key]
+    def check_arm_row(tag: str, row: list[str], arm_key: str, src: dict | None = None, has_pure4: bool = True, idx: int = 0) -> None:
+        d = (src if src is not None else ea4)[arm_key]
         vals = [pct(d[b]["score"]) for b in b5]
         pure4 = sum(vals[:4]) / 4.0
         long3 = sum(vals[2:]) / 3.0
@@ -291,7 +310,7 @@ def verify_tables_20_21(tex: str, v: Verifier) -> None:
         else:
             cols_def = (("gpqa", "lcb", "mrcr", "gw", "lbv2", "long3", "avg5"), (*vals, long3, avg5))
         for ci, (cname, raw_exp) in enumerate(zip(*cols_def)):
-            v.eq(f"{tag}:{arm_key}:{cname}", _floats(row[2 + ci])[0], r_hu(raw_exp, 1))
+            v.eq(f"{tag}:{arm_key}:{cname}", _floats(row[2 + ci])[idx], r_hu(raw_exp, 1))
 
     # Table 20 Panel (a) + Panel (b) avg@4 rows
     t20_rows = _parse_rows(_extract_table_block(tex, "tab:varloop"))
@@ -301,21 +320,21 @@ def verify_tables_20_21(tex: str, v: Verifier) -> None:
         "KV-Only 3/3": "vl_kvonly_3_3_t4_12m",
         "Training-free 4/3 Tail": "vl_tf_4_3_tail",
         "Training-free 4/3 Anchored": "vl_tf_4_3_anchored",
-        "LoopBridge 4/3 KV-Only (12M 0% nosynth": "vl_lb_4_3_kvonly_nosynth_12m",
+        "LoopBridge 4/3 KV-Only (12M 0%-synth": "vl_lb_4_3_kvonly_nosynth_12m",
         "Universal 4/3 KV-Only": "vl_lb_univ_4_3_nosynth",
         "LoopBridge 4/3 KV+AttnRes+JSD": "vl_lb_4_3_kv_attnres_jsd_18m",
         "LoopBridge 4/3 KV-Only (12M, r=0": "vl_lb_4_3_kvonly_12m",
         "Original 2/2": "vl_native_2_2",
-        "KV-Only 2/2 (12M v5_t4": "vl_kvonly_2_2_t4_12m",
-        "KV-Only 2/2 (12M 0% nosynth": "vl_kvonly_2_2_nosynth_12m",
-        "Distilled 2/2 (12M v5_t4": "vl_distilled_2_2_t4_12m",
+        "KV-Only 2/2 (12M v5_onpolicy": "vl_kvonly_2_2_t4_12m",
+        "KV-Only 2/2 (12M 0%-synth": "vl_kvonly_2_2_nosynth_12m",
+        "Distilled 2/2 (12M v5_onpolicy": "vl_distilled_2_2_t4_12m",
         "Cross-Ridge 4/2": "vl_crossridge_4_2",
         "Procrustes 4/2": "vl_procrustes_4_2",
         "Training-free 5/2 Anchored": "vl_tf_5_2_anchored",
         "Training-free 4/2 Anchored": "vl_tf_4_2_anchored",
         "Training-free 4/2 Tail": "vl_tf_4_2_tail",
         "Universal 4/2 KV-Only": "vl_lb_univ_4_2_nosynth",
-        "LoopBridge 4/2 KV-Only (12M 0% nosynth": "vl_lb_4_2_kvonly_nosynth_12m",
+        "LoopBridge 4/2 KV-Only (12M 0%-synth": "vl_lb_4_2_kvonly_nosynth_12m",
         "LoopBridge 4/2 Full-LoRA (12M": "vl_lb_4_2_lora64_t4_12m",
         "LoopBridge 4/2 Full-LoRA (24M": "vl_lb_4_2_onpolicy_24m",
         "LoopBridge 4/2 KV-Only (12M, r=0": "vl_lb_4_2_kvonly_12m",
@@ -325,7 +344,20 @@ def verify_tables_20_21(tex: str, v: Verifier) -> None:
         "LB 3/1, 1-pass KV map": "vl_abl_3_1_singlepass_kv",
         "LoopBridge 3/1 (24M": "vl_lb_3_1_24m",
     }
+    t20_at1_single = {
+        "LoopBridge 4/1 (24M": "vl_lb_4_1_24m",
+    }
+    t20_at1_pairs = {
+        "Original 1/1 / Training-free 3/1": ("vl_native_1_1", "vl_tf_3_1"),
+        "Orig 5/5": ("vl_native_5_5", "vl_native_4_4"),
+        "TF 5/3 Anch.": ("vl_tf_5_3_anchored", "vl_lb_5_3_kvonly_12m"),
+        "LB 4/3 v5": ("vl_lb_4_3_v5_24m", "vl_lb_4_3_kvonly_12m"),
+        "LB 4/2 v5": ("vl_lb_4_2_v5_48m", "vl_lb_4_2_onpolicy_24m"),
+        "LB 4/2 KV": ("vl_lb_4_2_kvonly_12m", "vl_tf_3_2_anchored"),
+        "LB 3/2 v2": ("vl_lb_3_2_v2_48m", "vl_lb_3_1_v2_48m"),
+    }
     matched_t20 = 0
+    matched_t20_at1 = 0
     for row in t20_rows:
         lbl = row[0].replace("\\_", "_").replace("{=}", "=")
         for prefix, ak in t20_map.items():
@@ -333,16 +365,35 @@ def verify_tables_20_21(tex: str, v: Verifier) -> None:
                 check_arm_row("tab20", row, ak)
                 matched_t20 += 1
                 break
+        for prefix, ak in t20_at1_single.items():
+            if lbl.startswith(prefix) and ak in ea1:
+                check_arm_row("tab20_at1", row, ak, src=ea1)
+                matched_t20_at1 += 1
+                break
+        for prefix, (ak0, ak1) in t20_at1_pairs.items():
+            if lbl.startswith(prefix) and ak0 in ea1 and ak1 in ea1:
+                check_arm_row("tab20_at1", row, ak0, src=ea1, idx=0)
+                check_arm_row("tab20_at1", row, ak1, src=ea1, idx=1)
+                matched_t20_at1 += 2
+                break
     v.eq("tab20_matched_avg4_rows", matched_t20, len(t20_map))
+    v.eq("tab20_matched_at1_arms", matched_t20_at1, len(t20_at1_single) + 2 * len(t20_at1_pairs))
 
-    # Table 21 (Inkling-2-Mini) avg@4 rows
+    # Table 21 (Inkling-2-Mini) avg@4 + avg@1 rows
     t21_rows = _parse_rows(_extract_table_block(tex, "tab:mini"))
     t21_map = {
         "Original 3/3": "mini_orig_3_3_cap57k",
         "Distilled 2/2": "mini_distilled_2_2_v3",
         "LoopBridge 3/2 (24M": "mini_lb_3_2_24m",
     }
+    t21_at1_full = {
+        "Training-free 3/2 Anchored": "mini_tf_3_2_anchored",
+        "Distilled 1/1 (24M": "mini_distilled_1_1_v3",
+        "LoopBridge 3/1 (24M": "mini_lb_3_1_24m",
+        "LoopBridge 3/2 v2": "mini_lb_3_2_v2_48m",
+    }
     matched_t21 = 0
+    matched_t21_at1 = 0
     for row in t21_rows:
         lbl = row[0]
         for prefix, ak in t21_map.items():
@@ -350,7 +401,20 @@ def verify_tables_20_21(tex: str, v: Verifier) -> None:
                 check_arm_row("tab21", row, ak, has_pure4=False)
                 matched_t21 += 1
                 break
+        for prefix, ak in t21_at1_full.items():
+            if lbl.startswith(prefix) and ak in ea1:
+                check_arm_row("tab21_at1", row, ak, src=ea1, has_pure4=False)
+                matched_t21_at1 += 1
+                break
+        if lbl.startswith("Original 2/2 / TF 3/2 Tail"):
+            v.eq("tab21_at1:mini_orig_2_2:gpqa", _floats(row[2])[0], r_hu(pct(ea1["mini_orig_2_2"]["gpqa_diamond_high"]["score"]), 1))
+            v.eq("tab21_at1:mini_tf_3_2_tail:gpqa", _floats(row[2])[1], r_hu(pct(ea1["mini_tf_3_2_tail"]["gpqa_diamond_high"]["score"]), 1))
+            matched_t21_at1 += 2
+        elif lbl.startswith("Procrustes 3/2"):
+            v.eq("tab21_at1:mini_procrustes_3_2:gpqa", _floats(row[2])[0], r_hu(pct(ea1["mini_procrustes_3_2"]["gpqa_diamond_high"]["score"]), 1))
+            matched_t21_at1 += 1
     v.eq("tab21_matched_avg4_rows", matched_t21, len(t21_map))
+    v.eq("tab21_matched_at1_arms", matched_t21_at1, len(t21_at1_full) + 3)
 
 
 def verify_table_22(tex: str, v: Verifier) -> None:

@@ -130,7 +130,13 @@ def _proc_lb2_item(r: dict) -> dict:
 def _build_gpqa_from_hf(tok, effort: str, out_path: Path, seed: int = 42) -> dict:
     from datasets import load_dataset
 
-    ds = load_dataset("Idavidrein/gpqa", "gpqa_diamond", split="train")
+    try:
+        ds = load_dataset("Idavidrein/gpqa", "gpqa_diamond", split="train")
+    except Exception as exc:
+        raise RuntimeError(
+            "Failed to load gated dataset 'Idavidrein/gpqa' from HuggingFace. "
+            "Accept the license at https://huggingface.co/datasets/Idavidrein/gpqa and export HF_TOKEN (or run `hf auth login`)."
+        ) from exc
     rng = random.Random(seed)
     rows = []
     for idx, r in enumerate(ds):
@@ -183,9 +189,10 @@ def _decode_lcb_tests(raw_field: str | list) -> list[dict]:
 
 
 def _build_lcb_v6_from_hf(tok, effort: str, out_path: Path) -> dict:
-    from datasets import load_dataset
+    from huggingface_hub import hf_hub_download
 
-    ds = load_dataset("livecodebench/code_generation_lite", version_tag="release_v6", split="test")
+    fp = Path(hf_hub_download("livecodebench/code_generation_lite", "test6.jsonl", repo_type="dataset"))
+    ds = [json.loads(line) for line in fp.open() if line.strip()]
     rows = []
     for idx, r in enumerate(ds):
         cdate = str(r.get("contest_date", ""))
@@ -263,7 +270,7 @@ def _load_gw_tasks(raw_dir: Path, from_hf: bool) -> list[tuple[int, dict]]:
         return list(enumerate(pq.read_table(gw_fp).to_pylist()))
     from huggingface_hub import hf_hub_download
 
-    local = Path(hf_hub_download("openai/graphwalks", "data/train-00000-of-00001.parquet", repo_type="dataset"))
+    local = Path(hf_hub_download("openai/graphwalks", "graphwalks_256k_to_1mil.parquet", repo_type="dataset"))
     return list(enumerate(pq.read_table(local).to_pylist()))
 
 
@@ -306,9 +313,9 @@ def main() -> None:
         m_lens = [len(r["prompt_ids"]) for r in mrcr_rows]
         summary["mrcr_8n_256k_512k"] = {
             "n": len(mrcr_rows),
-            "min_tok": min(m_lens),
-            "med_tok": sorted(m_lens)[len(m_lens) // 2],
-            "max_tok": max(m_lens),
+            "min_tok": min(m_lens) if m_lens else 0,
+            "med_tok": sorted(m_lens)[len(m_lens) // 2] if m_lens else 0,
+            "max_tok": max(m_lens) if m_lens else 0,
         }
         print("Built mrcr_8n_256k_512k:", summary["mrcr_8n_256k_512k"], flush=True)
 
@@ -321,9 +328,9 @@ def main() -> None:
         g_lens = [len(r["prompt_ids"]) for r in gw_rows]
         summary["graphwalks_bfs_256k"] = {
             "n": len(gw_rows),
-            "min_tok": min(g_lens),
-            "med_tok": sorted(g_lens)[len(g_lens) // 2],
-            "max_tok": max(g_lens),
+            "min_tok": min(g_lens) if g_lens else 0,
+            "med_tok": sorted(g_lens)[len(g_lens) // 2] if g_lens else 0,
+            "max_tok": max(g_lens) if g_lens else 0,
         }
         print("Built graphwalks_bfs_256k:", summary["graphwalks_bfs_256k"], flush=True)
 
@@ -337,9 +344,9 @@ def main() -> None:
         n_trunc = sum(1 for r in lb_rows if r["orig_prompt_tokens"] > args.lb2_max_tokens)
         summary["longbench_v2_1m"] = {
             "n": len(lb_rows),
-            "min_tok": min(l_lens),
-            "med_tok": sorted(l_lens)[len(l_lens) // 2],
-            "max_tok": max(l_lens),
+            "min_tok": min(l_lens) if l_lens else 0,
+            "med_tok": sorted(l_lens)[len(l_lens) // 2] if l_lens else 0,
+            "max_tok": max(l_lens) if l_lens else 0,
             "truncated_gt_990k": n_trunc,
         }
         print("Built longbench_v2_1m:", summary["longbench_v2_1m"], flush=True)

@@ -89,24 +89,23 @@ Main findings (95% paired bootstrap intervals in the paper):
 - Baselines: the Ouro distilled baselines move by at most 0.9 points over 0.3x-3x learning rates (0.7 at rank 16, 0.9 at rank 80).
 
 Limitations stated by the author: timing on one GPU family (NVIDIA B300) up to batch 32; under extreme cold prefill-dominated
-batching (L=240K, B=32, out=64; 3,750:1 prompt-to-output), chunked-prefill queueing yields 0.98-1.01x batch wall time vs Orig
+batching (L=240K, B=32, out=64; 3,840:1 prompt-to-output), chunked-prefill queueing yields 0.98-1.01x batch wall time vs Orig
 4/4 (0.56-0.57x vs 2/2; 0.68-0.70x prefill-interleaved decode TPOT), whereas realistic reasoning and APC multi-turn workloads achieve
 1.20-2.87x; at n=3, r=0 LB 4/3 matches Orig 4/4 on tau2-bench and recovers 98.5% on BrowseComp-Plus, but trails Orig 3/3 on
 single-turn 512K top_p=1.0 MRCR (-5.58* pp; 3-bench avg -2.09*, p=0.038; LoRA 4/3 scores 82.2%); static CUDA-Graph-safe Policy
 I-exact shadow buffers add +30.0%/+50.0%/+70.0% of raw global-KV VRAM (36.1/60.6/79.2 GiB static shadow; 184.5/209.1/219.8 vs
-148.8 GiB startup VRAM under --no-enable-extensible-kv-cache), and small bf16 boundary differences under upstream Day-0 vLLM APC
-can trigger sparse 128-expert MoE routing flips affecting LoRA-adapted n=1 and fixed-depth checkpoints more strongly than r=0.
+148.8 GiB startup VRAM under --no-enable-extensible-kv-cache).
 
 ## Docs
 - README.md: findings, unified official top_p=1.0 single-turn & full-scale agentic results, quick start, repository map
 - REPRODUCE.md: every table and figure -> script -> result file; Ouro and 26.4B vLLM commands
-- paper/loopbridge.pdf: the 41-page paper (<=8-page ACL main body + Appendices A-P)
+- paper/loopbridge.pdf: the compiled arXiv paper (<=8-page ACL main body + Appendices A-P)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (999 paper-to-repo assertions, 0 discrepancies)
-- inkling/results/: eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_browsecomp_plus_v2_avg2.json (13,280 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_b300_systems_hero.json (isolated 8-GPU 1xB300 live vLLM systems & VRAM hero matrix), provenance.json (all 21 checkpoint & 8 dataset SHA256s + 28 training manifests), plus Appendix control JSONs (eval_official_exact_avg4.json [31 arms], vllm_sse_*.json, poisson_saturated_rebuttal.json, systems_rebuttal/, multiturn_systems_iex_b300.json, multiturn_systems_b300.json, eval_tau2_bench_v2_avg4.json)
+- inkling/verify_paper_numbers.py: single-command automated verifier (0 discrepancies across all tables, citations, and provenance)
+- inkling/results/: eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_browsecomp_plus_v2_avg2.json (13,280 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_b300_systems_hero.json (isolated 8-GPU 1xB300 live vLLM systems & VRAM hero matrix), provenance.json (all 21 checkpoint & 8 dataset SHA256s + 28 training run entries), plus Appendix control JSONs (eval_official_exact_avg4.json [31 arms], eval_official_exact.json, vllm_sse_*.json, poisson_saturated_rebuttal.json, systems_rebuttal/, multiturn_systems_iex_b300.json, multiturn_systems_b300.json, eval_tau2_bench_v2_avg4.json)
 - ouro/results/provenance/: Ouro run manifests, logs, configs, and checkpoint hashes
 - docs/ARCHIVE.md: public ModelScope checkpoints/data (`torushy/LoopBridge`, `torushy/LoopBridge-Data`) and cold-archive notes
 - Checkpoints (ModelScope, 21 adapters: 8 Ouro + 13 26.4B MoE): https://modelscope.cn/models/torushy/LoopBridge
-- Data (ModelScope, 8 GPQA-free archives: 3 Ouro + 5 26.4B MoE): https://modelscope.cn/datasets/torushy/LoopBridge-Data
+- Data (ModelScope, 8 archives: 5 GPQA-free 13-gram-decontaminated 26.4B corpora + 1 Ouro 48M mix + 2 Ouro eval sets): https://modelscope.cn/datasets/torushy/LoopBridge-Data
 - docs/DEPRECATED.md: pruned legacy scripts/arms and remaining optional branches
 - The tag paper-arxiv points to the exact commit the arXiv PDF and all figures/tables were built from.

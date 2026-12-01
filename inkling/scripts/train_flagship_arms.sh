@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Reproduce flagship 26.4B VarLoop LoopBridge adapter training (8x NVIDIA B300 / H200).
-# Download datasets first: modelscope download --dataset torushy/LoopBridge-Data --local_dir ./data_ms
+# Download & extract datasets first:
+#   modelscope download --dataset torushy/LoopBridge-Data --local_dir ./data_ms
+#   for f in ./data_ms/*.tar.gz; do tar -xzf "$f" -C ./data_ms; done
 # Usage:
 #   MODEL_VL=/path/to/tml-d24-varloop DATA_DIR=./data_ms OUT_DIR=./runs bash inkling/scripts/train_flagship_arms.sh [arm]
 #   arm in: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1
@@ -12,10 +14,23 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export TOKENIZERS_PARALLELISM=false
 
 MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
-DATA_DIR="${DATA_DIR:?Set DATA_DIR to directory containing extracted train_varloop_v5_* and train_inkling_v3 folders}"
+DATA_DIR="${DATA_DIR:?Set DATA_DIR to directory containing LoopBridge-Data archives or extracted train_* folders}"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/runs}"
 NPROC="${NPROC:-8}"
 ARM="${1:-all}"
+
+# Auto-extract ModelScope .tar.gz archives if present and not yet extracted
+for spec in \
+  "train-varloop-v5-onpolicy-t4.tar.gz:train_varloop_v5_onpolicy_t4" \
+  "train-varloop-v5-nosynth-t4.tar.gz:train_varloop_v5_nosynth_t4" \
+  "train-inkling-v3.tar.gz:train_inkling_v3"; do
+  arc="${DATA_DIR}/${spec%%:*}"
+  dir="${DATA_DIR}/${spec##*:}"
+  if [[ ! -f "${dir}/train.jsonl" && -f "${arc}" ]]; then
+    echo "Extracting ${arc} -> ${DATA_DIR} ..."
+    tar -xzf "${arc}" -C "${DATA_DIR}"
+  fi
+done
 
 DATA_ONPOLICY="${DATA_DIR}/train_varloop_v5_onpolicy_t4/train.jsonl"
 DATA_NOSYNTH="${DATA_DIR}/train_varloop_v5_nosynth_t4/train.jsonl"

@@ -30,21 +30,24 @@ def make(condition, model_path, checkpoint, merge=False):
         runner = load_adapter_runner(model_path, checkpoint)
         if merge:
             merge_reader_lora(runner.system.reader)
-        deep = re.fullmatch(r"([SOa])(\d+)x(\d+)(sb|pm)", condition)  # a16x1sb: prefill depths beyond 9 (depth sweep)
-        if deep and deep[4] == "pm":   # a<p>x<d>pm: aligned, maps folded into the banks at prefill (native decode path)
-            return AlignedRunner(runner.system, int(deep[2]), int(deep[3]), premap=True)
-        p, d = (int(deep[2]), int(deep[3])) if deep else (int(condition[1]), int(condition[2])) if len(condition) > 2 else (0, 0)
-        if condition.endswith("sb") and condition[0] == "a":  # a<p><d>sb: aligned, one static prompt bank per decode loop
-            return AlignedRunner(runner.system, p, d)
-        if condition.endswith("sb"):  # S<p><d>sb: prompt KV stored once; O<p><d>sb: prompt and answer KV stored once
-            return SingleBankRunner(runner.system, p, d)
+        pm = re.fullmatch(r"a(?:(\d+)x(\d+)|(\d)(\d))pm", condition)
+        if pm:   # a<p>x<d>pm or a<p><d>pm: aligned, maps folded into the banks at prefill (native decode path)
+            p, d = (int(pm[1]), int(pm[2])) if pm[1] else (int(pm[3]), int(pm[4]))
+            return AlignedRunner(runner.system, p, d, premap=True)
+        sb = re.fullmatch(r"([SOa])(?:(\d+)x(\d+)|(\d)(\d))sb", condition)
+        if sb:
+            p, d = (int(sb[2]), int(sb[3])) if sb[2] else (int(sb[4]), int(sb[5]))
+            if sb[1] == "a":  # a<p><d>sb / a<p>x<d>sb: aligned, one static prompt bank per decode loop
+                return AlignedRunner(runner.system, p, d)
+            return SingleBankRunner(runner.system, p, d)  # S<p><d>sb / O<p><d>sb
         if len(condition) == 3 and condition[0] in "UVSWT":  # universal connector at cell (p, d), materialised banks
             runner.system.prefill_steps, runner.system.decode_steps = int(condition[1]), int(condition[2])
-        return runner
+            return runner
+        raise ValueError(f"Unsupported checkpoint timing condition: {condition!r}")
     if condition.endswith("sc"):  # native<d>sc: preallocated contiguous per-loop cache, one SDPA call (strongest native)
-        return NativeContiguousRunner(load_model(model_path), int(condition[6]))
+        return NativeContiguousRunner(load_model(model_path), int(condition[6:-2]))
     if condition.endswith("st"):  # native<d>st: native model, static per-loop prompt banks + the fused decode attention
-        return NativeStaticRunner(load_model(model_path), int(condition[6]))
+        return NativeStaticRunner(load_model(model_path), int(condition[6:-2]))
     runner = OuroRunner(load_model(model_path), "p1-d1")
     loops = {"native1": 1, "native2": 2, "native3": 3, "native4": 4}[condition]
     runner.variant = Variant(loops, loops, "per_loop")

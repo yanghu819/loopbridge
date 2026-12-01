@@ -326,179 +326,108 @@ def make_speed_fig(vllm_vl: dict) -> None:
         ax2.annotate(f"{val:.2f}×", (xs[-1], val), xytext=(-2, dy), textcoords="offset points", fontsize=7.0, fontweight="bold", color=col, ha="center")
 
     ax2.set_xticks(xs)
-    ax2.set_xticklabels([lab for _, lab in cfgs], fontsize=7.2)
-    ax2.set_xlabel("Prompt length L and batch size B (1× B300, vLLM)", fontsize=7.8)
-    ax2.set_ylabel("Pure decode speedup vs. Original 4/4", fontsize=7.8)
-    ax2.set_ylim(0.68, 3.30)
+    ax2.set_xticklabels([lab for _, lab in cfgs], fontsize=7.8)
+    ax2.set_xlabel("Prompt length L and batch size B (1× B300, vLLM)", fontsize=8.0)
+    ax2.set_ylabel("Pure decode speedup vs. Original 4/4", fontsize=8.0)
+    ax2.set_ylim(0.68, 3.38)
     ax2.grid(axis="y", color=GRID, lw=0.6)
-    ax2.set_title("Isolated 1× B300 pure decode speedup (0.0% KV-fold decode overhead)", fontsize=8.2, fontweight="bold", pad=6)
-    ax2.legend(loc="upper left", ncol=2, fontsize=6.2, columnspacing=0.8, handletextpad=0.35, handlelength=1.5, labelspacing=0.28)
+    ax2.set_title("1× B300 pure decode speedup (0% KV-fold overhead)", fontsize=8.2, fontweight="bold", pad=6)
+    ax2.legend(loc="upper left", ncol=2, fontsize=6.8, columnspacing=0.85, handletextpad=0.40, handlelength=1.45, labelspacing=0.30)
 
     save(fig, "fig_inkling_speed")
 
 
 def make_main_body_pareto_fig(evals_avg1: dict, evals_avg4: dict, vllm_vl: dict) -> None:
-    """Round-12 Unified Official top_p=1.0 Pure-Pareto Single-Turn Figure 3
-    (ZERO Distilled clutter, ZERO Universal 3/2, ZERO legacy top_p=0.95!):
-      (a) 26.4B TML-d24-varloop Official Uncapped top_p=1.0 avg@4 Frontier (GPQA / GW 256K / MRCR 512K)
-          plotted against real 1x B300 240K decode speedup vs. unpatched Original 4/4.
-      (b) Per-Benchmark Official top_p=1.0 Gains at 1.80x (n=2: r=0 vs. on-policy LoRA) and 2.87x (n=1: LB 4/1).
+    """Zero-Redundancy, Ultra-Clean Figure 3 (Per-Benchmark Official top_p=1.0 Gains):
+    Figure 1(b) already displays the 3-bench Pareto frontier, so Figure 3 avoids duplicating
+    the scatter plot and gives each operating depth its own spacious, crystal-clear panel:
+      (a) n = 2 decode (~1.8x speed): Original 2/2 vs. LB 4/2 (r=0 KV) vs. LB 4/2 (+LoRA)
+      (b) n = 1 decode (~2.5x speed): Original 1/1 vs. LB 4/1 (+LoRA)
+    Both panels show the Original 4/4 ceiling cleanly over all three benchmarks.
     """
     topp1 = json.load(open(RES / "eval_official_align_topp1.json"))["arms"]
-    hero = json.load(open(RES / "eval_b300_systems_hero.json"))["arms"]
     bks3 = ["gpqa_diamond_high", "graphwalks_bfs_256k", "mrcr_8n_256k_512k"]
+    b_labels = ["GPQA\nDiamond", "GraphWalks\n256K", "MRCR v2\n512K"]
 
-    def m3(arm: str) -> float:
-        return float(np.mean([topp1[arm][b]["score_pct"] for b in bks3]))
-
-    def tpot240(arm: str) -> float:
-        r = next(x for x in hero[arm]["matrix_a_cold"] if x["prompt_len"] == 245760 and x["batch"] == 1)
-        return float(r["tpot_mean_ms"])
-
-    t44 = tpot240("vl_orig_4_4")
-
-    def sp240(arm: str) -> float:
-        return t44 / tpot240(arm)
-
-    fig, (ax1, ax2) = plt.subplots(
-        1, 2, figsize=(7.30, 2.75), gridspec_kw={"width_ratios": [1.05, 1.22], "wspace": 0.24}
-    )
-
-    # =========================================================================
-    # Panel (a): Unified Official top_p=1.0 avg@4 Frontier (3-Bench Avg vs 240K Decode Speedup)
-    # =========================================================================
-    nat_pts = [
-        (sp240("vl_orig_4_4"), m3("vl_orig_4_4"), "4/4"),
-        (sp240("vl_orig_3_3"), m3("vl_orig_3_3"), "3/3"),
-        (sp240("vl_orig_2_2"), m3("vl_orig_2_2"), "2/2"),
-        (sp240("vl_orig_1_1"), m3("vl_orig_1_1"), "1/1"),
-    ]
-    lb_pts = [
-        (sp240("vl_lb_4_3_kv"), m3("vl_lb_4_3_kvonly"), "4/3 (r=0)"),
-        (sp240("vl_lb_4_2_onpolicy"), m3("vl_lb_4_2_onpolicy"), "4/2 (onpolicy)"),
-        (sp240("vl_lb_4_1"), m3("vl_lb_4_1"), "4/1"),
-    ]
-    kv42_pt = (sp240("vl_lb_4_2_kv"), m3("vl_lb_4_2_kvonly"))
-
-    nx, ny = [p[0] for p in nat_pts], [p[1] for p in nat_pts]
-    lx, ly = [p[0] for p in lb_pts], [p[1] for p in lb_pts]
-
-    ax1.axhline(ny[0], color=NAT_LIGHT, ls=":", lw=0.75, alpha=0.8, zorder=0)
-    ax1.plot(nx, ny, "--", color=NAT_LIGHT, lw=1.35, zorder=2)
-    ax1.scatter(nx, ny, s=30, color=NAT, edgecolor="white", lw=0.5, zorder=3, label="Original n/n (tied)")
-
-    ax1.plot(lx, ly, "-", color=OURS, lw=1.85, zorder=3)
-    ax1.scatter(lx, ly, marker="s", s=38, color=OURS, edgecolor="white", lw=0.55, zorder=5, label="LoopBridge 4/n (ours)")
-    ax1.scatter([kv42_pt[0]], [kv42_pt[1]], marker="o", s=30, color="white", edgecolor=OURS_DARK, lw=1.15, zorder=6, label="LB 4/2 (r=0 KV-only)")
-
-    # Vertical gain arrows directly from Original n/n
-    ax1.annotate("", xy=(lx[1], ly[1] - 1.5), xytext=(nx[2], ny[2] + 1.5),
-                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.0, mutation_scale=7.5), zorder=4)
-    ax1.annotate("", xy=(lx[2], ly[2] - 1.6), xytext=(nx[3] + 0.20, ny[3] + 1.6),
-                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.0, mutation_scale=7.5), zorder=4)
-
-    nat_offs = {"4/4": (0, -11.5), "3/3": (1, 6.5), "2/2": (-10, -11.0), "1/1": (-7, -2.0)}
-    for x, y, lab in nat_pts:
-        ox, oy = nat_offs[lab]
-        ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points",
-                     fontsize=6.2, color=NAT, ha="right" if lab == "1/1" else "center")
-
-    ax1.annotate(
-        f"4/3 (r=0): {ly[0]:.1f}%",
-        (lx[0], ly[0]), xytext=(-6, -19.5), textcoords="offset points",
-        fontsize=5.8, color=OURS_DARK, fontweight="bold", ha="center", va="top",
-        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.45, shrinkA=0, shrinkB=2.8),
-    )
-    ax1.annotate(
-        f"4/2: {ly[1]:.1f}% (+{ly[1]-ny[2]:.1f}* vs 2/2)\n1.81× decode (r=0: {kv42_pt[1]:.1f}%)",
-        (lx[1], ly[1]), xytext=(10, 6.5), textcoords="offset points",
-        fontsize=5.7, color=OURS_DARK, fontweight="bold", ha="left", va="bottom", linespacing=1.10,
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.35),
-        arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.5, shrinkA=0, shrinkB=3.0),
-    )
-    ax1.annotate(
-        f"4/1: {ly[2]:.1f}%\n(+{ly[2]-ny[3]:.1f}* vs 1/1, {lx[2]:.2f}×)",
-        (lx[2], ly[2]), xytext=(26, 16.0), textcoords="offset points",
-        fontsize=5.65, color=OURS_DARK, fontweight="bold", ha="center", va="bottom", linespacing=1.10,
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.25),
-        arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8),
-        zorder=6,
-    )
-
-    ax1.set_xlabel("240K decode speedup vs. Original 4/4 (1× B300)", fontsize=6.9)
-    ax1.set_ylabel("3-Bench Avg (%, Official top_p=1.0)", fontsize=6.9)
-    ax1.set_xlim(0.86, 3.58)
-    ax1.set_ylim(30.0, 89.5)
-    ax1.set_xticks([1.0, 1.5, 2.0, 2.5, 3.0])
-    ax1.set_xticklabels(["1.0×", "1.5×", "2.0×", "2.5×", "3.0×"])
-    ax1.grid(color=GRID, lw=0.55)
-    ax1.set_axisbelow(True)
-    ax1.set_title("(a) Unified Official top_p=1.0 Frontier (TML-varloop)", fontsize=7.3, fontweight="bold", pad=5.5)
-    ax1.legend(loc="lower left", fontsize=5.6, handlelength=1.25, handletextpad=0.35, labelspacing=0.25, borderaxespad=0.30)
-
-    # =========================================================================
-    # Panel (b): Per-Benchmark Official top_p=1.0 Gains at 1.81x (n=2) & 2.87x (n=1)
-    # =========================================================================
-    b_labels = ["GPQA", "GW\n256K", "MRCR\n512K"]
-    x_n2 = np.array([0.0, 1.0, 2.0])
-    x_n1 = np.array([3.35, 4.35, 5.35])
-    bw = 0.255
-
+    y_44 = [topp1["vl_orig_4_4"][b]["score_pct"] for b in bks3]
     y_22 = [topp1["vl_orig_2_2"][b]["score_pct"] for b in bks3]
     y_42_kv = [topp1["vl_lb_4_2_kvonly"][b]["score_pct"] for b in bks3]
     y_42_op = [topp1["vl_lb_4_2_onpolicy"][b]["score_pct"] for b in bks3]
-    y_44 = [topp1["vl_orig_4_4"][b]["score_pct"] for b in bks3]
-
     y_11 = [topp1["vl_orig_1_1"][b]["score_pct"] for b in bks3]
     y_41 = [topp1["vl_lb_4_1"][b]["score_pct"] for b in bks3]
 
-    ax2.bar(x_n2 - bw, y_22, width=bw * 0.92, color=NAT_LIGHT, edgecolor="white", lw=0.4, zorder=3, label="Orig n/n (tied)")
-    ax2.bar(x_n2, y_42_kv, width=bw * 0.92, color=OURS_LIGHT, edgecolor="white", lw=0.4, zorder=3, label="LB 4/2 (r=0 KV)")
-    ax2.bar(x_n2 + bw, y_42_op, width=bw * 0.92, color=OURS_DARK, edgecolor="white", lw=0.4, zorder=3, label="LB 4/n (+LoRA)")
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(7.25, 2.55), sharey=True, gridspec_kw={"width_ratios": [1.18, 0.96], "wspace": 0.14}
+    )
+
+    # =========================================================================
+    # Panel (a): n = 2 Decode (~1.8x Speed) — r=0 KV Bridge vs. +Merged LoRA
+    # =========================================================================
+    x = np.arange(3)
+    bw = 0.245
+    b1 = ax1.bar(x - bw, y_22, width=bw * 0.92, color=NAT_LIGHT, edgecolor="white", lw=0.45, zorder=3, label="Original n/n (tied)")
+    b2 = ax1.bar(x, y_42_kv, width=bw * 0.92, color=OURS_LIGHT, edgecolor="white", lw=0.45, zorder=3, label="LoopBridge 4/2 (r=0 KV)")
+    b3 = ax1.bar(x + bw, y_42_op, width=bw * 0.92, color=OURS_DARK, edgecolor="white", lw=0.45, zorder=3, label="LoopBridge 4/n (+LoRA)")
 
     for j in range(3):
-        ax2.hlines(y_44[j], x_n2[j] - 0.40, x_n2[j] + 0.40, color=NAT, ls=":", lw=1.05, zorder=5)
+        ax1.hlines(y_44[j], x[j] - 0.39, x[j] + 0.39, color=NAT, ls=":", lw=1.15, zorder=5)
+        ax1.text(x[j] - bw, y_22[j] - 3.2, f"{y_22[j]:.1f}", ha="center", va="top", fontsize=5.8, color="white", fontweight="bold", zorder=6)
+        ax1.text(x[j], y_42_kv[j] - 3.2, f"{y_42_kv[j]:.1f}", ha="center", va="top", fontsize=5.6, color="#5A230B", fontweight="bold", zorder=6)
+        ax1.text(x[j] + bw, y_42_op[j] - 3.2, f"{y_42_op[j]:.1f}", ha="center", va="top", fontsize=5.8, color="white", fontweight="bold", zorder=6)
         best = max(y_42_kv[j], y_42_op[j])
         diff = best - y_22[j]
-        y_txt = max(best, y_44[j]) + 2.0 if abs(best - y_44[j]) < 6.0 else best + 2.0
-        ax2.text(
-            x_n2[j] + (0.0 if y_42_kv[j] >= y_42_op[j] else bw * 0.75), y_txt,
-            f"+{diff:.1f}*", ha="center", va="bottom", fontsize=5.7, fontweight="bold", color=OURS_DARK,
-            bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=0.20), zorder=6,
+        y_top = max(best, y_44[j]) + 2.4 if abs(best - y_44[j]) < 7.5 else best + 2.4
+        x_top = x[j] if y_42_kv[j] >= y_42_op[j] else x[j] + bw
+        ax1.text(
+            x_top, y_top, f"+{diff:.1f}*",
+            ha="center", va="bottom", fontsize=6.6, fontweight="bold", color=OURS_DARK,
+            bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.22), zorder=7,
         )
 
-    ax2.axvline(2.68, color="#CCCCCC", lw=0.95)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(b_labels, fontsize=7.0)
+    ax1.set_ylabel("Accuracy (%, Official top_p=1.0 avg@4)", fontsize=7.2)
+    ax1.set_xlim(-0.52, 2.52)
+    ax1.set_ylim(0.0, 108.0)
+    ax1.set_yticks([0, 20, 40, 60, 80, 100])
+    ax1.grid(axis="y", color=GRID, lw=0.55)
+    ax1.set_axisbelow(True)
+    ax1.set_title("(a) Decode n = 2 (~1.8× speed): +5.3* avg over 2/2", fontsize=7.6, fontweight="bold", pad=6.0)
+
+    # =========================================================================
+    # Panel (b): n = 1 Decode (~2.5x Speed) — LoopBridge 4/1 (+LoRA)
+    # =========================================================================
     bw1 = 0.30
-    ax2.bar(x_n1 - bw1 / 2, y_11, width=bw1 * 0.92, color=NAT_LIGHT, edgecolor="white", lw=0.4, zorder=3)
-    ax2.bar(x_n1 + bw1 / 2, y_41, width=bw1 * 0.92, color=OURS_DARK, edgecolor="white", lw=0.4, zorder=3)
+    ax2.bar(x - bw1 / 2, y_11, width=bw1 * 0.92, color=NAT_LIGHT, edgecolor="white", lw=0.45, zorder=3)
+    ax2.bar(x + bw1 / 2, y_41, width=bw1 * 0.92, color=OURS_DARK, edgecolor="white", lw=0.45, zorder=3)
+
     for j in range(3):
+        ax2.hlines(y_44[j], x[j] - 0.36, x[j] + 0.36, color=NAT, ls=":", lw=1.15, zorder=5)
+        ax2.text(x[j] - bw1 / 2, y_11[j] - 3.2, f"{y_11[j]:.1f}", ha="center", va="top", fontsize=5.8, color="white", fontweight="bold", zorder=6)
+        ax2.text(x[j] + bw1 / 2, y_41[j] - 3.2, f"{y_41[j]:.1f}", ha="center", va="top", fontsize=5.8, color="white", fontweight="bold", zorder=6)
         diff = y_41[j] - y_11[j]
+        y_top = max(y_41[j], y_44[j]) + 2.4 if abs(y_41[j] - y_44[j]) < 11.5 else y_41[j] + 2.4
         ax2.text(
-            x_n1[j] + bw1 / 2, y_41[j] + 2.0, f"+{diff:.1f}*",
-            ha="center", va="bottom", fontsize=5.7, fontweight="bold", color=OURS_DARK,
-            bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=0.20), zorder=6,
+            x[j] + bw1 / 2, y_top, f"+{diff:.1f}*",
+            ha="center", va="bottom", fontsize=6.6, fontweight="bold", color=OURS_DARK,
+            bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.22), zorder=7,
         )
 
-    ax2.text(1.0, 104.5, "n = 2 (1.81× decode)", fontsize=6.0, fontweight="bold", color=INK, ha="center", va="top")
-    ax2.text(4.35, 104.5, "n = 1 (2.87× decode)", fontsize=6.0, fontweight="bold", color=INK, ha="center", va="top")
-
-    h2, l2 = ax2.get_legend_handles_labels()
-    h2.append(plt.Line2D([], [], color=NAT, ls=":", lw=1.1))
-    l2.append("Orig 4/4 ceiling")
-    ax2.legend(h2, l2, loc="upper right", bbox_to_anchor=(0.99, 0.92), ncol=2, fontsize=5.2,
-               handlelength=1.05, columnspacing=0.65, handletextpad=0.28, labelspacing=0.22, frameon=False)
-
-    ax2.set_xticks(list(x_n2) + list(x_n1))
-    ax2.set_xticklabels(b_labels + b_labels, fontsize=5.8)
-    ax2.set_ylabel("Accuracy (%, Official top_p=1.0 avg@4)", fontsize=6.9)
-    ax2.set_xlim(-0.55, 5.90)
-    ax2.set_ylim(0.0, 109.0)
-    ax2.set_yticks([0, 20, 40, 60, 80, 100])
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(b_labels, fontsize=7.0)
+    ax2.set_xlim(-0.52, 2.52)
     ax2.grid(axis="y", color=GRID, lw=0.55)
     ax2.set_axisbelow(True)
-    ax2.set_title("(b) Per-Benchmark Official top_p=1.0 Gains", fontsize=7.3, fontweight="bold", pad=5.5)
+    ax2.set_title("(b) Decode n = 1 (~2.5× speed): +11.1* avg over 1/1", fontsize=7.6, fontweight="bold", pad=6.0)
 
-    fig.subplots_adjust(left=0.068, right=0.992, top=0.87, bottom=0.17, wspace=0.22)
+    h, l = ax1.get_legend_handles_labels()
+    h.append(plt.Line2D([], [], color=NAT, ls=":", lw=1.25))
+    l.append("Original 4/4 ceiling")
+    fig.legend(
+        h, l, loc="upper center", bbox_to_anchor=(0.52, 1.03),
+        ncol=4, fontsize=6.6, frameon=False, handlelength=1.25, columnspacing=1.2, handletextpad=0.40,
+    )
+    fig.subplots_adjust(left=0.075, right=0.99, top=0.81, bottom=0.17, wspace=0.12)
     save(fig, "fig_inkling_main")
 
 
@@ -545,18 +474,20 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
         h = bar.get_height()
         # * denotes 95% clustered CI excludes zero vs Orig 2/2
         suf = "*" if i in (2, 3, 4, 5) else ""
-        dx = -2.2 if i in (2, 3) else (1.0 if i == 5 else (-1.8 if i == 7 else (1.5 if i == 8 else -0.8)))
+        dx = -2.2 if i in (2, 3) else (1.0 if i == 5 else (-2.0 if i == 7 else (1.8 if i == 8 else -0.8)))
+        # Lift 74.0 / 74.1 cleanly above the 74.9% dotted Original 4/4 ceiling line (zero overlap!)
+        dy = 7.5 if i in (7, 8) else 2.0
         ax1.annotate(
             f"{h:.1f}{suf}",
             (bar.get_x() + bar.get_width() / 2, h),
-            xytext=(dx, 2.0),
+            xytext=(dx, dy),
             textcoords="offset points",
             ha="center", va="bottom",
             fontsize=5.1,
             fontweight="bold" if is_ours else "normal",
             color=OURS_DARK if is_ours else INK,
-            bbox=dict(facecolor="white", edgecolor="none", pad=0.22, alpha=0.90) if i in (7, 8) else None,
-            zorder=7,
+            bbox=dict(facecolor="white", edgecolor="none", pad=0.28, alpha=1.0) if i in (7, 8) else None,
+            zorder=9,
         )
     for i, (bar, (_, _, _, is_ours)) in enumerate(zip(bars3_a, all_a)):
         h = bar.get_height()
@@ -667,7 +598,7 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
 
     ax2.set_xticks(pos2)
     ax2.set_xticklabels([lab for _, _, lab, _, _ in all_b], fontsize=5.9)
-    ax2.set_ylabel("Accuracy (%, 5×avg@4)", fontsize=7.6)
+    ax2.set_ylabel("Accuracy (%)", fontsize=7.6)
     ax2.set_ylim(0.0, 82.0)
     ax2.grid(axis="y", color=GRID, lw=0.6)
     ax2.set_axisbelow(True)
@@ -734,18 +665,14 @@ def make_multiturn_agentic_fig() -> None:
         ("vl_lb_3_1_policy_iex", "3/1"),
     ]]
 
-    mini_bc = bc_d["mini_orig_3_3_apc"]["avg2_judge_acc_pct"]
-    ax1.axhline(mini_bc, color="#888888", ls=":", lw=0.75, zorder=1)
-    ax1.text(3.28, mini_bc + 0.55, f"Mini 3/3 ({mini_bc:.1f}%)", fontsize=4.9, color="#666666", ha="right", va="bottom")
-    ax1.axhline(49.3, color="#2A78D6", ls=(0, (3, 2)), lw=0.75, alpha=0.75, zorder=1)
-    ax1.text(3.28, 49.3 + 0.45, "o3 BM25 (49.3%)", fontsize=4.8, color="#2A78D6", ha="right", va="bottom")
+    ax1.axhline(bc_nat[0][0][1], color=NAT_LIGHT, ls=":", lw=0.75, zorder=1)
 
-    ax1.plot([p[0][0] for p in bc_nat], [p[0][1] for p in bc_nat], "--", color=NAT_LIGHT, lw=1.3, zorder=2)
+    ax1.plot([p[0][0] for p in bc_nat], [p[0][1] for p in bc_nat], "--", color=NAT_LIGHT, lw=1.35, zorder=2)
     ax1.scatter([p[0][0] for p in bc_nat], [p[0][1] for p in bc_nat], s=28, color=NAT, edgecolor="white", lw=0.45, zorder=3, label="Original n/n (APC)")
 
     bc_lb_sorted = sorted(bc_lb, key=lambda z: z[0][0])
-    ax1.plot([p[0][0] for p in bc_lb_sorted], [p[0][1] for p in bc_lb_sorted], "-", color=OURS, lw=1.80, zorder=3)
-    ax1.scatter([p[0][0] for p in bc_lb_sorted], [p[0][1] for p in bc_lb_sorted], marker="s", s=34, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge (Policy I-exact)")
+    ax1.plot([p[0][0] for p in bc_lb_sorted], [p[0][1] for p in bc_lb_sorted], "-", color=OURS, lw=1.85, zorder=3)
+    ax1.scatter([p[0][0] for p in bc_lb_sorted], [p[0][1] for p in bc_lb_sorted], marker="s", s=34, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge (ours)")
 
     (x22, y22, _), (x42, y42, _) = bc_pt("vl_orig_2_2_apc"), bc_pt("vl_lb_4_2_kv_policy_iex")
     (x11, y11, _), (x31, y31, _) = bc_pt("vl_orig_1_1_apc"), bc_pt("vl_lb_3_1_policy_iex")
@@ -760,28 +687,29 @@ def make_multiturn_agentic_fig() -> None:
         ox, oy = bc_nat_offs[lab]
         ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=5.7, color=NAT, ha="center")
 
-    ax1.annotate(f"4/3 (r=0): {y43:.1f}%\n(98.5% of 4/4)", (x43, y43), xytext=(4, 10.5), textcoords="offset points",
-                 fontsize=5.15, color=OURS_DARK, fontweight="bold", ha="center", va="bottom", linespacing=1.06,
-                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.22),
+    ax1.annotate(f"4/3 (r=0): {y43:.1f}%\n(98.5% of 4/4)", (x43, y43), xytext=(12, 9.5), textcoords="offset points",
+                 fontsize=5.2, color=OURS_DARK, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
+                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.22),
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
-    ax1.annotate(f"4/2 (r=0): {y42:.1f}%\n(+{y42-y22:.1f}*, {x42:.2f}×)", (x42, y42), xytext=(8, 4.0), textcoords="offset points",
-                 fontsize=5.15, color=OURS_DARK, fontweight="bold", ha="left", va="bottom", linespacing=1.06,
-                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.20),
+    ax1.annotate(f"4/2 (r=0): {y42:.1f}%\n(+{y42-y22:.1f}*, {x42:.2f}×)", (x42, y42), xytext=(8, 6.0), textcoords="offset points",
+                 fontsize=5.2, color=OURS_DARK, fontweight="bold", ha="left", va="bottom", linespacing=1.08,
+                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.20),
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
-    ax1.annotate(f"3/1: {y31:.1f}%\n(+{y31-y11:.1f}*, {x31:.2f}×)", (x31, y31), xytext=(6, -1.5), textcoords="offset points",
-                 fontsize=5.15, color=OURS_DARK, fontweight="bold", ha="left", va="center", linespacing=1.06,
-                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.20), zorder=7)
+    ax1.annotate(f"3/1 (+LoRA): {y31:.1f}%\n(+{y31-y11:.1f}*, {x31:.2f}×)", (x31, y31), xytext=(8.5, -8.0), textcoords="offset points",
+                 fontsize=4.9, color=OURS_DARK, fontweight="bold", ha="left", va="top", linespacing=1.08,
+                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.20),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
 
     ax1.set_xlabel("Speedup vs. Original 4/4 (×)", fontsize=6.6, labelpad=2.0)
     ax1.set_ylabel("Blind Judge Acc. (%, avg@2)", fontsize=6.6)
-    ax1.set_xlim(0.86, 3.36)
-    ax1.set_ylim(22.0, 56.8)
+    ax1.set_xlim(0.86, 3.62)
+    ax1.set_ylim(22.0, 56.2)
     ax1.set_xticks([1.0, 1.5, 2.0, 2.5, 3.0])
     ax1.set_xticklabels(["1.0×", "1.5×", "2.0×", "2.5×", "3.0×"])
     ax1.grid(color=GRID, lw=0.55)
     ax1.set_axisbelow(True)
     ax1.set_title("(a) BrowseComp-Plus (avg@2, 95% APC)", fontsize=6.8, fontweight="bold", pad=5)
-    ax1.legend(loc="lower left", fontsize=5.1, handlelength=1.2, handletextpad=0.35, labelspacing=0.25, borderaxespad=0.25)
+    ax1.legend(loc="lower left", fontsize=5.3, handlelength=1.2, handletextpad=0.35, labelspacing=0.28, borderaxespad=0.28)
 
     # =========================================================================
     # Panel (b): External Qwen3-235B tau2-bench avg@4 (13,344 eps, 0 errs/truncs)
@@ -807,11 +735,11 @@ def make_multiturn_agentic_fig() -> None:
 
     ax2.axhline(tau_nat[0][0][1], color=NAT_LIGHT, ls=":", lw=0.75, zorder=1)
 
-    ax2.plot([p[0][0] for p in tau_nat], [p[0][1] for p in tau_nat], "--", color=NAT_LIGHT, lw=1.3, zorder=2)
+    ax2.plot([p[0][0] for p in tau_nat], [p[0][1] for p in tau_nat], "--", color=NAT_LIGHT, lw=1.35, zorder=2)
     ax2.scatter([p[0][0] for p in tau_nat], [p[0][1] for p in tau_nat], s=28, color=NAT, edgecolor="white", lw=0.45, zorder=3, label="Original n/n (APC)")
 
-    ax2.plot([p[0][0] for p in tau_iex[:2]], [p[0][1] for p in tau_iex[:2]], "-", color=OURS, lw=1.80, zorder=3)
-    ax2.scatter([p[0][0] for p in tau_iex], [p[0][1] for p in tau_iex], marker="s", s=34, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge (Policy I-exact)")
+    ax2.plot([p[0][0] for p in tau_iex], [p[0][1] for p in tau_iex], "-", color=OURS, lw=1.85, zorder=3)
+    ax2.scatter([p[0][0] for p in tau_iex], [p[0][1] for p in tau_iex], marker="s", s=34, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge (ours)")
 
     (tx22, ty22, _), (tx42, ty42, _) = tau_pt("vl_orig_2_2_apc"), tau_pt("vl_lb_4_2_kv_policy_iex")
     (tx11, ty11, _), (tx41, ty41, _) = tau_pt("vl_orig_1_1_apc"), tau_pt("vl_lb_4_1_policy_iex")
@@ -826,17 +754,17 @@ def make_multiturn_agentic_fig() -> None:
         ox, oy = tau_nat_offs[lab]
         ax2.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=5.7, color=NAT, ha="center")
 
-    ax2.annotate(f"4/3 (r=0): {ty43:.1f}%\n(matches 4/4 @ {tx43:.2f}×)", (tx43, ty43), xytext=(-14, 16.5), textcoords="offset points",
-                 fontsize=5.15, color=OURS_DARK, fontweight="bold", ha="center", va="bottom", linespacing=1.06,
+    ax2.annotate(f"4/3 (r=0): {ty43:.1f}%\n(matches 4/4 @ {tx43:.2f}×)", (tx43, ty43), xytext=(-14, 15.5), textcoords="offset points",
+                 fontsize=5.2, color=OURS_DARK, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
                  bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.22),
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
     ax2.annotate(f"4/2 (r=0): {ty42:.1f}%\n(+{ty42-ty22:.1f}, {tx42:.2f}×)", (tx42, ty42), xytext=(12, 11.5), textcoords="offset points",
-                 fontsize=5.15, color=OURS_DARK, fontweight="bold", ha="right", va="bottom", linespacing=1.06,
+                 fontsize=5.2, color=OURS_DARK, fontweight="bold", ha="right", va="bottom", linespacing=1.08,
                  bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.22),
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
-    ax2.annotate(f"4/1: {ty41:.1f}%\n(+{round(ty41-ty11+1e-9, 1):.1f}*, {tx41:.2f}×)", (tx41, ty41), xytext=(-9, -1.5), textcoords="offset points",
-                 fontsize=5.15, color=OURS_DARK, fontweight="bold", ha="right", va="center", linespacing=1.06,
-                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=0.18), zorder=7)
+    ax2.annotate(f"4/1 (+LoRA): {ty41:.1f}%\n(+{round(ty41-ty11+1e-9, 1):.1f}*, {tx41:.2f}×)", (tx41, ty41), xytext=(-9, -1.5), textcoords="offset points",
+                 fontsize=5.05, color=OURS_DARK, fontweight="bold", ha="right", va="center", linespacing=1.08,
+                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.18), zorder=7)
 
     ax2.set_xlabel("Speedup vs. Original 4/4 (×)", fontsize=6.6, labelpad=2.0)
     ax2.set_ylabel("Pass Rate (%, External 235B)", fontsize=6.6)
@@ -847,7 +775,7 @@ def make_multiturn_agentic_fig() -> None:
     ax2.grid(color=GRID, lw=0.55)
     ax2.set_axisbelow(True)
     ax2.set_title("(b) τ²-bench (Qwen3-235B, avg@4)", fontsize=6.8, fontweight="bold", pad=5)
-    ax2.legend(loc="lower left", fontsize=5.1, handlelength=1.2, handletextpad=0.35, labelspacing=0.25, borderaxespad=0.25)
+    ax2.legend(loc="lower left", fontsize=5.3, handlelength=1.2, handletextpad=0.35, labelspacing=0.28, borderaxespad=0.28)
 
     # =========================================================================
     # Panel (c): Isolated 1x B300 Live vLLM Hero Matrix (eval_b300_systems_hero.json)
@@ -874,10 +802,10 @@ def make_multiturn_agentic_fig() -> None:
 
     ax3.axhline(1.0, color=NAT, ls=":", lw=0.85, zorder=1)
     ax3.plot(xs, y_lb41, "-", color=OURS_LIGHT, lw=1.45, marker="^", ms=4.0, label="LB 4/1 (+30% KV)")
-    ax3.plot(xs, y_orig22, ":", color=NAT_LIGHT, lw=1.05, marker="o", ms=2.8, label="Orig 2/2 (native)")
-    ax3.plot(xs, y_lb42_kv, "-", color=OURS_DARK, lw=1.75, marker="s", ms=4.0, label="LB 4/2 r=0 (+50% KV)")
-    ax3.plot(xs, y_lb42_op, "--", color="#2A78D6", lw=1.1, marker="x", ms=3.8, label="LB 4/2 LoRA (0% diff)")
-    ax3.plot(xs, y_lb43, "-", color=OURS, lw=1.25, marker="s", mfc="white", mec=OURS_DARK, mew=0.9, ms=3.6, label="LB 4/3 r=0 (+70% KV)")
+    ax3.plot(xs, y_orig22, ":", color=NAT_LIGHT, lw=1.10, marker="o", ms=2.8, label="Orig 2/2")
+    ax3.plot(xs, y_lb42_kv, "-", color=OURS_DARK, lw=1.75, marker="s", ms=4.0, label="LB 4/2 r=0 (+50%)")
+    ax3.plot(xs, y_lb42_op, "--", color="#2A78D6", lw=1.15, marker="x", ms=3.8, label="LB 4/2 +LoRA")
+    ax3.plot(xs, y_lb43, "-", color=OURS, lw=1.25, marker="s", mfc="white", mec=OURS_DARK, mew=0.9, ms=3.6, label="LB 4/3 r=0 (+70%)")
 
     ax3.annotate(f"{y_lb41[1]:.2f}×", (xs[1], y_lb41[1]), xytext=(0, 4.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="center")
     ax3.annotate(f"{y_lb41[-1]:.2f}×", (xs[-1], y_lb41[-1]), xytext=(-2, 4.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="right")
@@ -890,13 +818,13 @@ def make_multiturn_agentic_fig() -> None:
     ax3.set_xlabel("1×B300 Workload (B=1; 78.8–79.4% APC)", fontsize=6.1, labelpad=2.5)
     ax3.set_ylabel("Live E2E speedup vs. Orig 4/4", fontsize=6.6)
     ax3.set_xlim(-0.28, 4.28)
-    ax3.set_ylim(0.58, 2.50)
+    ax3.set_ylim(0.46, 2.52)
     ax3.set_yticks([1.0, 1.5, 2.0, 2.5])
     ax3.set_yticklabels(["1.0×", "1.5×", "2.0×", "2.5×"])
     ax3.grid(axis="y", color=GRID, lw=0.55)
     ax3.set_axisbelow(True)
-    ax3.set_title("(c) 1×B300 Live Policy I-exact", fontsize=6.8, fontweight="bold", pad=5)
-    ax3.legend(loc="lower center", ncol=2, fontsize=4.35, columnspacing=0.55, handlelength=1.05, handletextpad=0.25, labelspacing=0.18, borderaxespad=0.20)
+    ax3.set_title("(c) Live 1×B300 E2E Speedup", fontsize=6.8, fontweight="bold", pad=5)
+    ax3.legend(loc="lower center", ncol=2, fontsize=4.65, columnspacing=0.95, handlelength=1.10, handletextpad=0.30, labelspacing=0.24, borderaxespad=0.32)
 
     fig.subplots_adjust(left=0.062, right=0.992, top=0.88, bottom=0.18, wspace=0.24)
     save(fig, "fig_multiturn_agentic")

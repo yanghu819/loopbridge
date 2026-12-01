@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Reproduce Table 1 & Table 11 official uncapped top_p=1.0, T=1.0, avg@4 single-turn evaluation
-# (GPQA Diamond 198, LiveCodeBench v6 175, MRCR 8-needle 256K-512K 100, GraphWalks BFS 256K 100, LongBench v2 503).
+# (3 uncapped official splits: GPQA Diamond 198, GraphWalks BFS 256K 100, MRCR v2 8-needle 256K-512K 100).
 # Usage:
-#   MODEL_VL=/path/to/tml-d24-varloop DATA_EVAL=./eval_official_exact CKPT_DIR=./checkpoints \
+#   MODEL_VL=/path/to/tml-d24-varloop DATA_EVAL=./eval_official_exact CKPT_DIR=./checkpoints/tml-d24-varloop \
 #     bash inkling/scripts/run_official_topp1.sh
 set -euo pipefail
 
@@ -11,7 +11,8 @@ export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
 
 MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
 DATA_EVAL="${DATA_EVAL:?Set DATA_EVAL to eval_official_exact directory}"
-CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge/tml-d24-varloop directory}"
+CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge (or its tml-d24-varloop subdir)}"
+[[ -d "${CKPT_DIR}/tml-d24-varloop" ]] && CKPT_DIR="${CKPT_DIR}/tml-d24-varloop"
 OUT_ROOT="${OUT_ROOT:-${REPO_ROOT}/eval_official_align_topp1}"
 VLLM_PY="${VLLM_PY:-python3}"
 VLLM_BIN="${VLLM_BIN:-vllm}"

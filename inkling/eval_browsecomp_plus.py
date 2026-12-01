@@ -674,10 +674,13 @@ def _grade_file(
     out_p = jsonl_path.parent / "browsecomp_plus_graded.jsonl"
     done: dict[str, dict] = {}
     if out_p.exists():
-        for l in out_p.open():
+        for lno, l in enumerate(out_p.open(), 1):
             if l.strip():
-                r = json.loads(l)
-                done[str(r["query_id"])] = r
+                try:
+                    r = json.loads(l)
+                    done[str(r["query_id"])] = r
+                except json.JSONDecodeError:
+                    print(f"[warn] Skipping truncated JSONL line {lno} in {out_p}", flush=True)
 
     todo = [(i, r) for i, r in enumerate(rows) if str(r["query_id"]) not in done]
 

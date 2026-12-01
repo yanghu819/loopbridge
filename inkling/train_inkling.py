@@ -109,6 +109,8 @@ def main():
 
     cells = [tuple(int(x) for x in c.split("x")) for c in args.cells.split(",")]
     cell_weights = [float(w) for w in args.cell_weights.split(",")] if args.cell_weights else [1.0] * len(cells)
+    if len(cell_weights) != len(cells):
+        raise ValueError(f"--cell-weights length ({len(cell_weights)}) must match --cells length ({len(cells)})")
     decode_depths = tuple(sorted({n for _, n in cells}))
     milestones = sorted(int(float(x) * 1_000_000) for x in args.save_every_m.split(",") if x.strip())
 

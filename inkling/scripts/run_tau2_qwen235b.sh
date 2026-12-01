@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Reproduce Table 1 & Table 24 external Qwen3-235B tau2-bench avg@4 (278 tasks x 4 seeds = 1,112 ep/arm).
 # GPUs 6-7 host Qwen3-235B-A22B-Instruct-2507-FP8 (TP=2) user simulator & NL judge; GPUs 0-5 serve agent.
+# Requires editable tau2-bench (`git clone https://github.com/sierra-research/tau2-bench.git && pip install -e ./tau2-bench`)
+# or `export TAU2_DATA_DIR=/path/to/tau2-bench/data`.
 # Usage:
 #   MODEL_VL=/path/to/tml-d24-varloop MODEL_USER_235B=/path/to/Qwen3-235B-A22B-Instruct-2507-FP8 \
-#   CKPT_DIR=./checkpoints bash inkling/scripts/run_tau2_qwen235b.sh
+#   CKPT_DIR=./checkpoints/tml-d24-varloop bash inkling/scripts/run_tau2_qwen235b.sh
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -11,7 +13,8 @@ export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
 
 MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
 MODEL_USER_235B="${MODEL_USER_235B:?Set MODEL_USER_235B to local Qwen3-235B-A22B-Instruct-2507-FP8 directory}"
-CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge/tml-d24-varloop directory}"
+CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge (or its tml-d24-varloop subdir)}"
+[[ -d "${CKPT_DIR}/tml-d24-varloop" ]] && CKPT_DIR="${CKPT_DIR}/tml-d24-varloop"
 OUT_ROOT="${OUT_ROOT:-${REPO_ROOT}/eval_tau2_bench_qwen235b}"
 VLLM_PY="${VLLM_PY:-python3}"
 VLLM_BIN="${VLLM_BIN:-vllm}"

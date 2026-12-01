@@ -297,8 +297,8 @@ def main():
     parser.add_argument("--resume", action="store_true", help="Reuse the shard directory and skip rows already written there")
     parser.add_argument("--skip-dirs", nargs="*", default=[], help="Shard directory globs whose finished rows this run skips")
     args = parser.parse_args()
-    if args.condition in ("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L") and args.checkpoint is None:
-        parser.error("A/B/C/D evaluation requires its trained checkpoint")
+    if not args.condition.startswith(("native", "p")) and args.checkpoint is None:
+        parser.error(f"Adapter condition {args.condition!r} requires --checkpoint")
     if not 0 <= args.shard_index < args.num_shards:
         parser.error("Require 0 <= shard-index < num-shards")
     destination = args.output / ("timing" if args.timing else f"shard-{args.shard_index:03d}-of-{args.num_shards:03d}")

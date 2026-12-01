@@ -1,7 +1,8 @@
 # Core dependencies for 26.4B Inkling-2-Mini & VarLoop LoopBridge training, serving, evaluation & verification.
-# Serving requires Thinking Machines' Day-0 Blackwell vLLM wheel (`vllm.models.inkling2`, Python 3.12, CUDA 12.8+).
+# Serving requires Thinking Machines' Day-0 Blackwell vLLM runtime (`vllm.models.inkling2`, Python 3.12, PyTorch 2.14+cu130)
+# and an Inkling-2-capable `transformers` release (`transformers.models.inkling2_loop`, e.g. transformers>=5.24).
 torch>=2.5.0
-transformers>=4.49.0
+transformers>=5.24.0
 datasets>=3.0.0
 huggingface-hub>=0.26.0
 modelscope>=1.20.0
@@ -13,8 +14,11 @@ aiohttp>=3.10.0
 math-verify>=0.7.0
 
 # Multi-turn agentic evaluations (BrowseComp-Plus & tau2-bench)
+# - BrowseComp-Plus data: download HF `Tevatron/browsecomp-plus` -> ${BC_DATA}/queries_ds/
+#   and `Tevatron/browsecomp-plus-corpus` -> ${BC_DATA}/corpus_ds/
+# - GPQA Diamond (`prepare_official_exact.py --from-hf`): accept gated terms on HF `Idavidrein/gpqa` and export HF_TOKEN.
 bm25s>=0.2.0
 PyStemmer>=2.2.0
 loguru>=0.7.2
-# Install official Sierra Research tau2-bench separately:
-#   pip install git+https://github.com/sierra-research/tau2-bench.git
+# Install official Sierra Research tau2-bench in editable mode so data/ is available (or export TAU2_DATA_DIR=/path/to/tau2-bench/data):
+#   git clone https://github.com/sierra-research/tau2-bench.git && pip install -e ./tau2-bench

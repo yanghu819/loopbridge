@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Complete provenance for 26.4B Inkling-2-Mini & VarLoop checkpoints, GPQA-free training datasets, training configs/runtimes/param counts, Procrustes/Cross-Ridge fits, and tau2 visible-token split.",
+  "description": "Complete provenance for all 21 LoopBridge ModelScope checkpoints (SHA256), all 8 ModelScope dataset archives (5 GPQA-free 26.4B corpora + 3 Ouro training/eval archives, SHA256), 28 training run entries (18 with full setup/result manifests plus checkpoint hashes across all 28), Procrustes/Cross-Ridge fits, and tau2 visible-token split.",
   "modelscope_models_repo": "https://modelscope.cn/models/torushy/LoopBridge",
   "modelscope_datasets_repo": "https://modelscope.cn/datasets/torushy/LoopBridge-Data",
   "modelscope_checkpoint_sha256": {

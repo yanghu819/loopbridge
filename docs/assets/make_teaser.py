@@ -79,30 +79,30 @@ def draw(theme):
         ax0.bar(xs + offs[m - 1], vals, width=bw * 0.92, color=c["m_cols"][m - 1], edgecolor=c["m_edge"][m - 1],
                 lw=0.5 if m < 4 else 0.75, zorder=3)
 
-    pill = dict(fc=c["pill"], ec="none", alpha=0.90, pad=0.4)
+    pill = dict(fc=c["pill"], ec="none", alpha=0.92, pad=0.4)
     for idx, n in enumerate(range(1, 5)):
         nv, a4 = avg_cell[f"native{n}"], avg_cell[f"a4{n}"]
         ax0.hlines(nv, xs[idx] - 0.41, xs[idx] + 0.41, color=c["nat"], lw=1.6, ls="--", zorder=5)
-        y_lab = max(a4, nv) + 2.0 if n >= 3 else a4 + 1.5
+        y_lab = max(a4, nv) + 2.2 if n >= 3 else a4 + 1.5
         ax0.text(xs[idx] + offs[3], y_lab, f"{a4:.1f}", ha="center", va="bottom", fontsize=7.6, color=c["ours"], fontweight="bold", zorder=6)
         if n == 1:
-            ax0.text(xs[idx], nv - 2.3, f"Orig {nv:.1f}", ha="center", va="top", fontsize=6.8, color=c["nat"], zorder=6, bbox=pill)
+            ax0.text(xs[idx], nv - 4.0, f"Orig {nv:.1f}", ha="center", va="top", fontsize=6.6, color=c["nat"], zorder=6, bbox=pill)
             ax0.text(xs[idx] + offs[3], a4 + 8.8, "+14.0", ha="center", va="bottom", fontsize=7.8, color=c["ours"], fontweight="bold", zorder=6)
         elif n == 2:
-            ax0.text(xs[idx] - 0.40, nv - 1.6, f"{nv:.1f}", ha="left", va="top", fontsize=6.8, color=c["nat"], zorder=6, bbox=pill)
+            ax0.text(xs[idx] - 0.39, nv + 1.6, f"{nv:.1f}", ha="left", va="bottom", fontsize=6.7, color=c["nat"], zorder=6)
             ax0.text(xs[idx] + offs[3], a4 + 8.8, "+5.4", ha="center", va="bottom", fontsize=7.8, color=c["ours"], fontweight="bold", zorder=6)
         else:
-            ax0.text(xs[idx] - 0.40, nv - 1.6, f"{nv:.1f}", ha="left", va="top", fontsize=6.8, color=c["nat"], zorder=6, bbox=pill)
+            ax0.text(xs[idx] - 0.39, nv + 1.8, f"{nv:.1f}", ha="left", va="bottom", fontsize=6.7, color=c["nat"], zorder=6)
 
     xlabels = [f"n = {n}\n{tps_n[n]:.1f} tok/s\n({tps_n[n] / tps_base:.1f}×)" for n in range(1, 5)]
     ax0.set_xticks(xs)
     ax0.set_xticklabels(xlabels, fontsize=7.3, linespacing=1.2)
     ax0.tick_params(axis="x", length=0, pad=3.5, colors=c["ink"])
-    ax0.text(0.43, -0.105, "Overall\nTPS:", transform=ax0.get_xaxis_transform(),
-             ha="right", va="top", fontsize=6.7, color=c["teal"], fontweight="bold", linespacing=1.15)
-    ax0.set_xlim(0.42, 4.56); ax0.set_ylim(0, 89.0); ax0.set_yticks([0, 20, 40, 60, 80])
+    ax0.text(-0.02, -0.105, "Orig\nTPS:", transform=ax0.transAxes,
+             ha="right", va="top", fontsize=6.5, color=c["teal"], fontweight="bold", linespacing=1.15)
+    ax0.set_xlim(0.42, 4.56); ax0.set_ylim(0, 89.5); ax0.set_yticks([0, 20, 40, 60, 80])
     ax0.set_ylabel("11-bench avg (%)", fontsize=8.2, color=c["ink"])
-    ax0.set_title("(a) Ouro-2.6B: 11-Benchmark Average & Overall TPS", fontsize=8.8, color=c["ink"], fontweight="bold", loc="left", pad=17.0)
+    ax0.set_title("(a) Ouro-2.6B: 11-Benchmark Average & Speed", fontsize=8.8, color=c["ink"], fontweight="bold", loc="left", pad=17.0)
     ax0.grid(axis="y", color=c["grid"], lw=0.6); ax0.set_axisbelow(True)
     ax0.tick_params(axis="y", labelsize=7.5)
 
@@ -115,7 +115,7 @@ def draw(theme):
 
     # --- Panel (b): 26.4B Inkling-2 (TML-d24-varloop, Official top_p=1.0 avg@4 + 1xB300 128K decode) ---
     nat = INKL["nat"]
-    lb = INKL["lb"]
+    lb = INKL["lb"][1:]  # Shifted single-turn Pareto frontier (4/2 and 4/1)
     nx, ny = [p[0] for p in nat], [p[1] for p in nat]
     lx, ly = [p[0] for p in lb], [p[1] for p in lb]
 
@@ -123,39 +123,33 @@ def draw(theme):
     ax1.scatter(nx, ny, s=36, color=c["nat"], edgecolor=c["bg"], lw=0.6, zorder=3, label="Original n/n (tied)")
     ax1.axhline(ny[0], color=c["nat_light"], lw=0.7, ls=":", alpha=0.75, zorder=0)
 
-    nat_offs = {"4/4": (0, -12.0), "3/3": (-4, 7.5), "2/2": (-9, -11.5), "1/1": (-8, -1.5)}
+    nat_offs = {"4/4": (0, -12.0), "3/3": (0, 7.5), "2/2": (-9, -11.5), "1/1": (-8, -1.5)}
     for x, y, lab in nat:
         ox, oy = nat_offs[lab]
         ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=7.4, color=c["nat"],
                      ha="right" if lab == "1/1" else "center")
 
-    ax1.plot(lx, ly, "-", color=c["ours"], lw=1.9, zorder=3)
-    ax1.scatter(lx, ly, marker="s", s=44, color=c["ours"], edgecolor=c["bg"], lw=0.6, zorder=5, label="LoopBridge m/n (ours)")
+    ax1.plot(lx, ly, "-", color=c["ours"], lw=1.95, zorder=3)
+    ax1.scatter(lx, ly, marker="s", s=44, color=c["ours"], edgecolor=c["bg"], lw=0.6, zorder=5, label="LoopBridge 4/n (ours)")
 
-    ax1.annotate("", xy=(lx[1], ly[1] - 1.4), xytext=(nx[2], ny[2] + 1.4),
+    ax1.annotate("", xy=(lx[0], ly[0] - 1.8), xytext=(nx[2], ny[2] + 1.8),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.1, mutation_scale=8.5), zorder=4)
-    ax1.annotate("", xy=(lx[2], ly[2] - 1.6), xytext=(nx[3] + 0.12, ny[3] + 1.6),
+    ax1.annotate("", xy=(lx[1], ly[1] - 1.8), xytext=(nx[3] + 0.12, ny[3] + 1.8),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.1, mutation_scale=8.5), zorder=4)
 
     ax1.annotate(
-        f"4/3 (r=0): {ly[0]:.1f}%",
-        (lx[0], ly[0]), xytext=(-4, -20.0), textcoords="offset points",
-        fontsize=7.0, color=c["ours"], fontweight="bold", ha="center", va="top",
-        arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0),
-    )
-    ax1.annotate(
-        f"4/2: {ly[1]:.1f}% (+{ly[1] - ny[2]:.1f}* vs 2/2)\n{lx[1]:.2f}× decode speed",
-        (lx[1], ly[1]), xytext=(14, 14.0), textcoords="offset points",
+        f"4/2: {ly[0]:.1f}% (+{ly[0] - ny[2]:.1f}* vs 2/2)\n{lx[0]:.2f}× decode speed",
+        (lx[0], ly[0]), xytext=(14, 12.0), textcoords="offset points",
         fontsize=7.0, color=c["ours"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
         bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.90, pad=0.25),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0),
         zorder=6,
     )
     ax1.annotate(
-        f"4/1: {ly[2]:.1f}%\n(+{ly[2] - ny[3]:.1f}* vs 1/1, {lx[2]:.2f}×)",
-        (lx[2], ly[2]), xytext=(26, 17.5), textcoords="offset points",
-        fontsize=7.0, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.90, pad=0.25),
+        f"4/1: {ly[1]:.1f}%\n(+{ly[1] - ny[3]:.1f}* vs 1/1, {lx[1]:.2f}×)",
+        (lx[1], ly[1]), xytext=(9, 12.0), textcoords="offset points",
+        fontsize=6.8, color=c["ours"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.92, pad=0.25),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0),
         zorder=6,
     )
@@ -163,7 +157,7 @@ def draw(theme):
     ax1.set_title("(b) 26.4B Inkling-2 (Official top_p=1.0, avg@4)", fontsize=8.8, color=c["ink"], fontweight="bold", loc="left", pad=8.0)
     ax1.set_xlabel("128K decode speedup vs. Original 4/4 (1× B300)", fontsize=8.0, color=c["ink"], labelpad=4.0)
     ax1.set_ylabel("3-bench avg (%)", fontsize=8.2, color=c["ink"])
-    ax1.set_xlim(0.88, 3.22); ax1.set_ylim(31.0, 91.5)
+    ax1.set_xlim(0.88, 3.55); ax1.set_ylim(31.0, 91.5)
     ax1.set_xticks([1.0, 1.5, 2.0, 2.5, 3.0])
     ax1.set_xticklabels(["1.0×", "1.5×", "2.0×", "2.5×", "3.0×"])
     ax1.set_yticks([40, 50, 60, 70, 80])

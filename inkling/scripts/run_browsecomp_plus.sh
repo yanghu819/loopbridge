@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Reproduce Table 1 & Table 23 BrowseComp-Plus (N=830, avg@2, seeds 100 & 101) + blind Qwen3-32B judging.
+# Prepare BC_DATA: download HF `Tevatron/browsecomp-plus` -> ${BC_DATA}/queries_ds/
+# and `Tevatron/browsecomp-plus-corpus` -> ${BC_DATA}/corpus_ds/.
 # Usage:
 #   MODEL_VL=/path/to/tml-d24-varloop MODEL_JUDGE=/path/to/Qwen3-32B \
-#   BC_DATA=/path/to/browsecomp_plus CKPT_DIR=./checkpoints \
+#   BC_DATA=/path/to/browsecomp_plus CKPT_DIR=./checkpoints/tml-d24-varloop \
 #     bash inkling/scripts/run_browsecomp_plus.sh
 set -euo pipefail
 
@@ -11,8 +13,9 @@ export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
 
 MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
 MODEL_JUDGE="${MODEL_JUDGE:?Set MODEL_JUDGE to local Qwen/Qwen3-32B directory}"
-BC_DATA="${BC_DATA:?Set BC_DATA to BrowseComp-Plus data directory}"
-CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge/tml-d24-varloop directory}"
+BC_DATA="${BC_DATA:?Set BC_DATA to BrowseComp-Plus data directory (containing queries_ds/ and corpus_ds/)}"
+CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge (or its tml-d24-varloop subdir)}"
+[[ -d "${CKPT_DIR}/tml-d24-varloop" ]] && CKPT_DIR="${CKPT_DIR}/tml-d24-varloop"
 OUT_ROOT="${OUT_ROOT:-${REPO_ROOT}/eval_browsecomp_plus_avg2}"
 VLLM_PY="${VLLM_PY:-python3}"
 VLLM_BIN="${VLLM_BIN:-vllm}"

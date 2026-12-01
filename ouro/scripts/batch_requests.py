@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import time
 
@@ -48,6 +49,8 @@ tok = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
 gen_cfg = Path(model_dir) / "generation_config.json"
 eos = json.load(open(gen_cfg)).get("eos_token_id") if gen_cfg.exists() else None
 stop_ids = {e for e in (eos if isinstance(eos, list) else [eos]) + [tok.eos_token_id] if e is not None}
+if not (re.fullmatch(r"(?:native\d+st|[DEH]\d+st|a(?:\d+x\d+|\d\d)pm)", cond)):
+    raise ValueError(f"batch_requests.py requires a static/folded condition (native<d>st, D/E/H<d>st, or a<m>x<n>pm), got {cond!r}")
 runner = make(cond, model_dir, None if ckpt == "-" else ckpt, merge=ckpt != "-")
 model = runner.model
 loops = runner.loops if hasattr(runner, "loops") else runner.system.decode_steps
