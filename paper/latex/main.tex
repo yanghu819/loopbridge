@@ -323,46 +323,46 @@ Table~\ref{tab:inkling_pareto}):
 \item \textbf{Large gains at $n{=}1$ ($2.72\times$ isolated 128K $B{=}4$ decode):} \textbf{LB~4/1 (+LoRA)} beats
 Original~1/1 significantly on all 3 tasks: GPQA $+4.55^\ast$ ($p{=}0.0036$, 69.6\%$\to$74.1\%), GraphWalks~256K
 $+18.24^\ast$ ($p{<}10^{-4}$, 20.2\%$\to$38.4\%), and MRCR~512K $+10.38^\ast$ ($p{<}10^{-4}$, 21.5\%$\to$31.9\%),
-lifting the 3-task average from 37.1\% to \textbf{48.2\%} (\textbf{$+11.1^\ast$}; LB~3/1 reaches 49.1\%, $+12.0^\ast$).
-Across isolated batched regimes, LB~4/1 and 3/1 match native 1-loop decode ($2.71$--$2.72\times$ vs.\ $2.68\times$ at
-128K $B{=}4$; $2.76\times$ vs.\ $2.76\times$ at 256K $B{=}2$; Table~\ref{tab:vllm_speed}); the raw single-stream 240K
-$B{=}1$ gap ($2.87\times$ vs.\ $2.45\times$) reflects $\sim$0.2--0.3~ms host jitter at $\sim$430~\mbox{tok/s}
-(Table~\ref{tab:mt_systems}).
+lifting the 3-task average from 37.1\% to \textbf{48.2\%} (\textbf{$+11.1^\ast$}; LB~3/1: 49.1\%, $+12.0^\ast$). Both
+match native 1-loop decode ($2.71$--$2.72\times$ vs.\ $2.68\times$ at 128K $B{=}4$; $2.76\times$ vs.\ $2.76\times$ at
+256K $B{=}2$; Table~\ref{tab:vllm_speed}).
 \item \textbf{Strong gains at $n{=}2$ ($1.73\times$ isolated 128K $B{=}4$ decode):} The 0.017\% frozen-decoder KV bridge
 ($r{=}0$) alone improves all 3 tasks directionally over Original~2/2 (67.3\%$\to$69.5\%, $+2.2$, $p{=}0.094$; GPQA
 $+2.40^\ast$, $p{=}0.026$). Adding merged on-policy decode LoRA (\textbf{LB~4/2}) lifts the average to \textbf{72.6\%}
 (\textbf{$+5.3^\ast$} vs.\ 2/2): GraphWalks $+5.18^\ast$ ($p{=}0.0040$, 55.5\%$\to$60.7\%, close to Original~3/3's
 62.2\%), MRCR~512K $+8.70^\ast$ ($p{=}0.0020$, 68.2\%$\to$76.9\%, 0.0\% trunc.), and GPQA 80.2\% ($+1.89$, tied with
-$r{=}0$).
+$r{=}0$). Sweeping MRCR~v2 from 16K to 512K (Figure~\ref{fig:mrcr_decay}, Appendix~\ref{app:inkling}) confirms that
+deep prefill flattens long-context decay: LB~4/2 holds 92.4--98.0\% through 256K (0.0\% trunc., extending $\ge$90\%
+capacity $2\times$ over 2/2's 87.5\%), while LB~4/1 extends $n{=}1$ effective context $4\times$ (74.9\% at 64K--128K
+vs.\ 1/1's 71.6\% at 16K--32K, $+21.9^\ast$ at 64K--128K).
 \item \textbf{Operating regime boundary ($n{\le}2$ sweet spot vs.\ $n{=}3$ saturation and $m{=}5$):} Across both
 Ouro-2.6B (3/3: 70.8 vs.\ 4/4: 71.9) and \texttt{TML-d24-varloop} (post-trained at $m{=}3$; 3/3: 78.6\% vs.\ 4/4:
 81.1\%), native 3/3 already reaches 97--99\% of 4/4, leaving only 1--2.5~pp headroom. LoopBridge's sweet spot is
-therefore $n{\le}2$ (large headroom at $1.7$--$4.1\times$ speed), whereas at $n{=}3$ (1.27--$1.29\times$) serving can
-simply bypass the adapter on single-turn long-context: $r{=}0$ \textbf{LB~4/3} matches 4/4 on GPQA (82.6\%) and 3/3 on
-GraphWalks (62.4\% vs.\ 62.2\%), but short-context ($\le 52$K) 4$\to$3 KV blending perturbs 512K verbatim copying under
-\texttt{top\_p=1.0} (84.6\% vs.\ 90.1\%, $-5.58^\ast$, $p{=}0.0076$; 3-task avg 76.5\% vs.\ 78.6\%, $-2.09^\ast$,
-$p{=}0.038$; LoRA 4/3 scores 82.2\%). Pushing prefill to $m{=}5$ hurts both Original~5/5 (GW 65.2$\to$63.2\%, MRCR
-95.5$\to$92.2\%) and LB~5/3 (GW 62.4$\to$60.1\%, s100 BC+ 48.8$\to$46.6\%, $\tau^2$ 75.4$\to$74.8\%), making $m{=}4$
-optimal. Fixed-depth \texttt{Inkling-2-Mini} rescue ($2.2\%\to 57.7\%$) and matched tied-KD controls appear in
-Appendix~\ref{app:inkling}.
+therefore $n{\le}2$ ($1.7$--$4.1\times$ speed), whereas at $n{=}3$ ($1.27\times$) serving can bypass the adapter on
+single-turn long-context: $r{=}0$ \textbf{LB~4/3} matches 4/4 on GPQA (82.6\%) and 3/3 on GraphWalks (62.4\%), but
+$\le 52$K KV training drifts 512K NoPE keys (84.6\% vs.\ 90.1\%, $-5.58^\ast$; LoRA 4/3: 82.2\%), confirmed by
+zero-parameter \textbf{TF~4/3 Anchored} recovering 88.7\% MRCR (83.7\% GPQA, 63.0\% GW; 78.4\% avg matching 3/3,
+$p{\ge}0.46$; Table~\ref{tab:official_align}). Pushing $m{=}5$ hurts both 5/5 and 5/3, making $m{=}4$ optimal.
+Fixed-depth \texttt{Inkling-2-Mini} rescue ($2.2\%\to 57.7\%$) and tied-KD controls appear in Appendix~\ref{app:inkling}.
 \end{itemize}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.96\textwidth]{../figs/fig_multiturn_agentic.pdf}
-\caption{\textbf{Full-scale multi-turn agent Pareto frontier and live 1$\times$B300 serving on 26.4B
+\caption{\textbf{Full-scale multi-turn agent and live 1$\times$B300 hardware Pareto frontiers on 26.4B
 \texttt{TML-d24-varloop}} (up/right = better/faster; $^\ast$95\% clustered CI excludes zero vs.\ equal-$n$ Original;
 baselines strictly monotonic).
 (a)~\emph{BrowseComp-Plus avg@2 (16,600 eps, \texttt{Qwen3-32B-FP8} judge, 94--96\% APC):} 4/1 (+LoRA) gains
 $+11.6^\ast$ ($p{<}10^{-4}$) at $2.72\times$ of 4/4 (faster than 1/1), and $r{=}0$ 4/2 gains $+3.3^\ast$ ($p{=}0.0044$)
-at $2.02\times$ (tying LoRA 4/2 at 44.0\%, $p{=}0.90$); native 3/3 already hits 98.0\% of 4/4, so 4/3 matches 3/3
-(48.7\%, Table~\ref{tab:inkling_pareto}).
+at $2.02\times$ (tying LoRA 4/2 at 44.0\%, $p{=}0.90$); native 3/3 hits 98.0\% of 4/4, so 4/3 matches 3/3 (48.7\%,
+Table~\ref{tab:inkling_pareto}).
 (b)~\emph{External \texttt{Qwen3-235B} $\tau^2$-bench avg@4 (13,344 eps, 0 errors/trunc., 96\% APC):} 4/1 (+LoRA) gains
 $+11.2^\ast$ ($p{<}10^{-4}, 1.69\times$; $n{=}1$ emits ${\sim}18\%$ more tokens), $r{=}0$ 4/2 gains $+3.1$ ($p{=}0.061$,
 $1.63\times$), and $r{=}0$ 4/3 hits \textbf{75.4\%}, matching 4/4 (74.7\%, $p{=}0.75$) at $1.30\times$.
-(c)~\emph{Live 1$\times$B300 E2E speedup vs.\ unpatched 4/4:} Dual-View Shadow APC sustains 1.21--$2.17\times$ across
-8K--128K reasoning and 64K--128K 5-turn APC (78.8--79.4\% APC parity, $<0.3\%$ LoRA cost, $+30\%$/$+50\%$/$+70\%$ static
-global KV).}
+(c)~\emph{KV-bound 64K hardware serving Pareto ($B{=}1{\to}8$, 1$\times$B300):} $r{=}0$ LB~4/2 overlaps Original~2/2 to
+$<0.5\%$ (1,358 vs.\ 1,351~tok/s/GPU at 170~tok/s/user, $1.72\times$ 4/4), and LB~4/1 shifts both GPU throughput and
+user interactivity \textbf{$2.68\times$} (2,118~tok/s at 265~tok/s/user; 4K $B{=}1{\to}64$ \& $\le$80~GiB H100 check in
+Figure~\ref{fig:hw_pareto}).}
 \label{fig:multiturn}
 \end{figure*}
 
@@ -373,34 +373,34 @@ global KV).}
 \toprule
  & & \multicolumn{4}{c}{\textbf{Single-Turn (Official \texttt{top\_p=1.0}, avg@4)}} & \multicolumn{3}{c}{\textbf{BrowseComp-Plus (avg@2)}} & \multicolumn{2}{c}{\textbf{$\tau^2$-bench (235B, avg@4)}} \\
 \cmidrule(lr){3-6}\cmidrule(lr){7-9}\cmidrule(lr){10-11}
-Model (\texttt{TML-d24-varloop}) & $m/n$ & GPQA & GW & MRCR & Avg [240K Dec.] & Judge & Lat.\ (s) & Spd. & Pass (\%) & Lat.\ [Spd.] \\
+Model (\texttt{TML-d24-varloop}) & $m/n$ & GPQA & GW & MRCR & Avg [128K Dec.] & Judge & Lat.\ (s) & Spd. & Pass (\%) & Lat.\ [Spd.] \\
 \midrule
 Original (official native) & 4/4 & 82.6 & 65.2 & 95.5 & 81.1 [1.00$\times$] & 49.4 & 104.6 & 1.00$\times$ & 74.7 & 13.7 [1.00$\times$] \\
-Original (official native) & 3/3 & \textbf{83.5} & 62.2 & \textbf{90.1} & \textbf{78.6} [\textbf{1.29$\times$}] & 48.4 & \textbf{76.4} & \textbf{1.37$\times$} & 73.7 & 10.7 [1.29$\times$] \\
+Original (official native) & 3/3 & \textbf{83.5} & 62.2 & \textbf{90.1} & \textbf{78.6} [\textbf{1.27$\times$}] & 48.4 & \textbf{76.4} & \textbf{1.37$\times$} & 73.7 & 10.7 [1.29$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge KV-Only ($r{=}0$)} & 4/3 & 82.6 & \textbf{62.4} & 84.6 & 76.5 [1.27$\times$] & \textbf{48.7} & 77.7 & 1.35$\times$ & \textbf{75.4} & \textbf{10.6} [\textbf{1.30$\times$}] \\
+\textbf{LoopBridge KV-Only ($r{=}0$)} & 4/3 & 82.6 & \textbf{62.4} & 84.6 & 76.5 [\textbf{1.27$\times$}] & \textbf{48.7} & 77.7 & 1.35$\times$ & \textbf{75.4} & \textbf{10.6} [\textbf{1.30$\times$}] \\
 \midrule
-Original (official native) & 2/2 & 78.3 & 55.5 & 68.2 & 67.3 [1.79$\times$] & 40.5 & 53.5 & 1.95$\times$ & 70.0 & 8.3 [1.65$\times$] \\
+Original (official native) & 2/2 & 78.3 & 55.5 & 68.2 & 67.3 [1.72$\times$] & 40.5 & 53.5 & 1.95$\times$ & 70.0 & 8.3 [1.65$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge KV-Only ($r{=}0$)} & 4/2 & \textbf{80.7}$^\ast$ & 57.2 & 70.6 & 69.5 [1.80$\times$] & 43.9$^\ast$ & \textbf{51.7} & \textbf{2.02$\times$} & \textbf{73.0} & 8.4 [1.63$\times$] \\
+\textbf{LoopBridge KV-Only ($r{=}0$)} & 4/2 & \textbf{80.7}$^\ast$ & 57.2 & 70.6 & 69.5 [\textbf{1.73$\times$}] & 43.9$^\ast$ & \textbf{51.7} & \textbf{2.02$\times$} & \textbf{73.0} & 8.4 [1.63$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge (+merged LoRA)} & 4/2 & 80.2 & \textbf{60.7}$^\ast$ & \textbf{76.9}$^\ast$ & \textbf{72.6}$^\ast$ [\textbf{1.81$\times$}] & \textbf{44.0}$^\ast$ & 52.2 & 2.00$\times$ & 71.9 & \textbf{8.2} [\textbf{1.68$\times$}] \\
+\textbf{LoopBridge (+merged LoRA)} & 4/2 & 80.2 & \textbf{60.7}$^\ast$ & \textbf{76.9}$^\ast$ & \textbf{72.6}$^\ast$ [\textbf{1.73$\times$}] & \textbf{44.0}$^\ast$ & 52.2 & 2.00$\times$ & 71.9 & \textbf{8.2} [\textbf{1.68$\times$}] \\
 \midrule
-Original (official native) & 1/1 & 69.6 & 20.2 & 21.5 & 37.1 [2.45$\times$] & 27.1 & 42.0 & 2.49$\times$ & 50.5 & \textbf{7.8} [\textbf{1.76$\times$}] \\
+Original (official native) & 1/1 & 69.6 & 20.2 & 21.5 & 37.1 [2.68$\times$] & 27.1 & 42.0 & 2.49$\times$ & 50.5 & \textbf{7.8} [\textbf{1.76$\times$}] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge (+merged LoRA)} & 4/1 & \textbf{74.1}$^\ast$ & 38.4$^\ast$ & 31.9$^\ast$ & 48.2$^\ast$ [\textbf{2.87$\times$}] & \textbf{38.7}$^\ast$ & \textbf{38.4} & \textbf{2.72$\times$} & \textbf{61.6}$^\ast$ & 8.1 [1.69$\times$] \\
+\textbf{LoopBridge (+merged LoRA)} & 4/1 & \textbf{74.1}$^\ast$ & 38.4$^\ast$ & 31.9$^\ast$ & 48.2$^\ast$ [\textbf{2.72$\times$}] & \textbf{38.7}$^\ast$ & \textbf{38.4} & \textbf{2.72$\times$} & \textbf{61.6}$^\ast$ & 8.1 [1.69$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge (+merged LoRA)} & 3/1 & 71.1 & \textbf{42.8}$^\ast$ & \textbf{33.4}$^\ast$ & \textbf{49.1}$^\ast$ [--$^\ddagger$] & \textbf{38.7}$^\ast$ & 40.6 & 2.58$\times$ & 60.4$^\ast$ & 8.2 [1.68$\times$] \\
+\textbf{LoopBridge (+merged LoRA)} & 3/1 & 71.1 & \textbf{42.8}$^\ast$ & \textbf{33.4}$^\ast$ & \textbf{49.1}$^\ast$ [2.71$\times$] & \textbf{38.7}$^\ast$ & 40.6 & 2.58$\times$ & 60.4$^\ast$ & 8.2 [1.68$\times$] \\
 \midrule
 \multicolumn{11}{@{}l}{\emph{External Anchors:} \texttt{Inkling-2-Mini} 3/3 hits \textbf{52.5\%} on BrowseComp-Plus avg@2 (published o3 BM25 \textbf{49.3\%}, GPT-4.1 14.6\%, GPT-5 55.9\%).} \\
 \bottomrule
 \end{tabular}
 \caption{\textbf{26.4B \texttt{TML-d24-varloop} Pareto summary across official \texttt{top\_p=1.0} single-turn and
-multi-turn agent tasks} (shaded: LoopBridge; \textbf{bold}: best value per $n$-group; every BrowseComp-Plus row is
-full $N{=}830{\times}2$ avg@2 = 1,660 episodes; agentic LoopBridge rows use single-GPU vLLM Dual-View Shadow APC,
-94--96\% APC; speedups vs.\ Original~4/4; $^\ast$95\% clustered paired CI excludes zero vs.\ equal-$n$ Original;
-$^\ddagger$LB~3/1 was timed at 256K $B{=}2$ [$2.76\times$, Table~\ref{tab:vllm_speed}] rather than the 240K $B{=}1$ hero
-matrix; full controls and domains in Appendices~\ref{app:eval}, \ref{app:inkling}, and~\ref{app:multiturn}).}
+multi-turn agent tasks} (shaded: LoopBridge; \textbf{bold}: best per $n$-group; zero missing cells or single-seed
+footnotes; [128K Dec.]: isolated 3-repeat 1$\times$B300 128K $B{=}4$ decode speedup vs.\ 4/4 [merged LoRA matches
+$r{=}0$ to $<0.3\%$, Table~\ref{tab:mt_systems}]; BrowseComp-Plus: full $N{=}830{\times}2$ avg@2 = 1,660 eps/arm;
+agentic LoopBridge uses Dual-View Shadow APC, 94--96\% APC; $^\ast$95\% clustered CI excludes zero vs.\ equal-$n$
+Original; controls/domains in Appendices~\ref{app:eval}, \ref{app:inkling}, \ref{app:multiturn}).}
 \label{tab:inkling_pareto}
 \end{table*}
 
@@ -464,18 +464,18 @@ costs $+18\%$ more per solved task than 2/2 on BrowseComp-Plus (155 vs.\ 132~s) 
 
 \paragraph{Isolated single-GPU (1$\times$B300) live vLLM systems.}
 Running all 8 arms in parallel on separate B300 GPUs (unpatched \texttt{vllm serve} for Original~1/1--4/4 vs.\ live
-Dual-View Shadow APC; 262K max length, \texttt{util=0.55}; Figure~\ref{fig:multiturn}c, Table~\ref{tab:mt_systems})
-confirms four hardware facts:
-(1)~\emph{Zero KV-fold decode cost}: 128K time-per-output-token (TPOT) for LB~4/3 (4.45~ms), LB~4/2 (3.18--3.22~ms),
-and LB~4/1 (2.27~ms) matches Original~$n/n$ (4.46, 3.20, 2.50~ms), giving \textbf{1.27--2.87$\times$} decode (128K--240K)
-and \textbf{1.21--2.17$\times$} E2E speedup over Original~4/4 (5.73--6.45~ms);
-(2)~\emph{Negligible LoRA merge cost}: 66.8M-param LB~4/2 (+LoRA) matches $r{=}0$ 4/2 within 0.03~s (11.37 vs.\ 11.40~s
-at 128K 5-turn, $<0.3\%$);
-(3)~\emph{Exact 5-turn APC parity}: across 64K--128K 5-turn sessions (+2K tool output, 512 out), Dual-View Shadow APC
-matches Original~4/4's \textbf{78.82--79.39\%} APC hit rate (0.00\% loss), adds only 0.3--2.7~ms warm
-time-to-first-token (TTFT; $\le 1$~ms for 4/1--4/2), and keeps \textbf{1.20--2.04$\times$} speedups at $B{=}1$--4;
-(4)~\emph{Exact VRAM}: \texttt{nvidia-smi} verifies $+30.0\%$/$+50.0\%$/$+70.0\%$ static global-KV shadow memory
-($36.1$/$60.6$/$79.2$~GiB; $184.5$/$209.1$/$219.8$ vs.\ $148.8$~GiB startup VRAM on one 288~GB B300).
+Dual-View Shadow APC; 262K max length, \texttt{util=0.55}; Table~\ref{tab:mt_systems}) plus full concurrency sweeps
+($B{=}1{\to}64$ at 4K, $B{=}1{\to}8$ at 64K; Figures~\ref{fig:multiturn}c, \ref{fig:hw_pareto}) confirms four facts:
+(1)~\emph{Hardware Pareto \& zero fold cost}: $r{=}0$ LB~4/2 matches Original~2/2 to $<0.5\%$ across $B{=}1$--64
+(delivering \textbf{4.04$\times$} GPU throughput vs.\ 4/4 at equal ${\sim}118$~tok/s/user at 4K $B{=}64$ and
+\textbf{1.72$\times$} at 64K $B{=}8$), LB~4/1 shifts both axes \textbf{2.51--2.68$\times$} (11,278 / 2,118~tok/s/GPU),
+and live E2E runs \textbf{1.21--2.17$\times$} faster than 4/4 (sequential 1-GPU check confirms 4/1 within 1.2--2.5\% of
+1/1 at 16K--240K);
+(2)~\emph{Negligible LoRA cost}: 66.8M-param LB~4/2 (+LoRA) matches $r{=}0$ within 0.03~s ($<0.3\%$ at 128K 5-turn);
+(3)~\emph{Exact 5-turn APC parity}: all 8 arms hit \textbf{78.82--79.39\%} APC (0.00\% loss, 0.3--2.7~ms fold);
+(4)~\emph{Exact VRAM \& $\le$80~GiB H100 budget}: \texttt{nvidia-smi} verifies $+30\%$/$+50\%$/$+70\%$ shadow KV and
+confirms 26.4B LB~4/2 runs cleanly inside $\le$80~GiB (\textbf{69.1~GiB} single-turn 128K matching 4/4's 69.4~GiB at
+1.66--1.78$\times$; \textbf{73.6~GiB} multi-turn Policy~I-exact; Figure~\ref{fig:hw_pareto}).
 
 \subsection{Dense Ouro Backbones and Decision Models}
 \label{sec:main}
@@ -568,7 +568,7 @@ Figures~\ref{fig:batched} (B=8, 32), \ref{fig:tbatched}; Tables~\ref{tab:batched
 \addlinespace[4pt]
 Tables~\ref{tab:ablate}b, \ref{tab:models}; last row of Table~\ref{tab:ablate}a; Appendix~\ref{app:serve} (8K decode) \& \ref{app:variants} (key maps) & one shared cache & accuracy; decode microbenchmark \\
 \addlinespace[4pt]
-Figure~\ref{fig:teaser}b; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}, \ref{fig:inkling_controls}; Tables~\ref{tab:inkling_pareto}, \ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & unified official \texttt{top\_p=1.0} avg@4 + 5-bench controls; 1$\times$ B300 live timing \\
+Figure~\ref{fig:teaser}b; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}, \ref{fig:inkling_controls}, \ref{fig:hw_pareto}, \ref{fig:mrcr_decay}; Tables~\ref{tab:inkling_pareto}, \ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & unified official \texttt{top\_p=1.0} avg@4 + 5-bench controls + MRCR decay; 1$\times$B300 \& $\le$80~GiB live timing \\
 \addlinespace[4pt]
 Figures~\ref{fig:multiturn}, \ref{fig:cost_per_solved}; Tables~\ref{tab:inkling_pareto}, \ref{tab:browsecomp}--\ref{tab:mt_systems} (Appendix~\ref{app:multiturn}) & Day-0 vLLM Policy~I-exact (Global-3 Dual-View Shadow KV + APC) & BrowseComp-Plus avg@2 (16,600 eps); external \texttt{Qwen3-235B} $\tau^2$-bench avg@4 (13,344 eps); 1$\times$B300 live hero matrix \\
 \addlinespace[4pt]
@@ -1080,6 +1080,7 @@ Model (Exact \texttt{top\_p=1.0, T=1.0, @4}) & Off. & Repro. & $\Delta$ & Off. &
 \textbf{LoopBridge 4/2 (+merged LoRA)} & --- & \textbf{80.18} & $+1.89$ & --- & \textbf{60.69}$^\ast$ & $+5.18^\ast$ & --- & \textbf{76.94}$^\ast$ & $+8.70^\ast$ \\
 \rowcolor{oursbg}
 \textbf{LoopBridge 4/3 KV-Only ($r{=}0$)} & --- & 82.58 & $-0.88$ & --- & \textbf{62.44} & $+0.20$ & --- & 84.56 & $-5.58^\ast$ \\
+Training-free 4/3 Anchored (0 params, no drift) & --- & \textbf{83.71} & $+0.25$ & --- & \textbf{62.95} & $+0.72$ & --- & 88.67 & $-1.46$ \\
 LoopBridge 4/3 (+merged LoRA, MRCR diagnostic) & --- & --- & --- & --- & --- & --- & --- & 82.23 & $-7.91^\ast$ \\
 LoopBridge 5/3 KV-Only ($r{=}0$, OOD $m{=}5$) & --- & 82.95 & $-0.51$ & --- & 60.05 & $-2.18$ & --- & --- & --- \\
 \bottomrule
@@ -1459,6 +1460,43 @@ whereas 0.017\% $r{=}0$ KV-only~4/2 reaches 69.6\%$^\ast$ ($+2.7^\ast$ vs.\ Tied
 and callout), LoopBridge beats tied distillation by $+5.7^\ast$ ($+9.4^\ast$ long) and $+5.3^\ast$ ($+8.5^\ast$ long;
 $p{<}10^{-4}$). Full numbers in Tables~\ref{tab:varloop}--\ref{tab:mini}.}
 \label{fig:inkling_controls}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{../figs/fig_mrcr_decay.pdf}
+\caption{\textbf{Long-context effective capacity decay on 26.4B \texttt{TML-d24-varloop} (MRCR~v2 8-needle, official
+\texttt{top\_p=1.0, T=1.0}; 16K--256K avg@2 anchored to official 256K--512K avg@4; \texttt{eval\_mrcr\_capacity\_decay.json}).}
+Deep prefill ($m{=}4$) flattens long-context recall collapse at native shallow decode speed:
+\textbf{LB~4/2 (+LoRA)} holds 92.4--98.0\% through 256K with 0.0\% truncation across all five buckets ($+3.9^\ast$ at
+16K--32K, $+5.2^\ast$ at 32K--64K, $+5.2$ at 128K--256K [$p{=}0.055$, 466 vs.\ 586~s], $+8.7^\ast$ at 256K--512K),
+extending $\ge$90\% recall $2\times$ over Original~2/2 (87.5\% at 256K, 68.2\% at 512K);
+\textbf{LB~4/1 (+LoRA)} lifts 1-loop recall by $+14.9^\ast$/$+17.4^\ast$/$+21.9^\ast$/$+4.8$/$+10.4^\ast$~pp across
+the five buckets, extending effective $n{=}1$ context $4\times$ (74.9\% at 64K--128K vs.\ Original~1/1's 71.6\% at
+16K--32K; past 128K, un-gated 1-loop decoding reaches its readout bottleneck yet stays $+4.8$--$10.4^\ast$~pp above
+1/1).}
+\label{fig:mrcr_decay}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{../figs/fig_hardware_pareto.pdf}
+\caption{\textbf{Hardware serving Pareto frontier (System Throughput vs.\ User Interactivity) and $\le$80~GiB H100
+memory-budget verification on 26.4B \texttt{TML-d24-varloop} (1$\times$B300, Day-0 vLLM;
+\texttt{eval\_hardware\_pareto\_b300.json}).}
+(a)~\emph{4K context ($B{=}1{\to}64$):} $r{=}0$ LB~4/2 overlaps Original~2/2 to $<0.4\%$ at $B{=}32$--64 (7,593 vs.\
+7,619~tok/s/GPU at 119~tok/s/user), delivering \textbf{$4.04\times$} higher GPU throughput than Original~4/4 at equal
+${\sim}118$~tok/s/user interactivity (7,593 vs.\ 1,878 at 4/4 $B{=}16$); LB~4/1 reaches 11,278~tok/s/GPU at
+176~tok/s/user ($2.51\times$ on both axes vs.\ 4/4 $B{=}64$).
+(b)~\emph{KV-bound 64K context ($B{=}1{\to}8$) \& $\le$80~GiB H100 check:} $r{=}0$ LB~4/2 matches Original~2/2 to
+$<0.5\%$ at every batch size (1,358 vs.\ 1,351 at $B{=}8$, $1.72\times$ 4/4), and LB~4/1 pushes both axes $2.68\times$
+(2,118~tok/s at 265~tok/s/user). Capping VRAM below 80~GiB (\texttt{nvidia-smi}) verifies zero extra VRAM for
+single-turn 128K LB~4/2 (69.1 vs.\ 69.4~GiB for 4/4, 136.5K KV tokens, $1.66$--$1.78\times$ decode at 4K--128K) and
+clean multi-turn Policy~I-exact serving at 73.6~GiB (31.4~GiB raw KV $+$ 15.7~GiB [50.0\%] shadow, 27.4K APC tokens,
+326/1,116/316~tok/s at 4K $B{=}1/4$ and 16K $B{=}1$). Strictly sequential 1-GPU timing confirms LB~4/1 within
+1.2--2.5\% of Original~1/1 across 16K--240K (2,419 vs.\ 2,461 at 16K $B{=}8$; 355 vs.\ 351 at 128K $B{=}1$; 344 vs.\
+336 at 240K $B{=}1$, with LB~3/1 at 380~tok/s).}
+\label{fig:hw_pareto}
 \end{figure*}
 
 \paragraph{NoPE global-3 KV maps, KV-Only ($r{=}0$) folding, and zero-overhead vLLM integration.}
@@ -2105,7 +2143,8 @@ from released per-item records with \path{ouro/scripts/paper_numbers.py} (\textt
 \path{inkling/verify_paper_numbers.py} / \path{inkling/make_figs.py} for 26.4B MoEs
 (\path{inkling/results/eval_official_align_topp1.json}, \path{eval_browsecomp_plus_v2_avg2.json},
 \path{eval_browsecomp_plus_s100_extended.json}, \path{eval_browsecomp_plus_v2.json},
-\path{eval_tau2_bench_qwen235b_avg4.json}, \path{eval_b300_systems_hero.json}, \path{eval_official_exact*.json},
+\path{eval_tau2_bench_qwen235b_avg4.json}, \path{eval_b300_systems_hero.json},
+\path{eval_hardware_pareto_b300.json}, \path{eval_mrcr_capacity_decay.json}, \path{eval_official_exact*.json},
 \path{eval_vllm_*.json}, \path{vllm_sse_*.json}, \path{poisson_saturated_rebuttal.json}, \path{systems_rebuttal/},
 \path{multiturn_systems_iex_b300.json}, \path{multiturn_systems_b300.json}, \path{eval_tau2_bench_v2_avg4.json}, and
 \path{provenance.json}).

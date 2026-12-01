@@ -134,6 +134,8 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
         "eval_browsecomp_plus_v2.json",
         "eval_tau2_bench_qwen235b_avg4.json",
         "eval_b300_systems_hero.json",
+        "eval_hardware_pareto_b300.json",
+        "eval_mrcr_capacity_decay.json",
         "eval_official_exact_avg4.json",
         "eval_official_exact.json",
         "poisson_saturated_rebuttal.json",
@@ -178,44 +180,36 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
     bc2 = json.loads((RES_DIR / "eval_browsecomp_plus_v2_avg2.json").read_text())["arms"]
     bcs = json.loads((RES_DIR / "eval_browsecomp_plus_s100_extended.json").read_text())["arms"]
     t2 = json.loads((RES_DIR / "eval_tau2_bench_qwen235b_avg4.json").read_text())["arms"]
-    hero = json.loads((RES_DIR / "eval_b300_systems_hero.json").read_text())["arms"]
-    sse31 = json.loads((RES_DIR / "vllm_sse_vl_vl_lb_3_1_24m_long.json").read_text())
-    sse44 = json.loads((RES_DIR / "vllm_sse_vl_vl_orig_4_4_long.json").read_text())
 
-    def hero_240k_tpot(arm_key: str) -> float:
-        for row in hero[arm_key]["matrix_a_cold"]:
-            if row["prompt_len"] >= 240000 and row["batch"] == 1:
-                return row["tpot_mean_ms"]
-        raise KeyError(arm_key)
+    def sse_128k_b4(stem: str) -> float:
+        rows = json.loads((RES_DIR / f"vllm_sse_vl_{stem}_long.json").read_text())["results"]
+        return next(r["agg_decode_tok_s"] for r in rows if r["L"] == 131072 and r["B"] == 4)
 
-    tpot_44 = hero_240k_tpot("vl_orig_4_4")
+    sse_base_44 = sse_128k_b4("vl_orig_4_4")
     bc_lat_44 = bc2["vl_orig_4_4_apc"]["mean_llm_s"]
     t2_lat_44 = t2["vl_orig_4_4_apc"]["mean_llm_s"]
-    sse_31_spd = next(r["agg_decode_tok_s"] for r in sse31["results"] if r["L"] == 262144 and r["B"] == 2) / next(
-        r["agg_decode_tok_s"] for r in sse44["results"] if r["L"] == 262144 and r["B"] == 2
-    )
 
-    # --- Table 1 ---
+    # --- Table 1 (0 footnotes, 0 missing cells: isolated 128K B=4 decode + full avg@2 BC+ + avg@4 tau2) ---
     t1_map = [
         ("4/4", "vl_orig_4_4", "vl_orig_4_4_apc", False, "vl_orig_4_4_apc", "vl_orig_4_4"),
         ("3/3", "vl_orig_3_3", "vl_orig_3_3_apc", False, "vl_orig_3_3_apc", "vl_orig_3_3"),
-        ("4/3", "vl_lb_4_3_kvonly", "vl_lb_4_3_kv_policy_iex", False, "vl_lb_4_3_kv_policy_iex", "vl_lb_4_3_kv"),
+        ("4/3", "vl_lb_4_3_kvonly", "vl_lb_4_3_kv_policy_iex", False, "vl_lb_4_3_kv_policy_iex", "vl_lb_4_3_kvonly_12m"),
         ("2/2", "vl_orig_2_2", "vl_orig_2_2_apc", False, "vl_orig_2_2_apc", "vl_orig_2_2"),
-        ("4/2_kv", "vl_lb_4_2_kvonly", "vl_lb_4_2_kv_policy_iex", False, "vl_lb_4_2_kv_policy_iex", "vl_lb_4_2_kv"),
-        ("4/2_lora", "vl_lb_4_2_onpolicy", "vl_lb_4_2_onpolicy_iex", False, "vl_lb_4_2_onpolicy_iex", "vl_lb_4_2_onpolicy"),
+        ("4/2_kv", "vl_lb_4_2_kvonly", "vl_lb_4_2_kv_policy_iex", False, "vl_lb_4_2_kv_policy_iex", "vl_lb_4_2_kvonly_12m"),
+        ("4/2_lora", "vl_lb_4_2_onpolicy", "vl_lb_4_2_onpolicy_iex", False, "vl_lb_4_2_onpolicy_iex", "vl_lb_4_2_kvonly_12m"),
         ("1/1", "vl_orig_1_1", "vl_orig_1_1_apc", False, "vl_orig_1_1_apc", "vl_orig_1_1"),
-        ("4/1", "vl_lb_4_1", "vl_lb_4_1_policy_iex", False, "vl_lb_4_1_policy_iex", "vl_lb_4_1"),
-        ("3/1", "vl_lb_3_1", "vl_lb_3_1_policy_iex", False, "vl_lb_3_1_policy_iex", None),
+        ("4/1", "vl_lb_4_1", "vl_lb_4_1_policy_iex", False, "vl_lb_4_1_policy_iex", "vl_lb_4_1_24m"),
+        ("3/1", "vl_lb_3_1", "vl_lb_3_1_policy_iex", False, "vl_lb_3_1_policy_iex", "vl_lb_3_1_24m"),
     ]
     rows = _parse_rows(_extract_table_block(tex, "tab:inkling_pareto"))
     data_rows = [r for r in rows if r[1] in ("4/4", "3/3", "4/3", "2/2", "4/2", "1/1", "4/1", "3/1")]
     v.eq("tab1_row_count", len(data_rows), len(t1_map))
-    for row, (tag, k_tp1, k_bc, is_s100, k_t2, k_hero) in zip(data_rows, t1_map):
+    for row, (tag, k_tp1, k_bc, is_s100, k_t2, k_sse) in zip(data_rows, t1_map):
         gpqa = pct(tp1[k_tp1]["gpqa_diamond_high"]["score"])
         gw = pct(tp1[k_tp1]["graphwalks_bfs_256k"]["score"])
         mrcr = pct(tp1[k_tp1]["mrcr_8n_256k_512k"]["score"])
         avg3 = (gpqa + gw + mrcr) / 3.0
-        spd_dec = (tpot_44 / hero_240k_tpot(k_hero)) if k_hero else sse_31_spd
+        spd_dec = sse_128k_b4(k_sse) / sse_base_44
         bc_src = bcs[k_bc] if is_s100 else bc2[k_bc]
         bc_acc = bc_src["judge_acc_pct"] if is_s100 else bc_src["avg2_judge_acc_pct"]
         bc_lat = bc_src["mean_llm_s"]
@@ -229,11 +223,7 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
         v.eq(f"tab1:{tag}:mrcr", _floats(row[4])[0], r_hu(mrcr, 1))
         avg_cell = _floats(row[5])
         v.eq(f"tab1:{tag}:avg3", avg_cell[0], r_hu(avg3, 1))
-        if k_hero is not None:
-            v.eq(f"tab1:{tag}:dec_spd", avg_cell[1], r_hu(spd_dec, 2))
-        else:
-            v.check_true(f"tab1:{tag}:dec_spd_dash", "--" in row[5], f"Expected '--' for {tag} 240K B=1 col, got {row[5]!r}")
-            v.eq(f"tab1:{tag}:sse_256k_b2_ref", r_hu(sse_31_spd, 2), 2.76)
+        v.eq(f"tab1:{tag}:dec_spd", avg_cell[1], r_hu(spd_dec, 2))
         v.eq(f"tab1:{tag}:bc_acc", _floats(row[6])[0], r_hu(bc_acc, 1))
         v.eq(f"tab1:{tag}:bc_lat", _floats(row[7])[0], r_hu(bc_lat, 1))
         v.eq(f"tab1:{tag}:bc_spd", _floats(row[8])[0], r_hu(bc_spd, 2))
@@ -244,7 +234,7 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
 
     # --- Table 11 ---
     t11_rows = _parse_rows(_extract_table_block(tex, "tab:official_align"))
-    t11_data = [r for r in t11_rows if r[0].startswith(("Inkling-2-Mini", "TML-varloop", "LoopBridge"))]
+    t11_data = [r for r in t11_rows if r[0].startswith(("Inkling-2-Mini", "TML-varloop", "LoopBridge", "Training-free"))]
     native_keys = [
         ("mini_orig_3_3", (86.6, 69.7, 46.4)),
         ("vl_orig_1_1", (69.6, 23.5, 27.2)),
@@ -259,6 +249,7 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
         ("vl_lb_4_2_kvonly", "vl_orig_2_2"),
         ("vl_lb_4_2_onpolicy", "vl_orig_2_2"),
         ("vl_lb_4_3_kvonly", "vl_orig_3_3"),
+        ("vl_tf_4_3_anchored", "vl_orig_3_3"),
         ("vl_lb_4_3_onpolicy", "vl_orig_3_3"),
         ("vl_lb_5_3_kvonly", "vl_orig_3_3"),
     ]

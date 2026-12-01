@@ -65,12 +65,14 @@ launch_arm() {
     else
       extra+=(--multi-turn-policy reprefill)
     fi
+    local tail_extra=()
     if [ "$no_ext" = "1" ] && [ "$policy" != "inc_exact" ]; then
-      extra+=(--extra-args --no-enable-extensible-kv-cache)
+      tail_extra+=(--extra-args --no-enable-extensible-kv-cache)
     fi
     CUDA_VISIBLE_DEVICES=$gpu "$VLLM_PY" -m inkling.vllm_loopbridge serve \
       --model "$M_VL" --mode "$mode" --m "$m" --n "$n" "${extra[@]}" \
       --port "$port" --max-model-len "$maxlen" --gpu-memory-utilization "$util" \
+      "${tail_extra[@]}" \
       > "$log" 2>&1 &
   fi
 }
@@ -136,11 +138,11 @@ fi
 if [ ! -f "$OUT/h100_80g/lb_4_2_iex_80g.json" ]; then
   echo "[$(date +%H:%M:%S)] === STEP 2B: <= 80 GiB H100 Memory-Budget Verification (3 GPUs parallel) ==="
   wait_gpus_empty
-  # On 288 GB B300: util=0.255 -> ~73.5 GiB total budget (<= 80 GiB!)
-  # For Policy I-exact 4/2 (+50% shadow allocated after vLLM KV): util=0.185 -> ~53 GiB vLLM + ~18 GiB shadow = ~71 GiB (<= 80 GiB!)
+  # On 268.6 GiB B300: util=0.255 -> 69.1-69.4 GiB physical VRAM (<= 80 GiB H100!) with 136K KV tokens (fits 128K B=1!)
+  # For Policy I-exact 4/2 (+50% shadow + APC hybrid blocks): util=0.215 -> ~57.8 GiB vLLM (~31.4 GiB KV, ~27K APC toks) + ~15.7 GiB shadow = ~74 GiB (<= 80 GiB H100!)
   launch_arm 0 8000 0.255 135000 native     4 4 "" "" noapc "$OUT/vllm_logs/s2b_orig44_80g.log" 1
   launch_arm 1 8001 0.255 135000 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored noapc     "$OUT/vllm_logs/s2b_lb42_st_80g.log" 1
-  launch_arm 2 8002 0.185 135000 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored inc_exact "$OUT/vllm_logs/s2b_lb42_iex_80g.log" 1
+  launch_arm 2 8002 0.215  24576 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored inc_exact "$OUT/vllm_logs/s2b_lb42_iex_80g.log" 1
   wait_port_list "step2b_80g" 8000 8001 8002
 
   # Capture exact live nvidia-smi + vLLM KV/shadow telemetry BEFORE & DURING serving
@@ -164,12 +166,13 @@ for g, name, log in [
 print("80GB_VRAM_AUDIT:", json.dumps(audit, indent=2), flush=True)
 PY
 
-  REGIMES_80G="4096:1:256,4096:8:256,4096:32:256,65536:1:256,65536:2:256,131072:1:256"
+  REGIMES_80G_ST="4096:1:256,4096:8:256,4096:32:256,65536:1:256,65536:2:256,131072:1:256"
+  REGIMES_80G_IEX="4096:1:256,4096:4:256,16384:1:256"
   PIDS=()
-  for spec in "0:orig_4_4_80g" "1:lb_4_2_st_80g" "2:lb_4_2_iex_80g"; do
-    g="${spec%%:*}"; name="${spec#*:}"
+  for spec in "0|orig_4_4_80g|${REGIMES_80G_ST}" "1|lb_4_2_st_80g|${REGIMES_80G_ST}" "2|lb_4_2_iex_80g|${REGIMES_80G_IEX}"; do
+    IFS='|' read -r g name regs <<< "$spec"
     "$VLLM_PY" -m inkling.bench_vllm_timing --label "$name" --url "http://127.0.0.1:$((8000+g))" --model "$M_VL" \
-      --prompt-source "$PROMPT_SRC" --regimes "$REGIMES_80G" --repeats 2 --seed 42 \
+      --prompt-source "$PROMPT_SRC" --regimes "$regs" --repeats 2 --seed 42 \
       --output "$OUT/h100_80g/${name}.json" > "$OUT/vllm_logs/s2b_client_${name}.log" 2>&1 &
     PIDS+=($!)
   done

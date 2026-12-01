@@ -736,54 +736,62 @@ def make_multiturn_agentic_fig() -> None:
     ax2.legend(loc="lower left", fontsize=5.3, handlelength=1.2, handletextpad=0.35, labelspacing=0.28, borderaxespad=0.28)
 
     # =========================================================================
-    # Panel (c): Isolated 1x B300 Live vLLM Hero Matrix (eval_b300_systems_hero.json)
+    # Panel (c): Live 1xB300 KV-Bound 64K Hardware Serving Pareto (B=1..8)
+    # DeepSeek / SemiAnalysis style: System Throughput (TPS/GPU) vs User Interactivity (TPS/User)
     # =========================================================================
-    wl_labels = ["8K\n2K out", "32K\n2K out", "128K\n2K out", "64K\n5-turn", "128K\n5-turn"]
-    xs = np.arange(len(wl_labels))
+    hw_path = RES / "eval_hardware_pareto_b300.json"
+    hw_d = json.load(open(hw_path))["step2a_hw_pareto"]
 
-    def hero_wall(arm: str) -> list[float]:
-        mb = {r["prompt_len"]: r["e2e_mean_s"] for r in hero_d[arm]["matrix_b_reasoning_2k"]}
-        mc = {(r["init_len"], r["batch"]): r["mean_session_wall_s"] for r in hero_d[arm]["matrix_c_multiturn_apc"]}
-        return [mb[8192], mb[32768], mb[131072], mc[(65536, 1)], mc[(131072, 1)]]
+    def hw_pts(arm: str, L: int = 65536):
+        rows = sorted([r for r in hw_d[arm] if r["L"] == L], key=lambda x: x["B"])
+        return [r["per_user_decode_tok_s"] for r in rows], [r["agg_decode_tok_s"] for r in rows], [r["B"] for r in rows]
 
-    w44 = hero_wall("vl_orig_4_4")
+    for arm, lbl, ls, col in [
+        ("vl_orig_4_4", "Orig 4/4", "--", "#555555"),
+        ("vl_orig_3_3", "Orig 3/3", "--", "#888888"),
+        ("vl_orig_2_2", "Orig 2/2", ":", "#A8A8A8"),
+    ]:
+        ux, gy, bs = hw_pts(arm)
+        ax3.plot(ux, gy, ls=ls, color=col, lw=1.25, marker="o", ms=3.0, mfc=col, mec="white", mew=0.35, zorder=2)
+        ax3.annotate(lbl.replace("Orig ", ""), (ux[-1], gy[-1]), xytext=(-5, 4.0), textcoords="offset points",
+                     fontsize=5.1, color="#555555", ha="right", va="bottom")
 
-    def sp_hero(arm: str) -> list[float]:
-        w = hero_wall(arm)
-        return [w44[i] / w[i] for i in range(len(w44))]
+    ux42, gy42, _ = hw_pts("vl_lb_4_2_kv")
+    ux41, gy41, _ = hw_pts("vl_lb_4_1")
+    ux44, gy44, _ = hw_pts("vl_orig_4_4")
 
-    y_orig22 = sp_hero("vl_orig_2_2")
-    y_lb41 = sp_hero("vl_lb_4_1")
-    y_lb42_kv = sp_hero("vl_lb_4_2_kv")
-    y_lb42_op = sp_hero("vl_lb_4_2_onpolicy")
-    y_lb43 = sp_hero("vl_lb_4_3_kv")
+    ax3.plot(ux42, gy42, "-", color=OURS_DARK, lw=1.75, marker="s", ms=3.8, mec="white", mew=0.45, zorder=4, label="LB 4/2 (r=0)")
+    ax3.plot(ux41, gy41, "-", color=OURS, lw=1.85, marker="^", ms=4.2, mec="white", mew=0.45, zorder=5, label="LB 4/1 (+LoRA)")
+    ax3.plot([], [], "--", color="#666666", lw=1.2, marker="o", ms=3.0, label="Orig 4/4, 3/3, 2/2")
 
-    ax3.axhline(1.0, color=NAT, ls=":", lw=0.85, zorder=1)
-    ax3.plot(xs, y_lb41, "-", color=OURS_LIGHT, lw=1.65, marker="^", ms=4.4, label="LB 4/1 (+30% KV)")
-    ax3.plot(xs, y_lb42_kv, "-", color=OURS_DARK, lw=1.85, marker="s", ms=4.2, label="LB 4/2 (r=0 / +LoRA*, +50%)")
-    ax3.plot(xs, y_lb43, "-", color=OURS, lw=1.40, marker="s", mfc="white", mec=OURS_DARK, mew=0.95, ms=4.0, label="LB 4/3 r=0 (+70%)")
+    ax3.annotate("", xy=(ux42[-1] - 5, gy42[-1] - 40), xytext=(ux44[-1] + 5, gy44[-1] + 40),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS_DARK, lw=0.85, mutation_scale=6.5), zorder=3)
+    ax3.annotate("", xy=(ux41[-1] - 6, gy41[-1] - 45), xytext=(ux42[-1] + 5, gy42[-1] + 45),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.85, mutation_scale=6.5), zorder=3)
 
-    ax3.annotate(f"{y_lb41[1]:.2f}×", (xs[1], y_lb41[1]), xytext=(0, 4.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="center")
-    ax3.annotate(f"{y_lb41[-1]:.2f}×", (xs[-1], y_lb41[-1]), xytext=(-2, 4.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="right")
-    ax3.annotate(f"{y_lb42_kv[0]:.2f}×", (xs[0], y_lb42_kv[0]), xytext=(2, -10.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="left")
-    ax3.annotate(f"{y_lb42_kv[-1]:.2f}×", (xs[-1], y_lb42_kv[-1]), xytext=(-2, -10.5), textcoords="offset points", fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="right")
-    ax3.annotate(f"{y_lb43[-1]:.2f}×", (xs[-1], y_lb43[-1]), xytext=(-2, -10.0), textcoords="offset points", fontsize=5.1, fontweight="bold", color=OURS, ha="right")
-    ax3.text(xs[2], y_lb42_kv[2] - 0.14, "*+LoRA matches r=0 (<0.3%)", fontsize=4.5, color=OURS_DARK, ha="center", va="top")
+    ax3.annotate(f"4/1 B=8: {gy41[-1]:.0f} tok/s\n(2.68× both axes)", (ux41[-1], gy41[-1]), xytext=(8, -1),
+                 textcoords="offset points", fontsize=4.95, fontweight="bold", color=OURS_DARK, ha="left", va="center",
+                 linespacing=1.08, bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.16), zorder=7)
+    ax3.annotate(f"4/2 B=8: {gy42[-1]:.0f}\n(=2/2, 1.72× 4/4)", (ux42[-1], gy42[-1]), xytext=(8, 12),
+                 textcoords="offset points", fontsize=4.85, fontweight="bold", color=OURS_DARK, ha="left", va="bottom",
+                 linespacing=1.06, bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.14),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.4, shrinkA=0, shrinkB=2.5), zorder=7)
+    ax3.annotate("B=1", (ux41[0], gy41[0]), xytext=(5, 4.0), textcoords="offset points", fontsize=4.8, color=OURS_DARK, ha="left")
+    ax3.annotate("B=1", (ux44[0], gy44[0]), xytext=(4, -2.0), textcoords="offset points", fontsize=4.7, color="#666666", ha="left")
 
-    ax3.set_xticks(xs)
-    ax3.set_xticklabels(wl_labels, fontsize=5.35)
-    ax3.set_xlabel("1×B300 Workload (B=1; 78.8–79.4% APC)", fontsize=6.1, labelpad=2.5)
-    ax3.set_ylabel("Live E2E speedup vs. Orig 4/4", fontsize=6.6)
-    ax3.set_xlim(-0.28, 4.28)
-    ax3.set_ylim(0.55, 2.52)
-    ax3.set_yticks([1.0, 1.5, 2.0, 2.5])
-    ax3.set_yticklabels(["1.0×", "1.5×", "2.0×", "2.5×"])
-    ax3.grid(axis="y", color=GRID, lw=0.55)
+    ax3.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.4, labelpad=2.0)
+    ax3.set_ylabel("GPU Throughput (tok/s / GPU)", fontsize=6.4)
+    ax3.set_xlim(70, 455)
+    ax3.set_ylim(0, 2460)
+    ax3.set_yticks([0, 500, 1000, 1500, 2000])
+    ax3.set_yticklabels(["0", "0.5k", "1.0k", "1.5k", "2.0k"])
+    ax3.grid(color=GRID, lw=0.55)
     ax3.set_axisbelow(True)
-    ax3.set_title("(c) Live 1×B300 Policy I-exact E2E", fontsize=6.8, fontweight="bold", pad=5)
-    ax3.legend(loc="lower center", ncol=1, fontsize=4.8, handlelength=1.20, handletextpad=0.35, labelspacing=0.22, borderaxespad=0.30)
+    ax3.set_title("(c) 64K Hardware Pareto (B=1→8, 1×B300)", fontsize=6.6, fontweight="bold", pad=5)
+    ax3.legend(loc="upper left", fontsize=4.85, handlelength=1.2, handletextpad=0.35, labelspacing=0.22, borderaxespad=0.28,
+               frameon=True, facecolor="white", edgecolor="#E5E5E5", framealpha=0.92)
 
-    fig.subplots_adjust(left=0.062, right=0.992, top=0.88, bottom=0.18, wspace=0.24)
+    fig.subplots_adjust(left=0.062, right=0.992, top=0.88, bottom=0.18, wspace=0.26)
     save(fig, "fig_multiturn_agentic")
 
 
@@ -919,6 +927,191 @@ def make_cost_per_solved_fig() -> None:
     save(fig, "fig_cost_per_solved")
 
 
+def make_hardware_pareto_fig() -> None:
+    """DeepSeek / SemiAnalysis style Hardware Serving Pareto (System Throughput TPS/GPU vs
+    User Interactivity TPS/User) across 4K (B=1..64) and KV-bound 64K (B=1..8) on 1x B300,
+    with <=80 GiB H100 memory-budget verification callout."""
+    hw_path = RES / "eval_hardware_pareto_b300.json"
+    if not hw_path.exists():
+        return
+    raw = json.load(open(hw_path))
+    hw_d = raw["step2a_hw_pareto"]
+    h100 = raw["step2b_h100_80g"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.9, 2.95))
+
+    def pts(arm: str, L: int):
+        rows = sorted([r for r in hw_d[arm] if r["L"] == L], key=lambda x: x["B"])
+        return [r["per_user_decode_tok_s"] for r in rows], [r["agg_decode_tok_s"] for r in rows], [r["B"] for r in rows]
+
+    # ---- Panel (a): 4K Context (B=1..64) ----
+    for arm, lbl, ls, col, xyoff, ha in [
+        ("vl_orig_4_4", "Orig 4/4", "--", "#555555", (0, 5.0), "center"),
+        ("vl_orig_3_3", "Orig 3/3", "--", "#888888", (-1, 5.5), "center"),
+        ("vl_orig_2_2", "Orig 2/2\n(=LB 4/2)", ":", "#A8A8A8", (-2, 7.0), "center"),
+    ]:
+        ux, gy, bs = pts(arm, 4096)
+        ax1.plot(ux, gy, ls=ls, color=col, lw=1.35, marker="o", ms=3.3, mfc=col, mec="white", mew=0.35, zorder=2)
+        ax1.annotate(lbl, (ux[-1], gy[-1]), xytext=xyoff, textcoords="offset points",
+                     fontsize=5.1, color="#555555", ha=ha, va="bottom", linespacing=1.04)
+
+    ux42, gy42, bs42 = pts("vl_lb_4_2_kv", 4096)
+    ux41, gy41, bs41 = pts("vl_lb_4_1", 4096)
+    ux44, gy44, bs44 = pts("vl_orig_4_4", 4096)
+
+    l1, = ax1.plot(ux42, gy42, "-", color=OURS_DARK, lw=1.9, marker="s", ms=4.2, mec="white", mew=0.45, zorder=4)
+    l2, = ax1.plot(ux41, gy41, "-", color=OURS, lw=2.0, marker="^", ms=4.5, mec="white", mew=0.45, zorder=5)
+    l3, = ax1.plot([], [], "--", color="#666666", lw=1.3, marker="o", ms=3.3)
+
+    i44_16 = bs44.index(16)
+    ax1.vlines(ux42[-1], gy44[i44_16], gy42[-1], color=OURS_DARK, ls=":", lw=1.0, zorder=3)
+    ax1.annotate("", xy=(ux42[-1], gy42[-1] - 250), xytext=(ux42[-1], gy44[i44_16] + 250),
+                 arrowprops=dict(arrowstyle="<->", color=OURS_DARK, lw=0.95, mutation_scale=7.0), zorder=4)
+    ax1.annotate("4.04× GPU tok/s\nat ~118 tok/s/user\n(4/2 B=64 vs 4/4 B=16)",
+                 (ux42[-1], 0.50 * gy42[-1] + 0.50 * gy44[i44_16]), xytext=(26, 2), textcoords="offset points",
+                 fontsize=4.9, fontweight="bold", color=OURS_DARK, ha="left", va="center", linespacing=1.10,
+                 bbox=dict(facecolor="white", edgecolor="#F2C6B4", lw=0.5, alpha=0.95, pad=0.20),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.5, shrinkA=0, shrinkB=2.0), zorder=7)
+
+    ax1.annotate(f"LB 4/1 B=64: {gy41[-1]:,.0f} tok/s\n(2.51× GPU & user speed)", (ux41[-1], gy41[-1]), xytext=(14, -1),
+                 textcoords="offset points", fontsize=5.15, fontweight="bold", color=OURS_DARK, ha="left", va="center",
+                 linespacing=1.08, bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.18),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
+    ax1.annotate("B=1", (ux41[0], gy41[0]), xytext=(6, -1), textcoords="offset points", fontsize=4.9, color=OURS_DARK, ha="left", va="center")
+    ax1.annotate("B=1", (ux44[0], gy44[0]), xytext=(6, -1), textcoords="offset points", fontsize=4.8, color="#666666", ha="left", va="center")
+
+    ax1.set_title("(a) 4K Context (B = 1 → 64, 1×B300)", fontsize=7.0, fontweight="bold", pad=5.5)
+    ax1.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.4, labelpad=2.2)
+    ax1.set_ylabel("System Throughput (tok/s / GPU)", fontsize=6.5)
+    ax1.set_xlim(32, 430)
+    ax1.set_ylim(-250, 12600)
+    ax1.set_yticks([0, 2000, 4000, 6000, 8000, 10000, 12000])
+    ax1.set_yticklabels(["0", "2k", "4k", "6k", "8k", "10k", "12k"])
+    ax1.grid(color=GRID, lw=0.55)
+    ax1.set_axisbelow(True)
+
+    # ---- Panel (b): KV-Bound 64K Context (B=1..8) + <=80 GiB H100 Cap Badge ----
+    for arm, lbl, ls, col, xyoff, ha in [
+        ("vl_orig_4_4", "Orig 4/4", "--", "#555555", (0, 5.5), "center"),
+        ("vl_orig_3_3", "Orig 3/3", "--", "#888888", (-1, 5.5), "center"),
+        ("vl_orig_2_2", "Orig 2/2", ":", "#A8A8A8", (-5, 5.0), "right"),
+    ]:
+        ux, gy, bs = pts(arm, 65536)
+        ax2.plot(ux, gy, ls=ls, color=col, lw=1.35, marker="o", ms=3.3, mfc=col, mec="white", mew=0.35, zorder=2)
+        ax2.annotate(lbl, (ux[-1], gy[-1]), xytext=xyoff, textcoords="offset points",
+                     fontsize=5.2, color="#555555", ha=ha, va="bottom")
+
+    ux42_64, gy42_64, _ = pts("vl_lb_4_2_kv", 65536)
+    ux41_64, gy41_64, _ = pts("vl_lb_4_1", 65536)
+    ux44_64, gy44_64, _ = pts("vl_orig_4_4", 65536)
+
+    ax2.plot(ux42_64, gy42_64, "-", color=OURS_DARK, lw=1.9, marker="s", ms=4.2, mec="white", mew=0.45, zorder=4)
+    ax2.plot(ux41_64, gy41_64, "-", color=OURS, lw=2.0, marker="^", ms=4.5, mec="white", mew=0.45, zorder=5)
+
+    ax2.annotate(f"LB 4/1 B=8: {gy41_64[-1]:,.0f} tok/s\n(2.68× GPU & user speed)", (ux41_64[-1], gy41_64[-1]), xytext=(12, -1),
+                 textcoords="offset points", fontsize=5.15, fontweight="bold", color=OURS_DARK, ha="left", va="center",
+                 linespacing=1.08, bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.18),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
+    ax2.annotate(f"LB 4/2 B=8: {gy42_64[-1]:,.0f} tok/s\n(<0.5% vs 2/2; 1.72× 4/4)", (ux42_64[-1], gy42_64[-1]), xytext=(4, 16),
+                 textcoords="offset points", fontsize=4.9, fontweight="bold", color=OURS_DARK, ha="left", va="bottom",
+                 linespacing=1.08, bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.14),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
+    ax2.annotate("B=1", (ux41_64[0], gy41_64[0]), xytext=(5, 4.0), textcoords="offset points", fontsize=4.9, color=OURS_DARK, ha="left")
+    ax2.annotate("B=1", (ux44_64[0], gy44_64[0]), xytext=(5, -2.0), textcoords="offset points", fontsize=4.8, color="#666666", ha="left")
+
+    va = h100["vram_audit"]
+    badge = (
+        f"≤80 GiB H100 (nvidia-smi):\n"
+        f"• 1-turn 4/2: {va['lb_4_2_st_80g']['nvidia_smi_startup_gib']:.1f} GiB (128K)\n"
+        f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (+50%)"
+    )
+    ax2.text(0.025, 0.965, badge, transform=ax2.transAxes, fontsize=4.7, color="#333333", ha="left", va="top",
+             linespacing=1.18, bbox=dict(facecolor="#F9F9F9", edgecolor="#CCCCCC", lw=0.6, pad=0.30), zorder=7)
+
+    ax2.set_title("(b) KV-Bound 64K Context (B = 1 → 8, 1×B300)", fontsize=7.0, fontweight="bold", pad=5.5)
+    ax2.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.4, labelpad=2.2)
+    ax2.set_ylabel("System Throughput (tok/s / GPU)", fontsize=6.5)
+    ax2.set_xlim(58, 455)
+    ax2.set_ylim(-50, 2560)
+    ax2.set_yticks([0, 500, 1000, 1500, 2000])
+    ax2.set_yticklabels(["0", "0.5k", "1.0k", "1.5k", "2.0k"])
+    ax2.grid(color=GRID, lw=0.55)
+    ax2.set_axisbelow(True)
+
+    fig.legend([l1, l2, l3], ["LoopBridge 4/2 (r=0, overlaps Orig 2/2)", "LoopBridge 4/1 (+LoRA)", "Original 4/4, 3/3, 2/2"],
+               loc="upper center", ncol=3, fontsize=5.8, frameon=False, bbox_to_anchor=(0.53, 0.995), handlelength=1.8, columnspacing=1.4)
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.81, bottom=0.16, wspace=0.20)
+    save(fig, "fig_hardware_pareto")
+
+
+def make_mrcr_decay_fig() -> None:
+    """Long-Context Effective Capacity Decay Curve (MRCR v2 8-needle: 16K-32K -> 32K-64K ->
+    64K-128K -> 128K-256K [top_p=1.0 avg@2] anchored to official 256K-512K [avg@4])."""
+    md_path = RES / "eval_mrcr_capacity_decay.json"
+    if not md_path.exists():
+        return
+    md = json.load(open(md_path))
+    arms = md["arms"]
+    bins = ["mrcr_8n_16k_32k", "mrcr_8n_32k_64k", "mrcr_8n_64k_128k", "mrcr_8n_128k_256k", "mrcr_8n_256k_512k"]
+    xlabels = ["16K–32K\n(med 27K)", "32K–64K\n(med 57K)", "64K–128K\n(med 107K)", "128K–256K\n(med 222K)", "256K–512K\n(official @4)"]
+    xs = np.arange(len(bins))
+
+    def ys(arm: str) -> list[float]:
+        return [arms[arm][b]["score_pct"] for b in bins]
+
+    y44 = ys("vl_orig_4_4")
+    y22 = ys("vl_orig_2_2")
+    y42 = ys("vl_lb_4_2_onpolicy")
+    y11 = ys("vl_orig_1_1")
+    y41 = ys("vl_lb_4_1")
+
+    fig, ax = plt.subplots(figsize=(6.8, 2.75))
+
+    ax.fill_between(xs, y22, y42, where=[a >= b for a, b in zip(y42, y22)], interpolate=True,
+                    color=OURS_DARK, alpha=0.10, zorder=1)
+    ax.fill_between(xs, y11, y41, where=[a >= b for a, b in zip(y41, y11)], interpolate=True,
+                    color=OURS, alpha=0.12, zorder=1)
+
+    ax.plot(xs, y44, "--", color="#3A3A3A", lw=1.45, marker="o", ms=3.8, mfc="#3A3A3A", mec="white", mew=0.45, zorder=3, label="Original 4/4 (1.00× ceiling)")
+    ax.plot(xs, y42, "-", color=OURS_DARK, lw=2.1, marker="s", ms=4.8, mec="white", mew=0.5, zorder=5, label="LoopBridge 4/2 (+LoRA, 1.73×, 0% trunc.)")
+    ax.plot(xs, y22, "--", color="#7F7F7F", lw=1.4, marker="o", ms=3.8, mfc="#7F7F7F", mec="white", mew=0.45, zorder=3, label="Original 2/2 (1.72×)")
+    ax.plot(xs, y41, "-", color=OURS, lw=2.0, marker="^", ms=5.0, mec="white", mew=0.5, zorder=5, label="LoopBridge 4/1 (+LoRA, 2.72×)")
+    ax.plot(xs, y11, ":", color="#A6A6A6", lw=1.4, marker="o", ms=3.8, mfc="#A6A6A6", mec="white", mew=0.45, zorder=3, label="Original 1/1 (2.68×)")
+
+    ax.annotate(f"{y44[-1]:.1f}%", (xs[-1], y44[-1]), xytext=(6, 0), textcoords="offset points", fontsize=5.6, fontweight="bold", color="#3A3A3A", va="center")
+    ax.annotate(f"{y42[-1]:.1f}% (+8.7*)", (xs[-1], y42[-1]), xytext=(6, 1), textcoords="offset points", fontsize=5.6, fontweight="bold", color=OURS_DARK, va="center")
+    ax.annotate(f"{y22[-1]:.1f}%", (xs[-1], y22[-1]), xytext=(6, -1), textcoords="offset points", fontsize=5.5, color="#666666", va="center")
+    ax.annotate(f"{y41[-1]:.1f}% (+10.4*)", (xs[-1], y41[-1]), xytext=(6, 1), textcoords="offset points", fontsize=5.6, fontweight="bold", color=OURS_DARK, va="center")
+    ax.annotate(f"{y11[-1]:.1f}%", (xs[-1], y11[-1]), xytext=(6, -1), textcoords="offset points", fontsize=5.5, color="#888888", va="center")
+
+    ax.annotate("+5.2 pp @ 256K\n(≥90% extended 2×)", (xs[3], y42[3]), xytext=(-20, -24), textcoords="offset points",
+                fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.08,
+                bbox=dict(facecolor="white", edgecolor="#F2C6B4", lw=0.5, alpha=0.94, pad=0.20),
+                arrowprops=dict(arrowstyle="-|>", color=OURS_DARK, lw=0.65, mutation_scale=6.0), zorder=7)
+    ax.annotate("+21.9* pp @ 128K\n(4× context vs 1/1 @ 32K)", (xs[2], y41[2]), xytext=(-28, 14), textcoords="offset points",
+                fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="center", va="bottom", linespacing=1.08,
+                bbox=dict(facecolor="white", edgecolor="#F2C6B4", lw=0.5, alpha=0.94, pad=0.20),
+                arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.65, mutation_scale=6.0), zorder=7)
+
+    ax.hlines(y11[0], xs[0], xs[2], color=OURS, ls=":", lw=0.85, alpha=0.75, zorder=2)
+
+    ax.set_xticks(xs)
+    ax.set_xticklabels(xlabels, fontsize=6.0)
+    ax.set_xlabel("MRCR v2 8-Needle Context Length Bucket (Official top_p=1.0, T=1.0)", fontsize=6.5, labelpad=2.5)
+    ax.set_ylabel("MRCR v2 8-Needle Accuracy (%)", fontsize=6.6)
+    ax.set_xlim(-0.22, 4.72)
+    ax.set_ylim(14, 105)
+    ax.set_yticks([20, 40, 60, 80, 100])
+    ax.grid(axis="y", color=GRID, lw=0.55)
+    ax.set_axisbelow(True)
+    ax.set_title("Long-Context Effective Capacity Decay on 26.4B TML-d24-varloop: Deep Prefill (m=4) Flattens Recall Collapse", fontsize=7.0, fontweight="bold", pad=6.0)
+    ax.legend(loc="lower left", ncol=2, fontsize=5.2, handlelength=1.4, handletextpad=0.35, columnspacing=0.9,
+              frameon=True, facecolor="white", edgecolor="#E5E5E5", framealpha=0.94)
+
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.88, bottom=0.20)
+    save(fig, "fig_mrcr_decay")
+
+
 def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
     print(f"=== {len(AVG4_ARMS)}-ARM TRUE 5/5 SYMMETRIC AVG@4 SCORES ({len(AVG4_ARMS)*4304:,} ROLLOUTS) ===")
     for arm in AVG4_ARMS:
@@ -1012,7 +1205,7 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
     # Multi-turn, agentic & official alignment summaries (Appendices H & O)
     for fn, title in [
         ("eval_official_align_topp1.json", "THINKING MACHINES UNCAPPED top_p=1.0 ALIGNMENT"),
-        ("eval_browsecomp_plus_v2_avg2.json", "BROWSECOMP-PLUS v2 AVG@2 (8 CORE ARMS, 13,280 EPISODES)"),
+        ("eval_browsecomp_plus_v2_avg2.json", "BROWSECOMP-PLUS v2 AVG@2 (10 CORE ARMS, 16,600 EPISODES)"),
         ("eval_tau2_bench_qwen235b_avg4.json", "EXTERNAL QWEN3-235B TAU2-BENCH AVG@4 (12 ARMS, 13,344 EPISODES)"),
         ("eval_b300_systems_hero.json", "ISOLATED 1x B300 LIVE vLLM SYSTEMS HERO MATRIX"),
     ]:
@@ -1064,9 +1257,12 @@ def main() -> None:
     make_speed_fig(vllm_vl)
     make_multiturn_agentic_fig()
     make_cost_per_solved_fig()
+    make_hardware_pareto_fig()
+    make_mrcr_decay_fig()
     print(
         f"Generated {OUT / 'fig_inkling_main.pdf'}, {OUT / 'fig_inkling_controls.pdf'}, "
-        f"{OUT / 'fig_inkling_speed.pdf'}, {OUT / 'fig_multiturn_agentic.pdf'}, and {OUT / 'fig_cost_per_solved.pdf'}"
+        f"{OUT / 'fig_inkling_speed.pdf'}, {OUT / 'fig_multiturn_agentic.pdf'}, "
+        f"{OUT / 'fig_cost_per_solved.pdf'}, {OUT / 'fig_hardware_pareto.pdf'}, and {OUT / 'fig_mrcr_decay.pdf'}"
     )
     print_verified_summary(evals_avg1, evals_avg4)
 
