@@ -518,6 +518,7 @@ class SystemConfig:
     decode_depths: tuple[int, ...] = (1,)
     lora_rank: int = 64
     freeze_maps: bool = False
+    freeze_key_maps: bool = False  # Freeze global NoPE key maps to exact Identity (V-only bridge)
     kv_map_layers: str = "all"  # "global" (L11, L17, L23 only) or "all" (18 layers; legacy default for v2 ckpt compat)
     kv_map_cross_pass: bool = False  # Cross-Pass Global KV Fusion across all m prefill passes
     adapt_router: bool = True
@@ -731,6 +732,9 @@ class InklingLoopBridgeSystem(nn.Module):
                 cross_pass=cfg.kv_map_cross_pass,
                 max_prefill_passes=cfg.max_prefill_passes,
             )
+            if cfg.freeze_key_maps:
+                for p in list(self.kv_maps.k_loop.parameters()) + list(self.kv_maps.k_post.parameters()):
+                    p.requires_grad_(False)
 
         # 6. Query-chunked checkpointed relative-position attention for 52K+2560 LoopBridge & Distilled training
         if cfg.mode in ("loopbridge", "distilled"):
@@ -740,15 +744,24 @@ class InklingLoopBridgeSystem(nn.Module):
         return [p for p in self.parameters() if p.requires_grad]
 
     def trainable_state(self) -> dict[str, torch.Tensor]:
-        return {
+        out = {
             name: p.detach().cpu().clone()
             for name, p in self.named_parameters()
             if p.requires_grad
         }
+        if self.cfg.freeze_key_maps and self.kv_maps is not None:
+            for name, p in self.named_parameters():
+                if name.startswith("kv_maps.k_loop.") or name.startswith("kv_maps.k_post."):
+                    out[name] = p.detach().cpu().clone()
+        return out
 
     def load_trainable_state(self, state: dict[str, torch.Tensor]) -> None:
         params = dict(self.named_parameters())
         expected = {n for n, p in params.items() if p.requires_grad}
+        if self.cfg.freeze_key_maps and self.kv_maps is not None:
+            for n in params:
+                if n.startswith("kv_maps.k_loop.") or n.startswith("kv_maps.k_post."):
+                    expected.add(n)
         if set(state) != expected:
             missing = expected - set(state)
             extra = set(state) - expected

@@ -1249,6 +1249,153 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
         print(f"  {a:22s} vs {b:22s} | 5B {o5:+6.2f} [{l5:+6.2f},{h5:+6.2f}] | 3L {o3:+6.2f} [{l3:+6.2f},{h3:+6.2f}]")
 
 
+def make_gpqa_tts_fig() -> None:
+    """Experiment 1: Test-Time Scaling x LoopBridge on GPQA Diamond (N=198):
+    (a) Single-sample effort scaling (low 0.2 -> medium 0.7 -> high 0.9) vs 1xB300 B=1 latency (log-x);
+    (b) Parallel majority-vote scaling (Maj@1,3,4,5,8 at high effort, avg@8 unbiased) vs exact 1xB300
+        parallel wall-clock latency E[max_k L_i] / v(B=k) (log-x)."""
+    tts_path = RES / "eval_gpqa_tts_pareto.json"
+    hw_path = RES / "eval_hardware_pareto_b300.json"
+    if not tts_path.exists() or not hw_path.exists():
+        return
+    tts = json.load(open(tts_path))["arms"]
+    hw = json.load(open(hw_path))["step2a_hw_pareto"]
+
+    def smap(hw_arm: str):
+        return {r["B"]: r["per_user_decode_tok_s"] for r in hw[hw_arm] if r["L"] == 4096}
+
+    def vk(sm: dict, k: int) -> float:
+        if k in sm:
+            return sm[k]
+        bs = sorted(sm.keys())
+        return float(np.interp(k, bs, [sm[b] for b in bs]))
+
+    hw_for = {
+        "vl_orig_4_4": "vl_orig_4_4",
+        "vl_orig_2_2": "vl_orig_2_2",
+        "vl_orig_1_1": "vl_lb_4_1",
+        "vl_lb_4_2_lora": "vl_lb_4_2_kv",
+        "vl_lb_4_1_lora": "vl_lb_4_1",
+    }
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.9, 2.95))
+
+    styles = [
+        ("vl_orig_4_4",    "Original 4/4 (ceiling)", "--", "#4D4D4D", "o", 3.8, 1.45, 3),
+        ("vl_orig_2_2",    "Original 2/2",           "--", "#8C8C8C", "o", 3.5, 1.35, 2),
+        ("vl_orig_1_1",    "Original 1/1",           ":",  "#B0B0B0", "o", 3.4, 1.35, 2),
+        ("vl_lb_4_2_lora", "LoopBridge 4/2 (+LoRA)", "-",  OURS_DARK, "s", 4.3, 2.00, 5),
+        ("vl_lb_4_1_lora", "LoopBridge 4/1 (+LoRA)", "-",  OURS,      "^", 4.5, 1.90, 4),
+    ]
+
+    handles, labels = [], []
+    # ---- Panel (a): Effort scaling (low -> medium -> high) ----
+    for arm, lbl, ls, col, mk, ms, lw, zo in styles:
+        sm = smap(hw_for[arm])
+        v1 = sm[1]
+        xs = [tts[arm]["efforts"][e]["mean_tokens"] / v1 for e in ["low", "medium", "high"]]
+        ys = [tts[arm]["efforts"][e]["acc_pct"] for e in ["low", "medium", "high"]]
+        h, = ax1.plot(xs, ys, ls=ls, color=col, lw=lw, marker=mk, ms=ms, mec="white", mew=0.45, zorder=zo)
+        handles.append(h); labels.append(lbl)
+
+    # Effort labels on Orig 4/4 and LB 4/2
+    sm44, sm42 = smap("vl_orig_4_4"), smap("vl_lb_4_2_kv")
+    for e, txt, dy in [("low", "low", 4.5), ("medium", "med", 4.5), ("high", "high", 4.5)]:
+        x = tts["vl_orig_4_4"]["efforts"][e]["mean_tokens"] / sm44[1]
+        y = tts["vl_orig_4_4"]["efforts"][e]["acc_pct"]
+        ax1.annotate(txt, (x, y), xytext=(0, dy), textcoords="offset points", fontsize=4.8, color="#4D4D4D", ha="center")
+    x42h = tts["vl_lb_4_2_lora"]["efforts"]["high"]["mean_tokens"] / sm42[1]
+    y42h = tts["vl_lb_4_2_lora"]["efforts"]["high"]["acc_pct"]
+    ax1.annotate("LB 4/2 high: 80.1%\n(+2.0* vs 2/2, 24.2s)", (x42h, y42h), xytext=(-6, 10), textcoords="offset points",
+                 fontsize=4.9, fontweight="bold", color=OURS_DARK, ha="right", va="bottom", linespacing=1.08,
+                 bbox=dict(facecolor="white", edgecolor="#F2C6B4", lw=0.45, alpha=0.94, pad=0.16),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.5, shrinkA=0, shrinkB=2.5), zorder=7)
+    x22h = tts["vl_orig_2_2"]["efforts"]["high"]["mean_tokens"] / smap("vl_orig_2_2")[1]
+    y22h = tts["vl_orig_2_2"]["efforts"]["high"]["acc_pct"]
+    ax1.annotate("Orig 2/2 stalls\n(78.1%)", (x22h, y22h), xytext=(12, -3), textcoords="offset points",
+                 fontsize=4.7, color="#666666", ha="left", va="center", linespacing=1.05,
+                 arrowprops=dict(arrowstyle="-", color="#999999", lw=0.45, shrinkA=0, shrinkB=2.2), zorder=6)
+    x41h = tts["vl_lb_4_1_lora"]["efforts"]["high"]["mean_tokens"] / smap("vl_lb_4_1")[1]
+    y41h = tts["vl_lb_4_1_lora"]["efforts"]["high"]["acc_pct"]
+    ax1.annotate("LB 4/1 high: 73.2%\n(+4.0* vs 1/1)", (x41h, y41h), xytext=(-20, 4), textcoords="offset points",
+                 fontsize=4.8, fontweight="bold", color=OURS_DARK, ha="right", va="bottom", linespacing=1.06,
+                 bbox=dict(facecolor="white", edgecolor="#F2C6B4", lw=0.45, alpha=0.94, pad=0.14),
+                 arrowprops=dict(arrowstyle="-", color=OURS, lw=0.45, shrinkA=0, shrinkB=2.4), zorder=7)
+
+    ax1.set_xscale("log")
+    ax1.set_xticks([10, 15, 20, 30, 40])
+    ax1.set_xticklabels(["10s", "15s", "20s", "30s", "40s"])
+    ax1.minorticks_off()
+    ax1.set_xlim(9.5, 46)
+    ax1.set_ylim(64.5, 85.2)
+    ax1.set_title("(a) Effort Scaling (low → med → high, B=1)", fontsize=6.9, fontweight="bold", pad=5.5)
+    ax1.set_xlabel("1×B300 Wall-Clock Time (s, log scale)", fontsize=6.3, labelpad=2.2)
+    ax1.set_ylabel("GPQA Diamond Acc. (%)", fontsize=6.5)
+    ax1.grid(color=GRID, lw=0.55)
+    ax1.set_axisbelow(True)
+
+    # ---- Panel (b): Parallel Maj@k scaling at high effort ----
+    ks = [1, 3, 4, 5, 8]
+    c44_1 = tts["vl_orig_4_4"]["maj_at_k_high"]["1"]["acc_pct"]
+    ax2.axhline(c44_1, color="#777777", ls=":", lw=0.9, zorder=1)
+    ax2.text(111, c44_1 - 0.35, f"Orig 4/4 Maj@1 ({c44_1:.1f}%)", fontsize=4.6, color="#555555", ha="right", va="top")
+
+    for arm, lbl, ls, col, mk, ms, lw, zo in styles:
+        sm = smap(hw_for[arm])
+        xs = [tts[arm]["maj_at_k_high"][str(k)]["expected_max_tokens"] / vk(sm, k) for k in ks]
+        ys = [tts[arm]["maj_at_k_high"][str(k)]["acc_pct"] for k in ks]
+        ax2.plot(xs, ys, ls=ls, color=col, lw=lw, marker=mk, ms=ms, mec="white", mew=0.45, zorder=zo)
+
+    # Key callouts on Panel (b)
+    x42_3 = tts["vl_lb_4_2_lora"]["maj_at_k_high"]["3"]["expected_max_tokens"] / vk(sm42, 3)
+    y42_3 = tts["vl_lb_4_2_lora"]["maj_at_k_high"]["3"]["acc_pct"]
+    x42_8 = tts["vl_lb_4_2_lora"]["maj_at_k_high"]["8"]["expected_max_tokens"] / vk(sm42, 8)
+    y42_8 = tts["vl_lb_4_2_lora"]["maj_at_k_high"]["8"]["acc_pct"]
+    x22_8 = tts["vl_orig_2_2"]["maj_at_k_high"]["8"]["expected_max_tokens"] / vk(smap("vl_orig_2_2"), 8)
+    y22_8 = tts["vl_orig_2_2"]["maj_at_k_high"]["8"]["acc_pct"]
+    x44_4 = tts["vl_orig_4_4"]["maj_at_k_high"]["4"]["expected_max_tokens"] / vk(sm44, 4)
+    y44_4 = tts["vl_orig_4_4"]["maj_at_k_high"]["4"]["acc_pct"]
+
+    ax2.annotate(f"LB 4/2 Maj@3: {y42_3:.1f}% ({x42_3:.0f}s)\nbeats 4/4 Maj@1 (38s)", (x42_3, y42_3),
+                 xytext=(-14, 15), textcoords="offset points", fontsize=4.75, fontweight="bold", color=OURS_DARK,
+                 ha="center", va="bottom", linespacing=1.08,
+                 bbox=dict(facecolor="white", edgecolor="#F2C6B4", lw=0.45, alpha=0.95, pad=0.16),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.5, shrinkA=0, shrinkB=2.5), zorder=7)
+    ax2.annotate(f"LB 4/2 Maj@8: {y42_8:.1f}% ({x42_8:.0f}s)\nmatches 4/4 Maj@4 ({x44_4:.0f}s)", (x42_8, y42_8),
+                 xytext=(24, 9), textcoords="offset points", fontsize=4.75, fontweight="bold", color=OURS_DARK,
+                 ha="center", va="bottom", linespacing=1.08,
+                 bbox=dict(facecolor="white", edgecolor="#F2C6B4", lw=0.45, alpha=0.95, pad=0.16),
+                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.5, shrinkA=0, shrinkB=2.5), zorder=7)
+    ax2.annotate(f"Orig 2/2 Maj@8: {y22_8:.1f}%\n(-2.5* vs 4/2; <4/4 Maj@1)", (x22_8, y22_8),
+                 xytext=(-26, -16), textcoords="offset points", fontsize=4.6, color="#555555",
+                 ha="right", va="top", linespacing=1.06,
+                 bbox=dict(facecolor="white", edgecolor="#DDDDDD", lw=0.4, alpha=0.93, pad=0.14),
+                 arrowprops=dict(arrowstyle="-", color="#888888", lw=0.45, shrinkA=0, shrinkB=2.5), zorder=6)
+    ax2.annotate("4/4 Maj@8: 84.1%", (tts["vl_orig_4_4"]["maj_at_k_high"]["8"]["expected_max_tokens"] / vk(sm44, 8),
+                           tts["vl_orig_4_4"]["maj_at_k_high"]["8"]["acc_pct"]),
+                 xytext=(0, -6.0), textcoords="offset points", fontsize=4.5, color="#4D4D4D", ha="center", va="top")
+    ax2.annotate("LB 4/1\nMaj@8: 77.9%", (tts["vl_lb_4_1_lora"]["maj_at_k_high"]["8"]["expected_max_tokens"] / vk(smap("vl_lb_4_1"), 8),
+                                  tts["vl_lb_4_1_lora"]["maj_at_k_high"]["8"]["acc_pct"]),
+                 xytext=(6, 0), textcoords="offset points", fontsize=4.65, fontweight="bold", color=OURS_DARK, ha="left", va="center", linespacing=1.05)
+
+    ax2.set_xscale("log")
+    ax2.set_xticks([25, 40, 60, 100])
+    ax2.set_xticklabels(["25s", "40s", "60s", "100s"])
+    ax2.minorticks_off()
+    ax2.set_xlim(21.5, 118)
+    ax2.set_ylim(67.5, 87.3)
+    ax2.set_title("(b) Parallel Test-Time Scaling (Maj@1→8, High)", fontsize=6.9, fontweight="bold", pad=5.5)
+    ax2.set_xlabel("Parallel 1×B300 Latency E[max L]/v(B=k) (s, log)", fontsize=6.1, labelpad=2.2)
+    ax2.set_ylabel("GPQA Diamond Acc. (%)", fontsize=6.5)
+    ax2.grid(color=GRID, lw=0.55)
+    ax2.set_axisbelow(True)
+
+    fig.legend(handles, labels, loc="upper center", ncol=5, fontsize=5.3, frameon=False,
+               bbox_to_anchor=(0.52, 0.995), handlelength=1.6, columnspacing=0.95)
+    fig.subplots_adjust(left=0.072, right=0.988, top=0.82, bottom=0.16, wspace=0.19)
+    save(fig, "fig_gpqa_tts")
+
+
 def main() -> None:
     evals_avg1, evals_avg4 = load_evals()
     vllm_vl = load_vllm_vl_timing()
@@ -1259,10 +1406,12 @@ def main() -> None:
     make_cost_per_solved_fig()
     make_hardware_pareto_fig()
     make_mrcr_decay_fig()
+    make_gpqa_tts_fig()
     print(
         f"Generated {OUT / 'fig_inkling_main.pdf'}, {OUT / 'fig_inkling_controls.pdf'}, "
         f"{OUT / 'fig_inkling_speed.pdf'}, {OUT / 'fig_multiturn_agentic.pdf'}, "
-        f"{OUT / 'fig_cost_per_solved.pdf'}, {OUT / 'fig_hardware_pareto.pdf'}, and {OUT / 'fig_mrcr_decay.pdf'}"
+        f"{OUT / 'fig_cost_per_solved.pdf'}, {OUT / 'fig_hardware_pareto.pdf'}, "
+        f"{OUT / 'fig_mrcr_decay.pdf'}, and {OUT / 'fig_gpqa_tts.pdf'}"
     )
     print_verified_summary(evals_avg1, evals_avg4)
 

@@ -71,6 +71,12 @@ Evaluated in Thinking Machines' Day-0 vLLM Blackwell engine under their exact un
   <sub><b>Long-context effective capacity decay (MRCR v2 8-needle, 16K–512K, unified <code>top_p=1.0</code>).</b> Symmetric Original 2/2 drops off a cliff past 128K (92.8% → 68.2%) and Original 1/1 collapses across all lengths (71.6% → 21.5%), whereas deep prefill flattens decay: <b>LB 4/2 (+LoRA)</b> extends ≥90% accuracy <b>2×</b> to 256K (92.6%, 0.0% trunc.) and adds <b>+8.7*</b> at 512K, while <b>LB 4/1 (+LoRA)</b> extends effective <code>n=1</code> context <b>4×</b> (74.9% at 64K–128K vs. 1/1's 71.6% at 16K–32K; <b>+21.9*</b> at 64K–128K).</sub>
 </p>
 
+<p align="center">
+  <img src="paper/figs/fig_gpqa_tts.png" alt="Test-time scaling x LoopBridge on GPQA Diamond: effort scaling (low/medium/high) and parallel Maj@1..8" width="94%">
+  <br/>
+  <sub><b>Test-time scaling × LoopBridge on GPQA Diamond (N=198, <code>T=1.0, top_p=1.0</code>, 0.0% trunc., 1×B300 exact wall-clock latency).</b> (a) <b>Effort scaling (<code>low 0.2 → med 0.7 → high 0.9</code>, B=1):</b> Original 2/2 stalls past medium (78.5% → 78.1%), whereas <code>LB 4/2 (+LoRA)</code> keeps scaling to 80.1% (<b>+2.0*</b>, <code>p=0.010</code>) and <code>LB 4/1</code> gains <b>+4.0*</b> (<code>p=0.0012</code>). (b) <b>Parallel majority voting (<code>Maj@1→8</code> at high effort, exact <code>E[max L]/v(B=k)</code>):</b> symmetric Original 2/2 hits a hard ceiling even at <code>Maj@8</code> (81.3%, below single-sample 4/4's 81.9%), whereas deep prefill unlocks scalable test-time diversity—<code>LB 4/2 Maj@3</code> reaches <b>82.0%</b> in 37 s (beating 4/4 <code>Maj@1</code> in 38 s) and <code>Maj@8</code> hits <b>83.8%</b> in 57 s (<b>+2.5*</b> vs. 2/2, <code>p=0.0052</code>; matching 4/4 <code>Maj@4</code> in 72 s, 1.26× faster).</sub>
+</p>
+
 - **Clean Specialization (`r=0` KV Bridge vs. Statically Merged LoRA) & Operating Regime (`n ≤ 2`):** On **multi-turn agents at `n ≥ 2`**, the ultra-compact **`0.017–0.025%` (`4.46–6.55M` params) frozen-decoder KV bridge (`r=0`, zero base-weight edits)** alone suffices—preserving post-trained tool-use behavior without weight drift (e.g., `r=0` LB 4/2 edges LoRA 4/2 on `τ²-bench` 73.0% vs. 71.9% and ties it on BrowseComp-Plus avg@2 43.9% vs. 44.0%, `p=0.90`). Across both Ouro-2.6B and `TML-d24-varloop`, native `3/3` already reaches `97–99%` of `4/4` (leaving `~1–2.5 pp` headroom), making **`n ≤ 2` (`m = 4`)** LoopBridge's high-ROI sweet spot (`+5.3` to `+14.0 pp` at `1.7–4.1×` speed), while `n = 3` can bypass the adapter on single-turn long-context (zero-parameter `TF 4/3 Anchored` recovers `88.7%` MRCR / `78.4%` avg matching `3/3`, confirming `<=52K` NoPE key drift in trained `4/3`; on `τ²-bench`, `r=0` LB 4/3 matches full 4/4 at `1.30×`). On **single-turn long-context `n=2`, un-gated `n=1`, and fixed-depth backbones** (Ouro-2.6B, `Inkling-2-Mini`), adding statically merged decode LoRA boosts accuracy with **`<0.3%` E2E latency difference** (verified on 1×B300: 11.37 vs. 11.40 s at 128K 5-turn).
 - **Exact `m = 4` Optimum:** Pushing prefill past the pretrained loop horizon (`m = 5`) degrades long-context and agentic accuracy across both Original `5/5` (GW `65.2 → 63.2%`, MRCR `95.5 → 92.2%`) and LB `5/3` (GW `62.4 → 60.1%`, BC+ `48.8 → 46.6%`, `τ²` `75.4 → 74.8%`).
 - **All verified 26.4B & Ouro checkpoints** are released on [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
@@ -269,7 +275,7 @@ git clone https://github.com/yanghu819/loopbridge && cd loopbridge
 uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro
 # Expected final line: ALL PAPER-TO-REPO PROVENANCE & NUMBER CHECKS PASSED (0 DISCREPANCIES)!
 
-# Redraw all 16 plotted paper figures (17 incl. Fig 9 pseudocode) & verify 26.4B sparse-MoE paired bootstrap 95% CIs
+# Redraw all 17 plotted paper figures (18 incl. Fig 9 pseudocode) & verify 26.4B sparse-MoE paired bootstrap 95% CIs
 uv run --with numpy --with matplotlib python ouro/scripts/paper_figs.py
 uv run --with numpy --with matplotlib python inkling/make_figs.py
 ```
@@ -329,15 +335,15 @@ loopbridge/
 │   ├── eval_browsecomp_plus.py # Official BrowseComp-Plus avg@2 (N=830x2, 100K-doc BM25 + external Qwen3-32B-FP8 blind judge)
 │   ├── eval_tau2_bench.py      # Official tau2-bench avg@4 (N=278x4, external Qwen3-235B user simulator & judge)
 │   ├── scoring.py              # Exact official benchmark scorers (+ test_scorers.py, test_model.py, test_vllm_parity.py)
-│   ├── verify_paper_numbers.py # Automated zero-tolerance paper-to-repo provenance & table cell verifier (1,163 checks)
-│   ├── make_figs.py            # Recomputes 26.4B & multi-turn paired bootstrap CIs & draws Figures 3, 4, 13–17
-│   ├── scripts/                # Portable launchers (train_flagship_arms, run_official_topp1, run_pareto_frontier_suite, browsecomp, tau2, hero)
+│   ├── verify_paper_numbers.py # Automated zero-tolerance paper-to-repo provenance & table cell verifier (1,201 checks)
+│   ├── make_figs.py            # Recomputes 26.4B & multi-turn paired bootstrap CIs & draws Figures 3, 4, 13–18
+│   ├── scripts/                # Portable launchers (train_flagship_arms, run_official_topp1, run_pareto_frontier_suite, run_gpqa_tts_pareto, browsecomp, tau2, hero)
 │   ├── licenses/               # Third-party attribution notices for vLLM, BrowseComp-Plus, tau2-bench, MRCR/GW, LCB
-│   └── results/                # Official top_p=1.0 align, MRCR decay, 1xB300 hardware Pareto, BrowseComp avg@2, Qwen3-235B tau2 avg@4, hero, provenance.json
+│   └── results/                # Official top_p=1.0 align, MRCR decay, 1xB300 hardware Pareto, GPQA TTS, BrowseComp avg@2, Qwen3-235B tau2 avg@4, hero, provenance.json
 ├── paper/
 │   ├── loopbridge.pdf          # Compiled 44-page arXiv preprint (<=8-page ACL main body + Appendices A-P)
 │   ├── latex/                  # Single-source ACL LaTeX & bibliography
-│   ├── figs/                   # All 16 plotted paper figures (17 total w/ Fig 9 pseudocode) & generated LaTeX tables
+│   ├── figs/                   # All 17 plotted paper figures (18 total w/ Fig 9 pseudocode) & generated LaTeX tables
 │   └── build_arxiv.py          # Reproducible arXiv tarball & PDF builder
 ├── environments/
 │   ├── ouro/                   # Pinned uv environment (pyproject.toml, uv.lock)

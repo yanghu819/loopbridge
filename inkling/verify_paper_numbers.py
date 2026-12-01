@@ -606,6 +606,31 @@ def verify_tables_23_24_25(tex: str, v: Verifier) -> None:
             v.eq(f"tab25:{ak}:{lbl}_spd", nums[1], round(base / val, 2))
 
 
+def verify_gpqa_tts(v: Verifier) -> None:
+    p = RES_DIR / "eval_gpqa_tts_pareto.json"
+    if not p.exists():
+        v.errors.append(f"Missing {p}")
+        return
+    d = json.loads(p.read_text())["arms"]
+    v.eq("gpqa_tts:n_arms", len(d), 6)
+    expected = {
+        "vl_orig_4_4": (78.41, 80.81, 81.88, 83.51, 83.71, 84.09),
+        "vl_orig_2_2": (74.12, 78.54, 78.09, 80.03, 80.27, 81.31),
+        "vl_orig_1_1": (67.42, 66.92, 69.26, 72.82, 73.55, 75.51),
+        "vl_lb_4_2_kvonly": (73.86, 78.16, 80.18, 81.42, 81.68, 82.32),
+        "vl_lb_4_2_lora": (74.24, 78.54, 80.11, 82.02, 82.47, 83.84),
+        "vl_lb_4_1_lora": (66.54, 69.82, 73.23, 76.29, 76.76, 77.90),
+    }
+    for ak, (lo, me, hi, m3, m4, m8) in expected.items():
+        r = d[ak]
+        v.eq(f"gpqa_tts:{ak}:low", round(r["efforts"]["low"]["acc_pct"], 2), lo)
+        v.eq(f"gpqa_tts:{ak}:med", round(r["efforts"]["medium"]["acc_pct"], 2), me)
+        v.eq(f"gpqa_tts:{ak}:hi8", round(r["efforts"]["high"]["acc_pct"], 2), hi)
+        v.eq(f"gpqa_tts:{ak}:m3", round(r["maj_at_k_high"]["3"]["acc_pct"], 2), m3)
+        v.eq(f"gpqa_tts:{ak}:m4", round(r["maj_at_k_high"]["4"]["acc_pct"], 2), m4)
+        v.eq(f"gpqa_tts:{ak}:m8", round(r["maj_at_k_high"]["8"]["acc_pct"], 2), m8)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-ouro", action="store_true", help="Also invoke ouro/scripts/paper_numbers.py compute")
@@ -618,6 +643,7 @@ def main() -> None:
     verify_tables_20_21(tex, v)
     verify_table_22(tex, v)
     verify_tables_23_24_25(tex, v)
+    verify_gpqa_tts(v)
 
     print(f"[verify_paper_numbers] Checked {v.checked} paper assertions across main.tex -> {len(v.errors)} discrepancies.")
     if v.errors:

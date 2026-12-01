@@ -76,6 +76,8 @@ def main():
     parser.add_argument("--teacher-passes", type=int, default=3, help="Teacher loop depth (default 3)")
     parser.add_argument("--lora-rank", type=int, default=64)
     parser.add_argument("--freeze-maps", action="store_true")
+    parser.add_argument("--freeze-key-maps", action="store_true",
+                        help="Freeze global NoPE key maps (k_loop/k_post) to exact Identity (V-only KV bridge)")
     parser.add_argument("--kv-map-layers", choices=("all", "global"), default="global",
                         help="Prompt KV map placement: 'global' (L11,L17,L23 only — 6x fewer params/fold) or 'all' (18 layers)")
     parser.add_argument("--no-cross-pass-kv", action="store_true",
@@ -151,6 +153,7 @@ def main():
         decode_depths=decode_depths,
         lora_rank=args.lora_rank,
         freeze_maps=args.freeze_maps,
+        freeze_key_maps=args.freeze_key_maps,
         kv_map_layers=args.kv_map_layers,
         kv_map_cross_pass=cross_pass,
         adapt_router=not args.no_router,

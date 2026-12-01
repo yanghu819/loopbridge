@@ -334,7 +334,10 @@ $+2.40^\ast$, $p{=}0.026$). Adding merged on-policy decode LoRA (\textbf{LB~4/2}
 $r{=}0$). Sweeping MRCR~v2 from 16K to 512K (Figure~\ref{fig:mrcr_decay}, Appendix~\ref{app:inkling}) confirms that
 deep prefill flattens long-context decay: LB~4/2 holds 92.4--98.0\% through 256K (0.0\% trunc., extending $\ge$90\%
 capacity $2\times$ over 2/2's 87.5\%), while LB~4/1 extends $n{=}1$ effective context $4\times$ (74.9\% at 64K--128K
-vs.\ 1/1's 71.6\% at 16K--32K, $+21.9^\ast$ at 64K--128K).
+vs.\ 1/1's 71.6\% at 16K--32K, $+21.9^\ast$ at 64K--128K). On GPQA test-time scaling (Figure~\ref{fig:gpqa_tts},
+Appendix~\ref{app:inkling}), LB~4/2 (+LoRA) converts faster decode into parallel votes on 1$\times$B300: Maj@3 reaches
+\textbf{82.0\%} in 37~s (beating 4/4 Maj@1's 81.9\% in 38~s) and Maj@8 hits \textbf{83.8\%} in 57~s (matching 4/4 Maj@4
+in 72~s, whereas 2/2 stalls at 81.3\%, $-2.5^\ast$).
 \item \textbf{Operating regime boundary ($n{\le}2$ sweet spot vs.\ $n{=}3$ saturation and $m{=}5$):} Across both
 Ouro-2.6B (3/3: 70.8 vs.\ 4/4: 71.9) and \texttt{TML-d24-varloop} (post-trained at $m{=}3$; 3/3: 78.6\% vs.\ 4/4:
 81.1\%), native 3/3 already reaches 97--99\% of 4/4, leaving only 1--2.5~pp headroom. LoopBridge's sweet spot is
@@ -463,19 +466,16 @@ costs $+18\%$ more per solved task than 2/2 on BrowseComp-Plus (155 vs.\ 132~s) 
 212~s; LB~4/2: 118~s, $-44\%$) and \textbf{37\%} on $\tau^2$-bench (LB~4/2: 11.5 vs.\ 18.4~s, beating 4/1's 13.2~s).
 
 \paragraph{Isolated single-GPU (1$\times$B300) live vLLM systems.}
-Running all 8 arms in parallel on separate B300 GPUs (unpatched \texttt{vllm serve} for Original~1/1--4/4 vs.\ live
-Dual-View Shadow APC; 262K max length, \texttt{util=0.55}; Table~\ref{tab:mt_systems}) plus full concurrency sweeps
-($B{=}1{\to}64$ at 4K, $B{=}1{\to}8$ at 64K; Figures~\ref{fig:multiturn}c, \ref{fig:hw_pareto}) confirms four facts:
-(1)~\emph{Hardware Pareto \& zero fold cost}: $r{=}0$ LB~4/2 matches Original~2/2 to $<0.5\%$ across $B{=}1$--64
-(delivering \textbf{4.04$\times$} GPU throughput vs.\ 4/4 at equal ${\sim}118$~tok/s/user at 4K $B{=}64$ and
+Across an isolated 8-GPU matrix (Table~\ref{tab:mt_systems}) and concurrency sweeps ($B{=}1{\to}64$ at 4K,
+$B{=}1{\to}8$ at 64K; Figures~\ref{fig:multiturn}c, \ref{fig:hw_pareto}):
+(1)~$r{=}0$ LB~4/2 matches 2/2 to $<0.5\%$ (\textbf{4.04$\times$} GPU tok/s vs.\ 4/4 at ${\sim}118$~tok/s/user, 4K $B{=}64$;
 \textbf{1.72$\times$} at 64K $B{=}8$), LB~4/1 shifts both axes \textbf{2.51--2.68$\times$} (11,278 / 2,118~tok/s/GPU),
-and live E2E runs \textbf{1.21--2.17$\times$} faster than 4/4 (sequential 1-GPU check confirms 4/1 within 1.2--2.5\% of
-1/1 at 16K--240K);
-(2)~\emph{Negligible LoRA cost}: 66.8M-param LB~4/2 (+LoRA) matches $r{=}0$ within 0.03~s ($<0.3\%$ at 128K 5-turn);
-(3)~\emph{Exact 5-turn APC parity}: all 8 arms hit \textbf{78.82--79.39\%} APC (0.00\% loss, 0.3--2.7~ms fold);
-(4)~\emph{Exact VRAM \& $\le$80~GiB H100 budget}: \texttt{nvidia-smi} verifies $+30\%$/$+50\%$/$+70\%$ shadow KV and
-confirms 26.4B LB~4/2 runs cleanly inside $\le$80~GiB (\textbf{69.1~GiB} single-turn 128K matching 4/4's 69.4~GiB at
-1.66--1.78$\times$; \textbf{73.6~GiB} multi-turn Policy~I-exact; Figure~\ref{fig:hw_pareto}).
+and live E2E runs \textbf{1.21--2.17$\times$} faster than 4/4 (sequential 1-GPU check: 4/1 within 1.2--2.5\% of 1/1 at
+16K--240K);
+(2)~66.8M-param merged LoRA matches $r{=}0$ within 0.03~s ($<0.3\%$, 128K 5-turn);
+(3)~all 8 arms hit \textbf{78.82--79.39\%} 5-turn APC (0.00\% loss, 0.3--2.7~ms fold);
+(4)~\texttt{nvidia-smi} verifies $+30\%$/$+50\%$/$+70\%$ shadow KV and $\le$80~GiB H100 fit (\textbf{69.1~GiB}
+single-turn 128K vs.\ 69.4~GiB for 4/4 at 1.66--1.78$\times$; \textbf{73.6~GiB} multi-turn Policy~I-exact).
 
 \subsection{Dense Ouro Backbones and Decision Models}
 \label{sec:main}
@@ -568,7 +568,7 @@ Figures~\ref{fig:batched} (B=8, 32), \ref{fig:tbatched}; Tables~\ref{tab:batched
 \addlinespace[4pt]
 Tables~\ref{tab:ablate}b, \ref{tab:models}; last row of Table~\ref{tab:ablate}a; Appendix~\ref{app:serve} (8K decode) \& \ref{app:variants} (key maps) & one shared cache & accuracy; decode microbenchmark \\
 \addlinespace[4pt]
-Figure~\ref{fig:teaser}b; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}, \ref{fig:inkling_controls}, \ref{fig:hw_pareto}, \ref{fig:mrcr_decay}; Tables~\ref{tab:inkling_pareto}, \ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & unified official \texttt{top\_p=1.0} avg@4 + 5-bench controls + MRCR decay; 1$\times$B300 \& $\le$80~GiB live timing \\
+Figure~\ref{fig:teaser}b; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}, \ref{fig:inkling_controls}, \ref{fig:hw_pareto}, \ref{fig:mrcr_decay}, \ref{fig:gpqa_tts}; Tables~\ref{tab:inkling_pareto}, \ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & unified official \texttt{top\_p=1.0} avg@4 + 5-bench controls + MRCR decay + GPQA test-time scaling; 1$\times$B300 \& $\le$80~GiB live timing \\
 \addlinespace[4pt]
 Figures~\ref{fig:multiturn}, \ref{fig:cost_per_solved}; Tables~\ref{tab:inkling_pareto}, \ref{tab:browsecomp}--\ref{tab:mt_systems} (Appendix~\ref{app:multiturn}) & Day-0 vLLM Policy~I-exact (Global-3 Dual-View Shadow KV + APC) & BrowseComp-Plus avg@2 (16,600 eps); external \texttt{Qwen3-235B} $\tau^2$-bench avg@4 (13,344 eps); 1$\times$B300 live hero matrix \\
 \addlinespace[4pt]
@@ -1497,6 +1497,26 @@ clean multi-turn Policy~I-exact serving at 73.6~GiB (31.4~GiB raw KV $+$ 15.7~Gi
 1.2--2.5\% of Original~1/1 across 16K--240K (2,419 vs.\ 2,461 at 16K $B{=}8$; 355 vs.\ 351 at 128K $B{=}1$; 344 vs.\
 336 at 240K $B{=}1$, with LB~3/1 at 380~tok/s).}
 \label{fig:hw_pareto}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{../figs/fig_gpqa_tts.pdf}
+\caption{\textbf{Test-time scaling $\times$ LoopBridge on GPQA Diamond} (\texttt{TML-d24-varloop}, $N{=}198$,
+\texttt{T=1.0, top\_p=1.0}, 0.0\% trunc.; \texttt{low [0.2]} \& \texttt{medium [0.7]} avg@4; \texttt{high [0.9]} avg@8
+$= 1{,}584$ rollouts/arm with exact unbiased $\binom{8}{k}$ \texttt{Maj@}$k$; exact 1$\times$B300 wall-clock latencies
+from measured 4K $B{=}1{\to}8$ per-user speeds in Figure~\ref{fig:hw_pareto}).
+(a)~\emph{Effort scaling ($B{=}1$):} Original~4/4 uses shorter chains at low/medium effort (78.4\% in 14.5~s, 80.8\% in
+25.7~s, 81.9\% in 38.2~s), whereas Original~2/2 stalls past medium (78.5\%$\to$78.1\%); LB~4/2 (+LoRA) keeps scaling to
+80.1\% at high effort ($+2.0^\ast$, $p{=}0.010$ vs.\ 2/2; $r{=}0$ LB~4/2: 80.2\%), and LB~4/1 (+LoRA) lifts 1/1 by
+$+4.0^\ast$ ($p{=}0.0012$, 73.2\% vs.\ 69.3\%).
+(b)~\emph{Parallel majority voting (\texttt{Maj@1$\to$8} at high effort, exact $\mathbb{E}[\max_k L_i]/v(B{=}k)$):}
+symmetric Original~2/2 hits a hard ceiling even at \texttt{Maj@8} (81.3\% in 66~s, below single-sample 4/4's 81.9\%).
+Deep prefill unlocks scalable test-time diversity: LB~4/2 (+LoRA) \texttt{Maj@3} reaches \textbf{82.0\%} in 37~s
+(beating 4/4 \texttt{Maj@1} in 38~s), \texttt{Maj@4} reaches 82.5\% ($+2.2^\ast$, $p{=}0.0032$ vs.\ 2/2), and
+\texttt{Maj@8} reaches \textbf{83.8\%} in 57~s ($+2.5^\ast$, $p{=}0.0052$ vs.\ 2/2; matching 4/4 \texttt{Maj@4}'s
+83.7\% in 72~s, $1.26\times$ faster).}
+\label{fig:gpqa_tts}
 \end{figure*}
 
 \paragraph{NoPE global-3 KV maps, KV-Only ($r{=}0$) folding, and zero-overhead vLLM integration.}
