@@ -282,8 +282,14 @@ async def run_batch_point(
     wall_s = time.perf_counter() - t0
     ok_rows = [r for r in rows if r.get("ok")]
     errs = [r.get("error") for r in rows if not r.get("ok")]
+    if errs:
+        print(
+            f"[WARN bench_b300_hero] {len(errs)}/{len(rows)} failed requests in cold sweep "
+            f"(L={prompt_len}, B={batch_size}, out={max_tokens}): {errs[:3]}",
+            flush=True,
+        )
     if not ok_rows:
-        return {"prompt_len": prompt_len, "batch": batch_size, "max_tokens": max_tokens, "ok": 0, "errors": errs[:3]}
+        return {"prompt_len": prompt_len, "batch": batch_size, "max_tokens": max_tokens, "ok": 0, "n_errors": len(errs), "errors": errs[:3]}
     tot_out = sum(r["completion_tokens"] for r in ok_rows)
     tot_in = sum(r["prompt_tokens"] for r in ok_rows)
     ttfts = [r["ttft_s"] for r in ok_rows]
@@ -355,6 +361,13 @@ async def run_multiturn_apc(
     apc_pct = round(100.0 * dh / dq, 2) if dq > 0 else None
 
     # Compute mean turn 0 (cold) vs turns 1..n-1 (warm APC) TTFT & TPOT
+    n_mt_errors = sum(1 for s in sessions for tr in s["turns"] if not tr["ok"])
+    if n_mt_errors:
+        print(
+            f"[WARN bench_b300_hero] {n_mt_errors} failed turns in multi-turn APC sweep "
+            f"(L={init_len}, B={batch_size}, turns={n_turns})",
+            flush=True,
+        )
     t0_ttfts = [s["turns"][0]["ttft_s"] for s in sessions if s["turns"] and s["turns"][0]["ok"]]
     warm_ttfts = [
         tr["ttft_s"]
@@ -375,6 +388,7 @@ async def run_multiturn_apc(
         "n_turns": n_turns,
         "turn_add_tokens": turn_add_tokens,
         "max_tokens": max_tokens,
+        "n_errors": n_mt_errors,
         "batch_wall_s": round(wall_s, 4),
         "mean_session_wall_s": round(sum(sess_walls) / max(1, len(sess_walls)), 4),
         "cold_t0_ttft_mean_s": round(sum(t0_ttfts) / max(1, len(t0_ttfts)), 4),

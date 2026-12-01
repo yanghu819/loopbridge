@@ -1,0 +1,2995 @@
+{
+  "schema_version": 1,
+  "description": "Complete provenance for 26.4B Inkling-2-Mini & VarLoop checkpoints, GPQA-free training datasets, training configs/runtimes/param counts, Procrustes/Cross-Ridge fits, and tau2 visible-token split.",
+  "modelscope_models_repo": "https://modelscope.cn/models/torushy/LoopBridge",
+  "modelscope_datasets_repo": "https://modelscope.cn/datasets/torushy/LoopBridge-Data",
+  "modelscope_checkpoint_sha256": {
+    "ouro-2.6b/loopbridge/checkpoint-48m.pt": "73b9c888e3bdb978c3c1bbd52fdc10f0d4b513aa0556204886d7b28a4fae4b79",
+    "ouro-2.6b/loopbridge-wide/checkpoint-48m.pt": "67ca5353748f858b84c4bb581e165364173e00b4954736e43846715eed07c107",
+    "ouro-2.6b/loopbridge-onecache/checkpoint-48m.pt": "ea0595f82e8b5f5dfb407c8b69e76cf7a9983c3ff0a0c2d56a4160cc866740d2",
+    "ouro-2.6b-thinking/loopbridge/checkpoint-48m.pt": "e7a2b0d7a9a62430df2eb6c940b8e64da32cdbda86f8cd9ad5f8f72e9a0d46f1",
+    "ouro-2.6b-thinking/loopbridge-onecache/checkpoint-48m.pt": "765c827bebb883cd6a220b8bdcf2e643c1140acd34e9ebd0d6dd28d78a9603d5",
+    "ouro-1.4b/loopbridge/checkpoint-48m.pt": "da954eaab494147c7785b462adbf5cb68a32d8597534f0f266bfe6810d5019c5",
+    "ouro-1.4b/loopbridge-onecache/checkpoint-48m.pt": "6c5b5ca5cc00893bfb7c1fe190937ecf6a2def48147a6f22ac8d0f729b8d3cc6",
+    "ouro-1.4b-thinking/loopbridge-onecache/checkpoint-48m.pt": "4e5dcc0720d0d3cd056f1a6f9d50fb0df3c514d2cb73e78e691b19f3cf468a13",
+    "tml-d24-varloop/loopbridge-3x2-v2-48m/checkpoint-48m.pt": "c4f4417a452f26134b2cbc581fef43124cf2abcebbf4155812fc8e2bee46ac7b",
+    "tml-d24-varloop/loopbridge-3x1-v2-48m/checkpoint-48m.pt": "4402b447089758facc370fd3b4a40a1b8cc19c3ec30243caacefd9c19382cc16",
+    "tml-d24-varloop/loopbridge-3x1-24m/checkpoint-24m.pt": "e5a6c535300a5c157510ed40177919fa449ed875999a7e6458876b8430a3dcbe",
+    "inkling-2-mini/loopbridge-3x2-v2-48m/checkpoint-48m.pt": "64882be307449156531956450c59e09f989f9d3f4c669f6761a681012a8a8019",
+    "inkling-2-mini/loopbridge-3x2-24m/checkpoint-24m.pt": "9720a0317bdaddc5d4c08c6bcaf79e46b9bdc60f49cb28699df512a193151354",
+    "inkling-2-mini/loopbridge-3x1-24m/checkpoint-24m.pt": "89b03efc2dc6c9b086a87d217d5cc2708b5171c43b8d3b0f2d6e31797c3a016c",
+    "tml-d24-varloop/loopbridge-4x3-kvonly-12m/checkpoint-12m.pt": "e9ec592eb2e4e403dcc32827f927dc27351808bc177eac602d7f073c0a275811",
+    "tml-d24-varloop/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt": "fbcc7502a27076da0f282f0c4e6ba3c443d062403ffd4fb9c733335d5f7ca035",
+    "tml-d24-varloop/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt": "f73d1726f70da8129df9e99c23088f102228eb60371c4fa46c29edd5b6277e44",
+    "tml-d24-varloop/loopbridge-4x1-24m/checkpoint-24m.pt": "0bf91107c1d9f2909e09ad3d4bdf83cb218963cd30c69b9fac89368bcf941899",
+    "tml-d24-varloop/loopbridge-5x3-kvonly-12m/checkpoint-12m.pt": "962dc8cf2584ff417b48f20b1a0d61d317bc3cf4dcd25c0d517d90ffea1264ad",
+    "tml-d24-varloop/loopbridge-4x3-onpolicy-12m/checkpoint-12m.pt": "887c8090bf410c5ba9c7c49d742b44df33c739e0d39b32ed595032a16b92cb83",
+    "tml-d24-varloop/loopbridge-univ-0synth-18m/checkpoint-18m.pt": "c97e2b9c98761b88bb7d015bc30a110583fa368c3df463e3a959d8813637f799"
+  },
+  "modelscope_dataset_sha256": {
+    "mix-data-48m.tar.gz": "7941c4392524f01ed362933860b3c83807bd2bc0e1050bab8e942371841f4e97",
+    "bench.tar.gz": "c606a6c6820eb2b9c7e1a1957dd081ce0e8e66e7326fbd4fd889b5464a9df594",
+    "bench-mini.tar.gz": "cba259bf1fc0fc6aaa88d2e478cb3e1c2c9dd7ffa2a44d2c9190e5741b39e8a7",
+    "train-varloop-v5-onpolicy-t4.tar.gz": "67c9f22a6cbef0e9c81052c483fde1f04cdcab2cfa7a7e0437b15a6bfd9478e9",
+    "train-varloop-v5-t4.tar.gz": "8a16e030df6ccd2f05d604aeecc17143c8562f8a4d50b72250501a5dfc3ac301",
+    "train-varloop-v5-nosynth-t4.tar.gz": "170504e1096bd9fa556293f3af8f7f0172e10c84e3db0be53d279644ac196a94",
+    "train-inkling-v3.tar.gz": "25890a55db271a9f135383ef3f3e2034439827c5c6df8af2b5d9eaab0b420f3e",
+    "train-mini-v4-gkd.tar.gz": "5f7f28663e94f1b57b5efc1ec1a853b9e0ad06edb89215579e37f4ca67d13d55"
+  },
+  "data_manifests": {
+    "eval_official_exact": {
+      "mrcr_8n_256k_512k": {
+        "n": 100,
+        "min_tok": 300345,
+        "med_tok": 412256,
+        "max_tok": 586074
+      },
+      "graphwalks_bfs_256k": {
+        "n": 100,
+        "min_tok": 252067,
+        "med_tok": 252421,
+        "max_tok": 252951
+      },
+      "longbench_v2_1m": {
+        "n": 503,
+        "min_tok": 11156,
+        "med_tok": 115274,
+        "max_tok": 990000,
+        "truncated_gt_990k": 34
+      }
+    },
+    "train_varloop_v5_onpolicy_t4": {
+      "total_rows": 8343,
+      "total_kl_tokens": 10990256,
+      "eval_13gram_leaks": 0,
+      "pillars_rows": {
+        "v5_longdoc_t4": 1485,
+        "long": 490,
+        "procedural": 431,
+        "ultralong_graph": 2126,
+        "ultralong_recall": 386,
+        "v5_stem_t4": 1543,
+        "v5_coding_t4": 1112,
+        "tool": 250,
+        "reason": 520
+      },
+      "pillars_tokens": {
+        "v5_longdoc_t4": 1291286,
+        "long": 479832,
+        "procedural": 758092,
+        "ultralong_graph": 3099342,
+        "ultralong_recall": 653570,
+        "v5_stem_t4": 1324196,
+        "v5_coding_t4": 2405737,
+        "tool": 28733,
+        "reason": 949468
+      },
+      "prefix_quantiles": {
+        "min": 29,
+        "p50": 11425,
+        "p90": 32971,
+        "max": 52796,
+        "frac_ge_8k": 0.5606,
+        "frac_ge_16k": 0.3842
+      },
+      "suffix_quantiles": {
+        "min": 26,
+        "p50": 1144,
+        "p90": 2477,
+        "max": 4092
+      }
+    },
+    "train_varloop_v5_t4": {
+      "total_rows": 15543,
+      "total_kl_tokens": 22751974,
+      "eval_13gram_leaks": 0,
+      "pillars_rows": {
+        "sft_openthoughts": 3000,
+        "procedural": 431,
+        "sft_opencode": 3000,
+        "v5_stem_t4": 1543,
+        "long": 490,
+        "ultralong_graph": 2126,
+        "v5_longdoc_t4": 1485,
+        "v5_coding_t4": 1112,
+        "sft_longalign_ul": 1200,
+        "reason": 520,
+        "ultralong_recall": 386,
+        "tool": 250
+      },
+      "pillars_tokens": {
+        "sft_openthoughts": 5866643,
+        "procedural": 758092,
+        "sft_opencode": 5626080,
+        "v5_stem_t4": 1324196,
+        "long": 479832,
+        "ultralong_graph": 3099342,
+        "v5_longdoc_t4": 1291286,
+        "v5_coding_t4": 2405737,
+        "sft_longalign_ul": 268995,
+        "reason": 949468,
+        "ultralong_recall": 653570,
+        "tool": 28733
+      },
+      "prefix_quantiles": {
+        "min": 24,
+        "p50": 434,
+        "p90": 29570,
+        "max": 52796,
+        "frac_ge_8k": 0.3781,
+        "frac_ge_16k": 0.2393
+      },
+      "suffix_quantiles": {
+        "min": 26,
+        "p50": 1412,
+        "p90": 2647,
+        "max": 4092
+      }
+    },
+    "train_inkling_v3": {
+      "rows": 10823,
+      "effective_tokens": 15038924,
+      "on_policy_teacher": "Original 3/3 (vLLM Day-0)",
+      "pillar_tokens": {
+        "reason": 7492402,
+        "long": 3751963,
+        "tool": 159195,
+        "procedural": 3635364
+      },
+      "counts_by_subsource": {
+        "reason/openthoughts_raw": 1470,
+        "long/longalign_raw": 3023,
+        "tool/apigen_mt": 780,
+        "procedural/verbatim_recall_k5_n8": 34,
+        "reason/opencode_reasoning": 2730,
+        "tool/swesmith": 420,
+        "procedural/verbatim_recall_k2_n8": 40,
+        "procedural/verbatim_recall_k6_n8": 26,
+        "procedural/graph_bfs_d3_n598": 1,
+        "procedural/verbatim_recall_k3_n8": 33,
+        "procedural/graph_bfs_d2_n278": 1,
+        "procedural/verbatim_recall_k2_n12": 6,
+        "procedural/graph_bfs_d2_n226": 1,
+        "procedural/graph_bfs_d3_n253": 2,
+        "procedural/verbatim_recall_k6_n10": 26,
+        "procedural/graph_bfs_d2_n650": 27,
+        "procedural/graph_bfs_d3_n471": 2,
+        "procedural/graph_bfs_d3_n505": 3,
+        "procedural/verbatim_recall_k7_n11": 21,
+        "procedural/verbatim_recall_k7_n8": 39,
+        "procedural/verbatim_recall_k1_n7": 47,
+        "procedural/verbatim_recall_k2_n9": 26,
+        "procedural/verbatim_recall_k7_n10": 23,
+        "procedural/verbatim_recall_k3_n6": 23,
+        "procedural/graph_bfs_d3_n392": 1,
+        "procedural/verbatim_recall_k2_n10": 27,
+        "procedural/verbatim_recall_k1_n9": 38,
+        "procedural/verbatim_recall_k8_n9": 34,
+        "procedural/verbatim_recall_k8_n8": 23,
+        "procedural/graph_bfs_d3_n473": 4,
+        "procedural/graph_bfs_d2_n360": 1,
+        "procedural/graph_bfs_d2_n542": 1,
+        "procedural/graph_bfs_d2_n488": 1,
+        "procedural/verbatim_recall_k4_n8": 37,
+        "procedural/verbatim_recall_k9_n10": 27,
+        "procedural/graph_bfs_d3_n608": 3,
+        "procedural/verbatim_recall_k3_n7": 35,
+        "procedural/graph_bfs_d3_n459": 3,
+        "procedural/graph_bfs_d3_n203": 3,
+        "procedural/verbatim_recall_k5_n10": 23,
+        "procedural/verbatim_recall_k1_n10": 25,
+        "procedural/graph_bfs_d3_n647": 2,
+        "procedural/verbatim_recall_k2_n6": 28,
+        "procedural/graph_bfs_d2_n638": 1,
+        "procedural/verbatim_recall_k4_n6": 14,
+        "procedural/graph_bfs_d2_n311": 2,
+        "procedural/verbatim_recall_k2_n7": 36,
+        "procedural/graph_bfs_d2_n207": 1,
+        "procedural/verbatim_recall_k1_n8": 32,
+        "procedural/verbatim_recall_k1_n13": 2,
+        "procedural/verbatim_recall_k6_n6": 30,
+        "procedural/verbatim_recall_k7_n7": 38,
+        "procedural/graph_bfs_d2_n492": 1,
+        "procedural/graph_bfs_d2_n584": 2,
+        "procedural/graph_bfs_d2_n583": 1,
+        "procedural/graph_bfs_d3_n410": 2,
+        "procedural/graph_bfs_d3_n583": 1,
+        "procedural/graph_bfs_d2_n353": 1,
+        "procedural/verbatim_recall_k10_n10": 29,
+        "procedural/graph_bfs_d3_n458": 1,
+        "procedural/graph_bfs_d2_n629": 4,
+        "procedural/graph_bfs_d3_n382": 1,
+        "procedural/graph_bfs_d2_n649": 1,
+        "procedural/graph_bfs_d3_n456": 3,
+        "procedural/verbatim_recall_k5_n6": 17,
+        "procedural/graph_bfs_d2_n345": 3,
+        "procedural/graph_bfs_d3_n519": 3,
+        "procedural/graph_bfs_d2_n468": 2,
+        "procedural/graph_bfs_d2_n336": 2,
+        "procedural/verbatim_recall_k4_n11": 16,
+        "procedural/verbatim_recall_k9_n9": 23,
+        "procedural/verbatim_recall_k5_n7": 37,
+        "procedural/verbatim_recall_k6_n7": 26,
+        "procedural/graph_bfs_d2_n578": 4,
+        "procedural/verbatim_recall_k7_n9": 32,
+        "procedural/graph_bfs_d3_n650": 29,
+        "procedural/graph_bfs_d3_n632": 2,
+        "procedural/graph_bfs_d3_n574": 2,
+        "procedural/verbatim_recall_k3_n5": 1,
+        "procedural/graph_bfs_d2_n623": 3,
+        "procedural/graph_bfs_d2_n519": 1,
+        "procedural/verbatim_recall_k6_n12": 11,
+        "procedural/graph_bfs_d3_n465": 2,
+        "procedural/verbatim_recall_k9_n11": 18,
+        "procedural/verbatim_recall_k12_n12": 4,
+        "procedural/verbatim_recall_k1_n11": 15,
+        "procedural/verbatim_recall_k4_n10": 26,
+        "procedural/graph_bfs_d2_n536": 1,
+        "procedural/verbatim_recall_k4_n7": 29,
+        "procedural/graph_bfs_d2_n551": 3,
+        "procedural/graph_bfs_d2_n239": 1,
+        "procedural/graph_bfs_d2_n484": 1,
+        "procedural/graph_bfs_d3_n278": 4,
+        "procedural/graph_bfs_d3_n526": 2,
+        "procedural/graph_bfs_d2_n510": 2,
+        "procedural/graph_bfs_d3_n271": 1,
+        "procedural/graph_bfs_d3_n302": 1,
+        "procedural/graph_bfs_d3_n480": 2,
+        "procedural/graph_bfs_d2_n575": 1,
+        "procedural/verbatim_recall_k5_n11": 15,
+        "procedural/graph_bfs_d3_n345": 2,
+        "procedural/verbatim_recall_k11_n11": 14,
+        "procedural/graph_bfs_d3_n350": 2,
+        "procedural/graph_bfs_d3_n504": 3,
+        "procedural/verbatim_recall_k1_n6": 32,
+        "procedural/verbatim_recall_k10_n11": 15,
+        "procedural/graph_bfs_d2_n340": 3,
+        "procedural/graph_bfs_d3_n521": 2,
+        "procedural/verbatim_recall_k9_n12": 5,
+        "procedural/graph_bfs_d2_n615": 2,
+        "procedural/graph_bfs_d3_n639": 2,
+        "procedural/verbatim_recall_k3_n13": 2,
+        "procedural/graph_bfs_d2_n472": 3,
+        "procedural/graph_bfs_d2_n495": 2,
+        "procedural/graph_bfs_d2_n593": 1,
+        "procedural/graph_bfs_d3_n545": 3,
+        "procedural/graph_bfs_d2_n490": 2,
+        "procedural/graph_bfs_d3_n336": 2,
+        "procedural/verbatim_recall_k3_n10": 29,
+        "procedural/graph_bfs_d3_n611": 1,
+        "procedural/graph_bfs_d2_n455": 3,
+        "procedural/graph_bfs_d3_n618": 3,
+        "procedural/graph_bfs_d3_n337": 2,
+        "procedural/graph_bfs_d2_n498": 4,
+        "procedural/verbatim_recall_k6_n11": 10,
+        "procedural/graph_bfs_d2_n497": 3,
+        "procedural/graph_bfs_d2_n602": 2,
+        "procedural/verbatim_recall_k3_n9": 26,
+        "procedural/graph_bfs_d2_n477": 2,
+        "procedural/graph_bfs_d3_n353": 3,
+        "procedural/verbatim_recall_k4_n9": 35,
+        "procedural/graph_bfs_d2_n271": 3,
+        "procedural/graph_bfs_d3_n225": 2,
+        "procedural/graph_bfs_d3_n228": 2,
+        "procedural/graph_bfs_d3_n510": 3,
+        "procedural/graph_bfs_d3_n358": 1,
+        "procedural/graph_bfs_d3_n601": 1,
+        "procedural/graph_bfs_d3_n475": 1,
+        "procedural/graph_bfs_d3_n200": 1,
+        "procedural/graph_bfs_d2_n581": 2,
+        "procedural/verbatim_recall_k5_n5": 2,
+        "procedural/graph_bfs_d3_n215": 2,
+        "procedural/graph_bfs_d2_n535": 3,
+        "procedural/graph_bfs_d2_n202": 2,
+        "procedural/verbatim_recall_k4_n12": 8,
+        "procedural/graph_bfs_d2_n485": 2,
+        "procedural/graph_bfs_d3_n479": 5,
+        "procedural/graph_bfs_d3_n630": 3,
+        "procedural/graph_bfs_d3_n502": 2,
+        "procedural/graph_bfs_d3_n569": 3,
+        "procedural/graph_bfs_d3_n373": 1,
+        "procedural/graph_bfs_d2_n320": 3,
+        "procedural/graph_bfs_d3_n397": 3,
+        "procedural/graph_bfs_d2_n250": 2,
+        "procedural/graph_bfs_d2_n606": 1,
+        "procedural/graph_bfs_d2_n461": 1,
+        "procedural/graph_bfs_d2_n464": 2,
+        "procedural/verbatim_recall_k8_n10": 20,
+        "procedural/graph_bfs_d2_n563": 2,
+        "procedural/graph_bfs_d3_n476": 1,
+        "procedural/graph_bfs_d2_n209": 4,
+        "procedural/graph_bfs_d2_n344": 2,
+        "procedural/graph_bfs_d3_n263": 1,
+        "procedural/graph_bfs_d2_n616": 3,
+        "procedural/graph_bfs_d2_n351": 2,
+        "procedural/graph_bfs_d3_n580": 1,
+        "procedural/verbatim_recall_k8_n11": 19,
+        "procedural/graph_bfs_d2_n217": 3,
+        "procedural/verbatim_recall_k5_n9": 25,
+        "procedural/graph_bfs_d3_n399": 1,
+        "procedural/graph_bfs_d3_n539": 3,
+        "procedural/graph_bfs_d2_n466": 2,
+        "procedural/graph_bfs_d2_n598": 9,
+        "procedural/graph_bfs_d3_n498": 3,
+        "procedural/verbatim_recall_k2_n11": 19,
+        "procedural/graph_bfs_d3_n242": 2,
+        "procedural/graph_bfs_d3_n584": 3,
+        "procedural/graph_bfs_d3_n404": 4,
+        "procedural/verbatim_recall_k2_n13": 1,
+        "procedural/graph_bfs_d3_n255": 1,
+        "procedural/graph_bfs_d3_n492": 2,
+        "procedural/graph_bfs_d2_n547": 2,
+        "procedural/graph_bfs_d3_n591": 1,
+        "procedural/graph_bfs_d3_n267": 1,
+        "procedural/graph_bfs_d2_n215": 2,
+        "procedural/graph_bfs_d3_n587": 1,
+        "procedural/graph_bfs_d3_n616": 1,
+        "procedural/graph_bfs_d3_n500": 1,
+        "procedural/graph_bfs_d3_n354": 3,
+        "procedural/verbatim_recall_k6_n9": 26,
+        "procedural/verbatim_recall_k11_n12": 6,
+        "procedural/graph_bfs_d3_n328": 2,
+        "procedural/graph_bfs_d3_n627": 1,
+        "procedural/graph_bfs_d3_n375": 3,
+        "procedural/graph_bfs_d3_n547": 2,
+        "procedural/graph_bfs_d2_n476": 2,
+        "procedural/graph_bfs_d2_n199": 2,
+        "procedural/graph_bfs_d2_n266": 3,
+        "procedural/graph_bfs_d2_n504": 1,
+        "procedural/graph_bfs_d2_n605": 1,
+        "procedural/graph_bfs_d3_n493": 2,
+        "procedural/graph_bfs_d2_n630": 2,
+        "procedural/graph_bfs_d3_n626": 1,
+        "procedural/graph_bfs_d3_n550": 1,
+        "procedural/graph_bfs_d3_n604": 2,
+        "procedural/graph_bfs_d2_n306": 3,
+        "procedural/graph_bfs_d3_n586": 1,
+        "procedural/graph_bfs_d2_n364": 1,
+        "procedural/graph_bfs_d2_n354": 3,
+        "procedural/graph_bfs_d2_n371": 1,
+        "procedural/graph_bfs_d2_n328": 1,
+        "procedural/graph_bfs_d2_n529": 3,
+        "procedural/graph_bfs_d3_n482": 1,
+        "procedural/verbatim_recall_k8_n12": 5,
+        "procedural/graph_bfs_d3_n213": 1,
+        "procedural/graph_bfs_d2_n343": 1,
+        "procedural/graph_bfs_d3_n546": 2,
+        "procedural/graph_bfs_d2_n555": 1,
+        "procedural/graph_bfs_d3_n520": 2,
+        "procedural/graph_bfs_d2_n566": 2,
+        "procedural/graph_bfs_d3_n594": 2,
+        "procedural/verbatim_recall_k3_n11": 12,
+        "procedural/graph_bfs_d2_n203": 2,
+        "procedural/graph_bfs_d2_n457": 3,
+        "procedural/graph_bfs_d2_n386": 1,
+        "procedural/graph_bfs_d2_n643": 2,
+        "procedural/graph_bfs_d2_n586": 4,
+        "procedural/graph_bfs_d2_n595": 3,
+        "procedural/graph_bfs_d2_n221": 2,
+        "procedural/graph_bfs_d3_n195": 1,
+        "procedural/graph_bfs_d2_n474": 4,
+        "procedural/graph_bfs_d2_n262": 1,
+        "procedural/graph_bfs_d2_n374": 1,
+        "procedural/verbatim_recall_k1_n12": 9,
+        "procedural/graph_bfs_d2_n333": 2,
+        "procedural/graph_bfs_d2_n496": 3,
+        "procedural/graph_bfs_d2_n270": 2,
+        "procedural/graph_bfs_d2_n631": 1,
+        "procedural/graph_bfs_d3_n237": 4,
+        "procedural/graph_bfs_d2_n341": 2,
+        "procedural/graph_bfs_d3_n537": 2,
+        "procedural/graph_bfs_d3_n303": 2,
+        "procedural/graph_bfs_d2_n393": 1,
+        "procedural/graph_bfs_d2_n550": 3,
+        "procedural/graph_bfs_d2_n591": 1,
+        "procedural/graph_bfs_d3_n523": 3,
+        "procedural/verbatim_recall_k2_n4": 1,
+        "procedural/graph_bfs_d3_n272": 4,
+        "procedural/graph_bfs_d3_n297": 1,
+        "procedural/graph_bfs_d2_n398": 2,
+        "procedural/graph_bfs_d2_n493": 2,
+        "procedural/graph_bfs_d3_n605": 2,
+        "procedural/graph_bfs_d3_n357": 1,
+        "procedural/graph_bfs_d3_n207": 2,
+        "procedural/graph_bfs_d3_n560": 2,
+        "procedural/graph_bfs_d2_n248": 2,
+        "procedural/graph_bfs_d2_n381": 1,
+        "procedural/graph_bfs_d3_n600": 1,
+        "procedural/graph_bfs_d3_n511": 3,
+        "procedural/graph_bfs_d2_n332": 1,
+        "procedural/graph_bfs_d3_n329": 1,
+        "procedural/graph_bfs_d2_n637": 2,
+        "procedural/graph_bfs_d2_n402": 3,
+        "procedural/graph_bfs_d3_n642": 1,
+        "procedural/graph_bfs_d3_n250": 2,
+        "procedural/graph_bfs_d2_n329": 2,
+        "procedural/graph_bfs_d2_n632": 1,
+        "procedural/graph_bfs_d3_n558": 2,
+        "procedural/graph_bfs_d3_n514": 1,
+        "procedural/graph_bfs_d3_n515": 4,
+        "procedural/graph_bfs_d3_n606": 2,
+        "procedural/graph_bfs_d3_n231": 1,
+        "procedural/graph_bfs_d3_n304": 1,
+        "procedural/graph_bfs_d3_n544": 3,
+        "procedural/graph_bfs_d2_n362": 1,
+        "procedural/graph_bfs_d3_n552": 3,
+        "procedural/graph_bfs_d3_n530": 2,
+        "procedural/graph_bfs_d2_n389": 1,
+        "procedural/graph_bfs_d3_n193": 2,
+        "procedural/graph_bfs_d3_n507": 3,
+        "procedural/graph_bfs_d2_n544": 3,
+        "procedural/graph_bfs_d2_n219": 3,
+        "procedural/graph_bfs_d2_n559": 1,
+        "procedural/graph_bfs_d3_n478": 2,
+        "procedural/graph_bfs_d2_n304": 1,
+        "procedural/graph_bfs_d2_n500": 3,
+        "procedural/graph_bfs_d3_n325": 1,
+        "procedural/graph_bfs_d2_n252": 1,
+        "procedural/graph_bfs_d3_n517": 2,
+        "procedural/verbatim_recall_k5_n12": 3,
+        "procedural/graph_bfs_d3_n579": 1,
+        "procedural/graph_bfs_d2_n296": 2,
+        "procedural/graph_bfs_d2_n483": 1,
+        "procedural/graph_bfs_d3_n595": 2,
+        "procedural/graph_bfs_d2_n609": 2,
+        "procedural/graph_bfs_d2_n539": 2,
+        "procedural/graph_bfs_d3_n477": 2,
+        "procedural/graph_bfs_d3_n506": 3,
+        "procedural/graph_bfs_d2_n382": 1,
+        "procedural/graph_bfs_d3_n199": 2,
+        "procedural/graph_bfs_d2_n394": 3,
+        "procedural/graph_bfs_d3_n570": 1,
+        "procedural/graph_bfs_d3_n529": 3,
+        "procedural/graph_bfs_d3_n623": 1,
+        "procedural/graph_bfs_d2_n646": 2,
+        "procedural/graph_bfs_d2_n487": 4,
+        "procedural/graph_bfs_d2_n622": 1,
+        "procedural/verbatim_recall_k12_n13": 1,
+        "procedural/graph_bfs_d3_n497": 2,
+        "procedural/graph_bfs_d2_n300": 1,
+        "procedural/graph_bfs_d3_n596": 1,
+        "procedural/graph_bfs_d3_n347": 1,
+        "procedural/graph_bfs_d3_n275": 2,
+        "procedural/graph_bfs_d3_n633": 2,
+        "procedural/graph_bfs_d2_n621": 1,
+        "procedural/graph_bfs_d3_n246": 2,
+        "procedural/graph_bfs_d2_n600": 1,
+        "procedural/graph_bfs_d2_n396": 4,
+        "procedural/graph_bfs_d2_n538": 1,
+        "procedural/graph_bfs_d2_n409": 4,
+        "procedural/graph_bfs_d2_n573": 1,
+        "procedural/graph_bfs_d2_n452": 1,
+        "procedural/graph_bfs_d3_n509": 3,
+        "procedural/graph_bfs_d2_n247": 1,
+        "procedural/graph_bfs_d3_n408": 2,
+        "procedural/graph_bfs_d3_n469": 3,
+        "procedural/verbatim_recall_k10_n12": 6,
+        "procedural/graph_bfs_d2_n225": 1,
+        "procedural/graph_bfs_d2_n561": 1,
+        "procedural/graph_bfs_d3_n474": 3,
+        "procedural/graph_bfs_d3_n377": 2,
+        "procedural/graph_bfs_d2_n331": 2,
+        "procedural/graph_bfs_d3_n581": 2,
+        "procedural/graph_bfs_d2_n525": 1,
+        "procedural/graph_bfs_d2_n458": 1,
+        "procedural/graph_bfs_d3_n455": 1,
+        "procedural/graph_bfs_d3_n543": 1,
+        "procedural/graph_bfs_d3_n589": 4,
+        "procedural/graph_bfs_d3_n615": 3,
+        "procedural/graph_bfs_d2_n470": 4,
+        "procedural/graph_bfs_d3_n274": 3,
+        "procedural/graph_bfs_d3_n501": 1,
+        "procedural/graph_bfs_d2_n531": 1,
+        "procedural/graph_bfs_d3_n333": 2,
+        "procedural/graph_bfs_d2_n254": 3,
+        "procedural/graph_bfs_d3_n224": 1,
+        "procedural/graph_bfs_d2_n391": 1,
+        "procedural/graph_bfs_d3_n562": 1,
+        "procedural/graph_bfs_d3_n322": 1,
+        "procedural/graph_bfs_d3_n648": 1,
+        "procedural/graph_bfs_d3_n555": 1,
+        "procedural/graph_bfs_d2_n257": 2,
+        "procedural/graph_bfs_d2_n523": 1,
+        "procedural/graph_bfs_d3_n593": 2,
+        "procedural/graph_bfs_d2_n585": 1,
+        "procedural/graph_bfs_d2_n234": 1,
+        "procedural/graph_bfs_d3_n534": 1,
+        "procedural/graph_bfs_d3_n289": 1,
+        "procedural/graph_bfs_d2_n330": 1,
+        "procedural/graph_bfs_d2_n515": 1,
+        "procedural/graph_bfs_d2_n211": 1,
+        "procedural/graph_bfs_d3_n646": 1,
+        "procedural/verbatim_recall_k7_n12": 5,
+        "procedural/graph_bfs_d3_n301": 2,
+        "procedural/graph_bfs_d2_n289": 1,
+        "procedural/graph_bfs_d3_n352": 2,
+        "procedural/graph_bfs_d3_n535": 1,
+        "procedural/graph_bfs_d3_n296": 1,
+        "procedural/graph_bfs_d2_n530": 2,
+        "procedural/graph_bfs_d3_n597": 1,
+        "procedural/graph_bfs_d3_n371": 1,
+        "procedural/graph_bfs_d3_n464": 2,
+        "procedural/graph_bfs_d3_n536": 3,
+        "procedural/graph_bfs_d2_n533": 1,
+        "procedural/graph_bfs_d2_n204": 2,
+        "procedural/graph_bfs_d3_n483": 1,
+        "procedural/graph_bfs_d2_n465": 1,
+        "procedural/graph_bfs_d2_n526": 2,
+        "procedural/graph_bfs_d3_n241": 2,
+        "procedural/graph_bfs_d3_n625": 3,
+        "procedural/graph_bfs_d3_n326": 2,
+        "procedural/graph_bfs_d2_n249": 1,
+        "procedural/graph_bfs_d2_n403": 2,
+        "procedural/graph_bfs_d2_n569": 1,
+        "procedural/graph_bfs_d2_n577": 1,
+        "procedural/graph_bfs_d2_n541": 1,
+        "procedural/graph_bfs_d2_n648": 2,
+        "procedural/graph_bfs_d2_n242": 2,
+        "procedural/graph_bfs_d3_n614": 3,
+        "procedural/graph_bfs_d2_n275": 2,
+        "procedural/graph_bfs_d3_n499": 1,
+        "procedural/graph_bfs_d3_n491": 3,
+        "procedural/graph_bfs_d3_n640": 1,
+        "procedural/graph_bfs_d3_n281": 1,
+        "procedural/graph_bfs_d3_n620": 1,
+        "procedural/graph_bfs_d3_n229": 1,
+        "procedural/graph_bfs_d2_n229": 2,
+        "procedural/graph_bfs_d3_n549": 1,
+        "procedural/graph_bfs_d3_n567": 1,
+        "procedural/graph_bfs_d3_n613": 2,
+        "procedural/graph_bfs_d2_n397": 1,
+        "procedural/graph_bfs_d2_n506": 1,
+        "procedural/graph_bfs_d3_n324": 1,
+        "procedural/graph_bfs_d3_n494": 2,
+        "procedural/graph_bfs_d2_n301": 1,
+        "procedural/graph_bfs_d2_n359": 1,
+        "procedural/graph_bfs_d2_n317": 1,
+        "procedural/graph_bfs_d3_n619": 1,
+        "procedural/graph_bfs_d2_n298": 2,
+        "procedural/graph_bfs_d2_n251": 1,
+        "procedural/graph_bfs_d2_n517": 1,
+        "procedural/graph_bfs_d3_n590": 1,
+        "procedural/graph_bfs_d2_n456": 4,
+        "procedural/graph_bfs_d3_n607": 1,
+        "procedural/graph_bfs_d3_n277": 3,
+        "procedural/graph_bfs_d2_n401": 1,
+        "procedural/graph_bfs_d2_n479": 1,
+        "procedural/graph_bfs_d3_n538": 1,
+        "procedural/graph_bfs_d2_n505": 1,
+        "procedural/graph_bfs_d3_n572": 2,
+        "procedural/graph_bfs_d2_n528": 1,
+        "procedural/graph_bfs_d3_n383": 1,
+        "procedural/graph_bfs_d3_n503": 1,
+        "procedural/graph_bfs_d2_n361": 1,
+        "procedural/graph_bfs_d2_n590": 3,
+        "procedural/graph_bfs_d3_n395": 2,
+        "procedural/graph_bfs_d3_n490": 1,
+        "procedural/graph_bfs_d3_n524": 2,
+        "procedural/graph_bfs_d3_n363": 1,
+        "procedural/graph_bfs_d2_n499": 2,
+        "procedural/graph_bfs_d2_n277": 2,
+        "procedural/graph_bfs_d3_n273": 1,
+        "procedural/graph_bfs_d2_n478": 1,
+        "procedural/graph_bfs_d2_n308": 1,
+        "procedural/graph_bfs_d3_n265": 1,
+        "procedural/graph_bfs_d2_n546": 1,
+        "procedural/graph_bfs_d3_n202": 1,
+        "procedural/graph_bfs_d3_n218": 1,
+        "procedural/graph_bfs_d3_n566": 1,
+        "procedural/graph_bfs_d2_n471": 2,
+        "procedural/graph_bfs_d3_n209": 2,
+        "procedural/graph_bfs_d2_n348": 1,
+        "procedural/graph_bfs_d2_n473": 1,
+        "procedural/graph_bfs_d2_n545": 2,
+        "procedural/graph_bfs_d2_n454": 2,
+        "procedural/verbatim_recall_k3_n12": 4,
+        "procedural/graph_bfs_d2_n263": 1,
+        "procedural/graph_bfs_d3_n466": 2,
+        "procedural/graph_bfs_d3_n222": 1,
+        "procedural/graph_bfs_d2_n579": 2,
+        "procedural/graph_bfs_d3_n643": 1,
+        "procedural/graph_bfs_d3_n559": 1,
+        "procedural/verbatim_recall_k8_n13": 1,
+        "procedural/graph_bfs_d2_n599": 4,
+        "procedural/graph_bfs_d2_n482": 5,
+        "procedural/graph_bfs_d2_n467": 2,
+        "procedural/graph_bfs_d2_n596": 1,
+        "procedural/graph_bfs_d2_n259": 1,
+        "procedural/graph_bfs_d3_n531": 1,
+        "procedural/graph_bfs_d2_n613": 2,
+        "procedural/graph_bfs_d2_n197": 1,
+        "procedural/graph_bfs_d3_n239": 1,
+        "procedural/graph_bfs_d2_n243": 1,
+        "procedural/graph_bfs_d2_n641": 2,
+        "procedural/graph_bfs_d3_n238": 1,
+        "procedural/graph_bfs_d2_n640": 4,
+        "procedural/graph_bfs_d3_n220": 2,
+        "procedural/graph_bfs_d2_n245": 1,
+        "procedural/graph_bfs_d2_n258": 2,
+        "procedural/graph_bfs_d3_n468": 1,
+        "procedural/graph_bfs_d2_n404": 1,
+        "procedural/graph_bfs_d2_n365": 1,
+        "procedural/graph_bfs_d2_n323": 2,
+        "procedural/graph_bfs_d3_n513": 2,
+        "procedural/graph_bfs_d3_n645": 2,
+        "procedural/graph_bfs_d3_n282": 1,
+        "procedural/graph_bfs_d3_n388": 1,
+        "procedural/graph_bfs_d2_n572": 1,
+        "procedural/verbatim_recall_k6_n13": 1,
+        "procedural/graph_bfs_d2_n192": 1,
+        "procedural/graph_bfs_d3_n344": 2,
+        "procedural/verbatim_recall_k7_n13": 1,
+        "procedural/graph_bfs_d2_n608": 1,
+        "procedural/graph_bfs_d2_n312": 1,
+        "procedural/graph_bfs_d3_n197": 1,
+        "procedural/graph_bfs_d2_n314": 2,
+        "procedural/graph_bfs_d3_n542": 1,
+        "procedural/graph_bfs_d2_n388": 1,
+        "procedural/graph_bfs_d3_n240": 1,
+        "procedural/graph_bfs_d3_n205": 1,
+        "procedural/graph_bfs_d2_n587": 2,
+        "procedural/graph_bfs_d3_n204": 1,
+        "procedural/graph_bfs_d3_n599": 3,
+        "procedural/graph_bfs_d2_n279": 2,
+        "procedural/graph_bfs_d3_n313": 2,
+        "procedural/graph_bfs_d3_n257": 2,
+        "procedural/graph_bfs_d3_n577": 1,
+        "procedural/verbatim_recall_k4_n4": 1,
+        "procedural/graph_bfs_d3_n307": 2,
+        "procedural/graph_bfs_d3_n266": 1,
+        "procedural/graph_bfs_d3_n481": 2,
+        "procedural/graph_bfs_d3_n335": 1,
+        "procedural/graph_bfs_d3_n198": 1,
+        "procedural/graph_bfs_d3_n318": 1,
+        "procedural/graph_bfs_d2_n527": 2,
+        "procedural/graph_bfs_d3_n488": 2,
+        "procedural/graph_bfs_d3_n314": 1,
+        "procedural/graph_bfs_d2_n571": 2,
+        "procedural/graph_bfs_d3_n462": 1,
+        "procedural/graph_bfs_d2_n392": 2,
+        "procedural/graph_bfs_d3_n568": 1,
+        "procedural/graph_bfs_d2_n284": 1,
+        "procedural/graph_bfs_d3_n256": 1,
+        "procedural/graph_bfs_d3_n346": 1,
+        "procedural/graph_bfs_d2_n502": 1,
+        "procedural/graph_bfs_d2_n293": 1,
+        "procedural/graph_bfs_d2_n260": 2,
+        "procedural/graph_bfs_d3_n223": 1,
+        "procedural/graph_bfs_d3_n368": 2,
+        "procedural/graph_bfs_d2_n232": 1,
+        "procedural/graph_bfs_d2_n282": 1,
+        "procedural/graph_bfs_d3_n602": 1,
+        "procedural/graph_bfs_d2_n582": 1,
+        "procedural/graph_bfs_d2_n347": 1,
+        "procedural/graph_bfs_d3_n227": 3,
+        "procedural/graph_bfs_d2_n268": 1,
+        "procedural/graph_bfs_d2_n604": 2,
+        "procedural/graph_bfs_d2_n548": 2,
+        "procedural/graph_bfs_d2_n321": 2,
+        "procedural/graph_bfs_d3_n339": 1,
+        "procedural/graph_bfs_d3_n291": 2,
+        "procedural/graph_bfs_d2_n518": 1,
+        "procedural/graph_bfs_d3_n578": 1,
+        "procedural/graph_bfs_d3_n609": 1,
+        "procedural/graph_bfs_d2_n326": 1,
+        "procedural/graph_bfs_d3_n518": 2,
+        "procedural/graph_bfs_d2_n557": 2,
+        "procedural/graph_bfs_d3_n495": 1,
+        "procedural/graph_bfs_d3_n634": 1,
+        "procedural/graph_bfs_d3_n300": 2,
+        "procedural/graph_bfs_d2_n290": 3,
+        "procedural/graph_bfs_d3_n264": 1,
+        "procedural/graph_bfs_d2_n272": 1,
+        "procedural/graph_bfs_d3_n486": 1,
+        "procedural/graph_bfs_d2_n281": 1,
+        "procedural/graph_bfs_d3_n409": 1,
+        "procedural/graph_bfs_d2_n286": 1,
+        "procedural/graph_bfs_d2_n626": 1,
+        "procedural/graph_bfs_d3_n485": 1,
+        "procedural/graph_bfs_d3_n348": 2,
+        "procedural/graph_bfs_d3_n553": 1,
+        "procedural/graph_bfs_d3_n210": 1,
+        "procedural/verbatim_recall_k4_n13": 2,
+        "procedural/graph_bfs_d2_n508": 2,
+        "procedural/graph_bfs_d3_n496": 1,
+        "procedural/graph_bfs_d2_n410": 1,
+        "procedural/graph_bfs_d2_n494": 1,
+        "procedural/graph_bfs_d3_n236": 1,
+        "procedural/graph_bfs_d3_n190": 1,
+        "procedural/graph_bfs_d2_n377": 2,
+        "procedural/graph_bfs_d2_n390": 1,
+        "procedural/graph_bfs_d3_n457": 1,
+        "procedural/verbatim_recall_k5_n13": 1,
+        "procedural/graph_bfs_d2_n380": 1,
+        "procedural/graph_bfs_d2_n475": 1,
+        "procedural/graph_bfs_d2_n620": 1,
+        "procedural/graph_bfs_d2_n357": 1,
+        "procedural/graph_bfs_d2_n339": 1,
+        "procedural/graph_bfs_d2_n307": 1,
+        "procedural/graph_bfs_d2_n522": 1,
+        "procedural/graph_bfs_d2_n194": 1,
+        "procedural/graph_bfs_d3_n571": 1,
+        "procedural/graph_bfs_d3_n540": 1,
+        "procedural/graph_bfs_d3_n564": 1,
+        "procedural/graph_bfs_d2_n235": 1,
+        "procedural/graph_bfs_d3_n617": 1,
+        "procedural/graph_bfs_d3_n532": 1,
+        "procedural/graph_bfs_d3_n512": 2,
+        "procedural/graph_bfs_d3_n247": 1,
+        "procedural/graph_bfs_d3_n641": 1,
+        "procedural/graph_bfs_d3_n638": 1,
+        "procedural/graph_bfs_d3_n453": 1,
+        "procedural/graph_bfs_d2_n213": 2,
+        "procedural/graph_bfs_d3_n292": 1,
+        "procedural/graph_bfs_d2_n342": 1,
+        "procedural/verbatim_recall_k1_n4": 1,
+        "procedural/graph_bfs_d3_n525": 1,
+        "procedural/graph_bfs_d2_n196": 2,
+        "procedural/graph_bfs_d2_n597": 1,
+        "procedural/graph_bfs_d2_n378": 1,
+        "procedural/graph_bfs_d3_n310": 1,
+        "procedural/graph_bfs_d2_n645": 1,
+        "procedural/graph_bfs_d3_n332": 1,
+        "procedural/graph_bfs_d3_n370": 1,
+        "procedural/graph_bfs_d2_n228": 1,
+        "procedural/graph_bfs_d3_n369": 1,
+        "procedural/graph_bfs_d2_n574": 1,
+        "procedural/graph_bfs_d3_n262": 1,
+        "procedural/graph_bfs_d3_n343": 1,
+        "procedural/graph_bfs_d3_n279": 1,
+        "procedural/graph_bfs_d3_n317": 1,
+        "procedural/graph_bfs_d3_n252": 1,
+        "procedural/graph_bfs_d2_n363": 1,
+        "procedural/graph_bfs_d3_n573": 1,
+        "procedural/graph_bfs_d2_n309": 1,
+        "procedural/graph_bfs_d3_n232": 1,
+        "procedural/graph_bfs_d2_n310": 1,
+        "procedural/graph_bfs_d3_n548": 1,
+        "procedural/graph_bfs_d3_n565": 1,
+        "procedural/graph_bfs_d2_n537": 1,
+        "procedural/graph_bfs_d2_n567": 2,
+        "procedural/graph_bfs_d2_n509": 1,
+        "procedural/graph_bfs_d2_n379": 2,
+        "procedural/graph_bfs_d3_n522": 1,
+        "procedural/graph_bfs_d2_n491": 1,
+        "procedural/graph_bfs_d2_n246": 1,
+        "procedural/graph_bfs_d2_n375": 1,
+        "procedural/graph_bfs_d3_n585": 1,
+        "procedural/graph_bfs_d3_n554": 1,
+        "procedural/graph_bfs_d3_n299": 1,
+        "procedural/graph_bfs_d2_n274": 1,
+        "procedural/graph_bfs_d3_n338": 1
+      },
+      "tokens_by_subsource": {
+        "reason/openthoughts_raw": 2322621,
+        "long/longalign_raw": 3751963,
+        "tool/apigen_mt": 95465,
+        "procedural/verbatim_recall_k5_n8": 48555,
+        "reason/opencode_reasoning": 5169781,
+        "tool/swesmith": 63730,
+        "procedural/verbatim_recall_k2_n8": 57095,
+        "procedural/verbatim_recall_k6_n8": 37610,
+        "procedural/graph_bfs_d3_n598": 993,
+        "procedural/verbatim_recall_k3_n8": 46964,
+        "procedural/graph_bfs_d2_n278": 1858,
+        "procedural/verbatim_recall_k2_n12": 8198,
+        "procedural/graph_bfs_d2_n226": 821,
+        "procedural/graph_bfs_d3_n253": 4096,
+        "procedural/verbatim_recall_k6_n10": 36443,
+        "procedural/graph_bfs_d2_n650": 27164,
+        "procedural/graph_bfs_d3_n471": 3552,
+        "procedural/graph_bfs_d3_n505": 5141,
+        "procedural/verbatim_recall_k7_n11": 31322,
+        "procedural/verbatim_recall_k7_n8": 57306,
+        "procedural/verbatim_recall_k1_n7": 60601,
+        "procedural/verbatim_recall_k2_n9": 38286,
+        "procedural/verbatim_recall_k7_n10": 34218,
+        "procedural/verbatim_recall_k3_n6": 33611,
+        "procedural/graph_bfs_d3_n392": 2048,
+        "procedural/verbatim_recall_k2_n10": 39273,
+        "procedural/verbatim_recall_k1_n9": 44768,
+        "procedural/verbatim_recall_k8_n9": 51203,
+        "procedural/verbatim_recall_k8_n8": 34374,
+        "procedural/graph_bfs_d3_n473": 6900,
+        "procedural/graph_bfs_d2_n360": 863,
+        "procedural/graph_bfs_d2_n542": 913,
+        "procedural/graph_bfs_d2_n488": 2048,
+        "procedural/verbatim_recall_k4_n8": 53435,
+        "procedural/verbatim_recall_k9_n10": 40607,
+        "procedural/graph_bfs_d3_n608": 6088,
+        "procedural/verbatim_recall_k3_n7": 51392,
+        "procedural/graph_bfs_d3_n459": 5842,
+        "procedural/graph_bfs_d3_n203": 6144,
+        "procedural/verbatim_recall_k5_n10": 34168,
+        "procedural/verbatim_recall_k1_n10": 30867,
+        "procedural/graph_bfs_d3_n647": 3848,
+        "procedural/verbatim_recall_k2_n6": 40793,
+        "procedural/graph_bfs_d2_n638": 527,
+        "procedural/verbatim_recall_k4_n6": 19368,
+        "procedural/graph_bfs_d2_n311": 2852,
+        "procedural/verbatim_recall_k2_n7": 52424,
+        "procedural/graph_bfs_d2_n207": 2048,
+        "procedural/verbatim_recall_k1_n8": 40885,
+        "procedural/verbatim_recall_k1_n13": 1357,
+        "procedural/verbatim_recall_k6_n6": 46080,
+        "procedural/verbatim_recall_k7_n7": 56035,
+        "procedural/graph_bfs_d2_n492": 1208,
+        "procedural/graph_bfs_d2_n584": 1791,
+        "procedural/graph_bfs_d2_n583": 998,
+        "procedural/graph_bfs_d3_n410": 3972,
+        "procedural/graph_bfs_d3_n583": 2048,
+        "procedural/graph_bfs_d2_n353": 1514,
+        "procedural/verbatim_recall_k10_n10": 43420,
+        "procedural/graph_bfs_d3_n458": 2048,
+        "procedural/graph_bfs_d2_n629": 5180,
+        "procedural/graph_bfs_d3_n382": 573,
+        "procedural/graph_bfs_d2_n649": 2048,
+        "procedural/graph_bfs_d3_n456": 5888,
+        "procedural/verbatim_recall_k5_n6": 24958,
+        "procedural/graph_bfs_d2_n345": 4579,
+        "procedural/graph_bfs_d3_n519": 5462,
+        "procedural/graph_bfs_d2_n468": 3409,
+        "procedural/graph_bfs_d2_n336": 3257,
+        "procedural/verbatim_recall_k4_n11": 23515,
+        "procedural/verbatim_recall_k9_n9": 34613,
+        "procedural/verbatim_recall_k5_n7": 55019,
+        "procedural/verbatim_recall_k6_n7": 39246,
+        "procedural/graph_bfs_d2_n578": 5581,
+        "procedural/verbatim_recall_k7_n9": 48505,
+        "procedural/graph_bfs_d3_n650": 53281,
+        "procedural/graph_bfs_d3_n632": 4096,
+        "procedural/graph_bfs_d3_n574": 4096,
+        "procedural/verbatim_recall_k3_n5": 1011,
+        "procedural/graph_bfs_d2_n623": 3627,
+        "procedural/graph_bfs_d2_n519": 759,
+        "procedural/verbatim_recall_k6_n12": 16224,
+        "procedural/graph_bfs_d3_n465": 2765,
+        "procedural/verbatim_recall_k9_n11": 27648,
+        "procedural/verbatim_recall_k12_n12": 6144,
+        "procedural/verbatim_recall_k1_n11": 20271,
+        "procedural/verbatim_recall_k4_n10": 37208,
+        "procedural/graph_bfs_d2_n536": 1119,
+        "procedural/verbatim_recall_k4_n7": 41679,
+        "procedural/graph_bfs_d2_n551": 2697,
+        "procedural/graph_bfs_d2_n239": 799,
+        "procedural/graph_bfs_d2_n484": 1117,
+        "procedural/graph_bfs_d3_n278": 8192,
+        "procedural/graph_bfs_d3_n526": 4096,
+        "procedural/graph_bfs_d2_n510": 1771,
+        "procedural/graph_bfs_d3_n271": 2048,
+        "procedural/graph_bfs_d3_n302": 2048,
+        "procedural/graph_bfs_d3_n480": 4096,
+        "procedural/graph_bfs_d2_n575": 1189,
+        "procedural/verbatim_recall_k5_n11": 22813,
+        "procedural/graph_bfs_d3_n345": 4096,
+        "procedural/verbatim_recall_k11_n11": 20991,
+        "procedural/graph_bfs_d3_n350": 4096,
+        "procedural/graph_bfs_d3_n504": 5294,
+        "procedural/verbatim_recall_k1_n6": 39028,
+        "procedural/verbatim_recall_k10_n11": 23029,
+        "procedural/graph_bfs_d2_n340": 5046,
+        "procedural/graph_bfs_d3_n521": 3882,
+        "procedural/verbatim_recall_k9_n12": 7234,
+        "procedural/graph_bfs_d2_n615": 2371,
+        "procedural/graph_bfs_d3_n639": 4096,
+        "procedural/verbatim_recall_k3_n13": 3072,
+        "procedural/graph_bfs_d2_n472": 4625,
+        "procedural/graph_bfs_d2_n495": 3099,
+        "procedural/graph_bfs_d2_n593": 932,
+        "procedural/graph_bfs_d3_n545": 5384,
+        "procedural/graph_bfs_d2_n490": 2906,
+        "procedural/graph_bfs_d3_n336": 4096,
+        "procedural/verbatim_recall_k3_n10": 43205,
+        "procedural/graph_bfs_d3_n611": 2048,
+        "procedural/graph_bfs_d2_n455": 6144,
+        "procedural/graph_bfs_d3_n618": 5636,
+        "procedural/graph_bfs_d3_n337": 4096,
+        "procedural/graph_bfs_d2_n498": 4422,
+        "procedural/verbatim_recall_k6_n11": 12808,
+        "procedural/graph_bfs_d2_n497": 2873,
+        "procedural/graph_bfs_d2_n602": 1825,
+        "procedural/verbatim_recall_k3_n9": 37742,
+        "procedural/graph_bfs_d2_n477": 2719,
+        "procedural/graph_bfs_d3_n353": 5871,
+        "procedural/verbatim_recall_k4_n9": 49881,
+        "procedural/graph_bfs_d2_n271": 4946,
+        "procedural/graph_bfs_d3_n225": 4096,
+        "procedural/graph_bfs_d3_n228": 4096,
+        "procedural/graph_bfs_d3_n510": 4833,
+        "procedural/graph_bfs_d3_n358": 2048,
+        "procedural/graph_bfs_d3_n601": 2048,
+        "procedural/graph_bfs_d3_n475": 2048,
+        "procedural/graph_bfs_d3_n200": 1055,
+        "procedural/graph_bfs_d2_n581": 3057,
+        "procedural/verbatim_recall_k5_n5": 2971,
+        "procedural/graph_bfs_d3_n215": 4096,
+        "procedural/graph_bfs_d2_n535": 4093,
+        "procedural/graph_bfs_d2_n202": 4096,
+        "procedural/verbatim_recall_k4_n12": 10900,
+        "procedural/graph_bfs_d2_n485": 2254,
+        "procedural/graph_bfs_d3_n479": 8021,
+        "procedural/graph_bfs_d3_n630": 5128,
+        "procedural/graph_bfs_d3_n502": 4096,
+        "procedural/graph_bfs_d3_n569": 6144,
+        "procedural/graph_bfs_d3_n373": 2048,
+        "procedural/graph_bfs_d2_n320": 3732,
+        "procedural/graph_bfs_d3_n397": 6144,
+        "procedural/graph_bfs_d2_n250": 2957,
+        "procedural/graph_bfs_d2_n606": 699,
+        "procedural/graph_bfs_d2_n461": 2048,
+        "procedural/graph_bfs_d2_n464": 2906,
+        "procedural/verbatim_recall_k8_n10": 29715,
+        "procedural/graph_bfs_d2_n563": 2606,
+        "procedural/graph_bfs_d3_n476": 2048,
+        "procedural/graph_bfs_d2_n209": 4135,
+        "procedural/graph_bfs_d2_n344": 2823,
+        "procedural/graph_bfs_d3_n263": 2048,
+        "procedural/graph_bfs_d2_n616": 4253,
+        "procedural/graph_bfs_d2_n351": 2847,
+        "procedural/graph_bfs_d3_n580": 1682,
+        "procedural/verbatim_recall_k8_n11": 28606,
+        "procedural/graph_bfs_d2_n217": 5174,
+        "procedural/verbatim_recall_k5_n9": 37221,
+        "procedural/graph_bfs_d3_n399": 1397,
+        "procedural/graph_bfs_d3_n539": 4682,
+        "procedural/graph_bfs_d2_n466": 1664,
+        "procedural/graph_bfs_d2_n598": 10761,
+        "procedural/graph_bfs_d3_n498": 6144,
+        "procedural/verbatim_recall_k2_n11": 27680,
+        "procedural/graph_bfs_d3_n242": 4096,
+        "procedural/graph_bfs_d3_n584": 6119,
+        "procedural/graph_bfs_d3_n404": 7254,
+        "procedural/verbatim_recall_k2_n13": 1536,
+        "procedural/graph_bfs_d3_n255": 2048,
+        "procedural/graph_bfs_d3_n492": 2893,
+        "procedural/graph_bfs_d2_n547": 1818,
+        "procedural/graph_bfs_d3_n591": 2048,
+        "procedural/graph_bfs_d3_n267": 2048,
+        "procedural/graph_bfs_d2_n215": 2875,
+        "procedural/graph_bfs_d3_n587": 1561,
+        "procedural/graph_bfs_d3_n616": 2048,
+        "procedural/graph_bfs_d3_n500": 1958,
+        "procedural/graph_bfs_d3_n354": 6144,
+        "procedural/verbatim_recall_k6_n9": 39059,
+        "procedural/verbatim_recall_k11_n12": 9216,
+        "procedural/graph_bfs_d3_n328": 4096,
+        "procedural/graph_bfs_d3_n627": 2048,
+        "procedural/graph_bfs_d3_n375": 5217,
+        "procedural/graph_bfs_d3_n547": 2838,
+        "procedural/graph_bfs_d2_n476": 3395,
+        "procedural/graph_bfs_d2_n199": 3049,
+        "procedural/graph_bfs_d2_n266": 5688,
+        "procedural/graph_bfs_d2_n504": 836,
+        "procedural/graph_bfs_d2_n605": 831,
+        "procedural/graph_bfs_d3_n493": 3709,
+        "procedural/graph_bfs_d2_n630": 2842,
+        "procedural/graph_bfs_d3_n626": 2048,
+        "procedural/graph_bfs_d3_n550": 1146,
+        "procedural/graph_bfs_d3_n604": 4096,
+        "procedural/graph_bfs_d2_n306": 4530,
+        "procedural/graph_bfs_d3_n586": 2048,
+        "procedural/graph_bfs_d2_n364": 723,
+        "procedural/graph_bfs_d2_n354": 4741,
+        "procedural/graph_bfs_d2_n371": 2048,
+        "procedural/graph_bfs_d2_n328": 1128,
+        "procedural/graph_bfs_d2_n529": 3633,
+        "procedural/graph_bfs_d3_n482": 2048,
+        "procedural/verbatim_recall_k8_n12": 7521,
+        "procedural/graph_bfs_d3_n213": 1791,
+        "procedural/graph_bfs_d2_n343": 744,
+        "procedural/graph_bfs_d3_n546": 4096,
+        "procedural/graph_bfs_d2_n555": 1218,
+        "procedural/graph_bfs_d3_n520": 2605,
+        "procedural/graph_bfs_d2_n566": 2271,
+        "procedural/graph_bfs_d3_n594": 4096,
+        "procedural/verbatim_recall_k3_n11": 17543,
+        "procedural/graph_bfs_d2_n203": 2886,
+        "procedural/graph_bfs_d2_n457": 2242,
+        "procedural/graph_bfs_d2_n386": 2048,
+        "procedural/graph_bfs_d2_n643": 2000,
+        "procedural/graph_bfs_d2_n586": 4306,
+        "procedural/graph_bfs_d2_n595": 2389,
+        "procedural/graph_bfs_d2_n221": 3266,
+        "procedural/graph_bfs_d3_n195": 2048,
+        "procedural/graph_bfs_d2_n474": 4990,
+        "procedural/graph_bfs_d2_n262": 2048,
+        "procedural/graph_bfs_d2_n374": 1370,
+        "procedural/verbatim_recall_k1_n12": 11264,
+        "procedural/graph_bfs_d2_n333": 3144,
+        "procedural/graph_bfs_d2_n496": 3006,
+        "procedural/graph_bfs_d2_n270": 2753,
+        "procedural/graph_bfs_d2_n631": 910,
+        "procedural/graph_bfs_d3_n237": 8192,
+        "procedural/graph_bfs_d2_n341": 3209,
+        "procedural/graph_bfs_d3_n537": 3994,
+        "procedural/graph_bfs_d3_n303": 4096,
+        "procedural/graph_bfs_d2_n393": 2048,
+        "procedural/graph_bfs_d2_n550": 3088,
+        "procedural/graph_bfs_d2_n591": 943,
+        "procedural/graph_bfs_d3_n523": 4787,
+        "procedural/verbatim_recall_k2_n4": 1536,
+        "procedural/graph_bfs_d3_n272": 8192,
+        "procedural/graph_bfs_d3_n297": 2048,
+        "procedural/graph_bfs_d2_n398": 4096,
+        "procedural/graph_bfs_d2_n493": 3028,
+        "procedural/graph_bfs_d3_n605": 3741,
+        "procedural/graph_bfs_d3_n357": 2048,
+        "procedural/graph_bfs_d3_n207": 4096,
+        "procedural/graph_bfs_d3_n560": 4096,
+        "procedural/graph_bfs_d2_n248": 3406,
+        "procedural/graph_bfs_d2_n381": 1279,
+        "procedural/graph_bfs_d3_n600": 2048,
+        "procedural/graph_bfs_d3_n511": 5298,
+        "procedural/graph_bfs_d2_n332": 1597,
+        "procedural/graph_bfs_d3_n329": 2048,
+        "procedural/graph_bfs_d2_n637": 2165,
+        "procedural/graph_bfs_d2_n402": 4122,
+        "procedural/graph_bfs_d3_n642": 1201,
+        "procedural/graph_bfs_d3_n250": 4096,
+        "procedural/graph_bfs_d2_n329": 1977,
+        "procedural/graph_bfs_d2_n632": 1365,
+        "procedural/graph_bfs_d3_n558": 2940,
+        "procedural/graph_bfs_d3_n514": 2048,
+        "procedural/graph_bfs_d3_n515": 6981,
+        "procedural/graph_bfs_d3_n606": 4096,
+        "procedural/graph_bfs_d3_n231": 2048,
+        "procedural/graph_bfs_d3_n304": 1493,
+        "procedural/graph_bfs_d3_n544": 6144,
+        "procedural/graph_bfs_d2_n362": 1404,
+        "procedural/graph_bfs_d3_n552": 5808,
+        "procedural/graph_bfs_d3_n530": 3340,
+        "procedural/graph_bfs_d2_n389": 2048,
+        "procedural/graph_bfs_d3_n193": 4096,
+        "procedural/graph_bfs_d3_n507": 5787,
+        "procedural/graph_bfs_d2_n544": 5287,
+        "procedural/graph_bfs_d2_n219": 4453,
+        "procedural/graph_bfs_d2_n559": 2048,
+        "procedural/graph_bfs_d3_n478": 4096,
+        "procedural/graph_bfs_d2_n304": 545,
+        "procedural/graph_bfs_d2_n500": 5048,
+        "procedural/graph_bfs_d3_n325": 2048,
+        "procedural/graph_bfs_d2_n252": 2048,
+        "procedural/graph_bfs_d3_n517": 4073,
+        "procedural/verbatim_recall_k5_n12": 4608,
+        "procedural/graph_bfs_d3_n579": 2048,
+        "procedural/graph_bfs_d2_n296": 2216,
+        "procedural/graph_bfs_d2_n483": 2048,
+        "procedural/graph_bfs_d3_n595": 3598,
+        "procedural/graph_bfs_d2_n609": 1979,
+        "procedural/graph_bfs_d2_n539": 2879,
+        "procedural/graph_bfs_d3_n477": 4096,
+        "procedural/graph_bfs_d3_n506": 6144,
+        "procedural/graph_bfs_d2_n382": 2048,
+        "procedural/graph_bfs_d3_n199": 4096,
+        "procedural/graph_bfs_d2_n394": 6144,
+        "procedural/graph_bfs_d3_n570": 1456,
+        "procedural/graph_bfs_d3_n529": 6144,
+        "procedural/graph_bfs_d3_n623": 1442,
+        "procedural/graph_bfs_d2_n646": 2784,
+        "procedural/graph_bfs_d2_n487": 5869,
+        "procedural/graph_bfs_d2_n622": 1182,
+        "procedural/verbatim_recall_k12_n13": 1536,
+        "procedural/graph_bfs_d3_n497": 4096,
+        "procedural/graph_bfs_d2_n300": 1001,
+        "procedural/graph_bfs_d3_n596": 2048,
+        "procedural/graph_bfs_d3_n347": 2048,
+        "procedural/graph_bfs_d3_n275": 4096,
+        "procedural/graph_bfs_d3_n633": 2983,
+        "procedural/graph_bfs_d2_n621": 1001,
+        "procedural/graph_bfs_d3_n246": 4096,
+        "procedural/graph_bfs_d2_n600": 1408,
+        "procedural/graph_bfs_d2_n396": 6222,
+        "procedural/graph_bfs_d2_n538": 1427,
+        "procedural/graph_bfs_d2_n409": 6034,
+        "procedural/graph_bfs_d2_n573": 531,
+        "procedural/graph_bfs_d2_n452": 2048,
+        "procedural/graph_bfs_d3_n509": 6144,
+        "procedural/graph_bfs_d2_n247": 1061,
+        "procedural/graph_bfs_d3_n408": 4096,
+        "procedural/graph_bfs_d3_n469": 5189,
+        "procedural/verbatim_recall_k10_n12": 8602,
+        "procedural/graph_bfs_d2_n225": 2048,
+        "procedural/graph_bfs_d2_n561": 2048,
+        "procedural/graph_bfs_d3_n474": 6025,
+        "procedural/graph_bfs_d3_n377": 3637,
+        "procedural/graph_bfs_d2_n331": 2001,
+        "procedural/graph_bfs_d3_n581": 4096,
+        "procedural/graph_bfs_d2_n525": 1239,
+        "procedural/graph_bfs_d2_n458": 812,
+        "procedural/graph_bfs_d3_n455": 1547,
+        "procedural/graph_bfs_d3_n543": 982,
+        "procedural/graph_bfs_d3_n589": 6412,
+        "procedural/graph_bfs_d3_n615": 5102,
+        "procedural/graph_bfs_d2_n470": 6228,
+        "procedural/graph_bfs_d3_n274": 5478,
+        "procedural/graph_bfs_d3_n501": 1773,
+        "procedural/graph_bfs_d2_n531": 921,
+        "procedural/graph_bfs_d3_n333": 4096,
+        "procedural/graph_bfs_d2_n254": 4532,
+        "procedural/graph_bfs_d3_n224": 2048,
+        "procedural/graph_bfs_d2_n391": 1911,
+        "procedural/graph_bfs_d3_n562": 2048,
+        "procedural/graph_bfs_d3_n322": 2048,
+        "procedural/graph_bfs_d3_n648": 2048,
+        "procedural/graph_bfs_d3_n555": 862,
+        "procedural/graph_bfs_d2_n257": 2986,
+        "procedural/graph_bfs_d2_n523": 1208,
+        "procedural/graph_bfs_d3_n593": 3552,
+        "procedural/graph_bfs_d2_n585": 643,
+        "procedural/graph_bfs_d2_n234": 1841,
+        "procedural/graph_bfs_d3_n534": 2048,
+        "procedural/graph_bfs_d3_n289": 2048,
+        "procedural/graph_bfs_d2_n330": 691,
+        "procedural/graph_bfs_d2_n515": 1382,
+        "procedural/graph_bfs_d2_n211": 849,
+        "procedural/graph_bfs_d3_n646": 2048,
+        "procedural/verbatim_recall_k7_n12": 7680,
+        "procedural/graph_bfs_d3_n301": 3427,
+        "procedural/graph_bfs_d2_n289": 1878,
+        "procedural/graph_bfs_d3_n352": 4096,
+        "procedural/graph_bfs_d3_n535": 2048,
+        "procedural/graph_bfs_d3_n296": 2048,
+        "procedural/graph_bfs_d2_n530": 2008,
+        "procedural/graph_bfs_d3_n597": 1922,
+        "procedural/graph_bfs_d3_n371": 2048,
+        "procedural/graph_bfs_d3_n464": 4096,
+        "procedural/graph_bfs_d3_n536": 6144,
+        "procedural/graph_bfs_d2_n533": 981,
+        "procedural/graph_bfs_d2_n204": 2015,
+        "procedural/graph_bfs_d3_n483": 2048,
+        "procedural/graph_bfs_d2_n465": 1466,
+        "procedural/graph_bfs_d2_n526": 2467,
+        "procedural/graph_bfs_d3_n241": 4096,
+        "procedural/graph_bfs_d3_n625": 5095,
+        "procedural/graph_bfs_d3_n326": 3911,
+        "procedural/graph_bfs_d2_n249": 799,
+        "procedural/graph_bfs_d2_n403": 1321,
+        "procedural/graph_bfs_d2_n569": 1356,
+        "procedural/graph_bfs_d2_n577": 979,
+        "procedural/graph_bfs_d2_n541": 869,
+        "procedural/graph_bfs_d2_n648": 2107,
+        "procedural/graph_bfs_d2_n242": 3618,
+        "procedural/graph_bfs_d3_n614": 6144,
+        "procedural/graph_bfs_d2_n275": 3512,
+        "procedural/graph_bfs_d3_n499": 2048,
+        "procedural/graph_bfs_d3_n491": 6144,
+        "procedural/graph_bfs_d3_n640": 1138,
+        "procedural/graph_bfs_d3_n281": 2048,
+        "procedural/graph_bfs_d3_n620": 2048,
+        "procedural/graph_bfs_d3_n229": 2048,
+        "procedural/graph_bfs_d2_n229": 3705,
+        "procedural/graph_bfs_d3_n549": 2048,
+        "procedural/graph_bfs_d3_n567": 1390,
+        "procedural/graph_bfs_d3_n613": 4096,
+        "procedural/graph_bfs_d2_n397": 2048,
+        "procedural/graph_bfs_d2_n506": 1017,
+        "procedural/graph_bfs_d3_n324": 2048,
+        "procedural/graph_bfs_d3_n494": 4096,
+        "procedural/graph_bfs_d2_n301": 2048,
+        "procedural/graph_bfs_d2_n359": 981,
+        "procedural/graph_bfs_d2_n317": 2048,
+        "procedural/graph_bfs_d3_n619": 2048,
+        "procedural/graph_bfs_d2_n298": 3207,
+        "procedural/graph_bfs_d2_n251": 1135,
+        "procedural/graph_bfs_d2_n517": 1525,
+        "procedural/graph_bfs_d3_n590": 2048,
+        "procedural/graph_bfs_d2_n456": 5639,
+        "procedural/graph_bfs_d3_n607": 2048,
+        "procedural/graph_bfs_d3_n277": 5036,
+        "procedural/graph_bfs_d2_n401": 2048,
+        "procedural/graph_bfs_d2_n479": 1062,
+        "procedural/graph_bfs_d3_n538": 2048,
+        "procedural/graph_bfs_d2_n505": 1233,
+        "procedural/graph_bfs_d3_n572": 4096,
+        "procedural/graph_bfs_d2_n528": 1559,
+        "procedural/graph_bfs_d3_n383": 2048,
+        "procedural/graph_bfs_d3_n503": 2048,
+        "procedural/graph_bfs_d2_n361": 2048,
+        "procedural/graph_bfs_d2_n590": 4634,
+        "procedural/graph_bfs_d3_n395": 4096,
+        "procedural/graph_bfs_d3_n490": 2048,
+        "procedural/graph_bfs_d3_n524": 3329,
+        "procedural/graph_bfs_d3_n363": 2048,
+        "procedural/graph_bfs_d2_n499": 2941,
+        "procedural/graph_bfs_d2_n277": 2804,
+        "procedural/graph_bfs_d3_n273": 2048,
+        "procedural/graph_bfs_d2_n478": 2048,
+        "procedural/graph_bfs_d2_n308": 699,
+        "procedural/graph_bfs_d3_n265": 2048,
+        "procedural/graph_bfs_d2_n546": 1721,
+        "procedural/graph_bfs_d3_n202": 2048,
+        "procedural/graph_bfs_d3_n218": 2048,
+        "procedural/graph_bfs_d3_n566": 2048,
+        "procedural/graph_bfs_d2_n471": 1912,
+        "procedural/graph_bfs_d3_n209": 4096,
+        "procedural/graph_bfs_d2_n348": 2048,
+        "procedural/graph_bfs_d2_n473": 1621,
+        "procedural/graph_bfs_d2_n545": 2030,
+        "procedural/graph_bfs_d2_n454": 4031,
+        "procedural/verbatim_recall_k3_n12": 5479,
+        "procedural/graph_bfs_d2_n263": 1838,
+        "procedural/graph_bfs_d3_n466": 4096,
+        "procedural/graph_bfs_d3_n222": 2048,
+        "procedural/graph_bfs_d2_n579": 2029,
+        "procedural/graph_bfs_d3_n643": 2048,
+        "procedural/graph_bfs_d3_n559": 2048,
+        "procedural/verbatim_recall_k8_n13": 1536,
+        "procedural/graph_bfs_d2_n599": 4095,
+        "procedural/graph_bfs_d2_n482": 6473,
+        "procedural/graph_bfs_d2_n467": 1322,
+        "procedural/graph_bfs_d2_n596": 731,
+        "procedural/graph_bfs_d2_n259": 1299,
+        "procedural/graph_bfs_d3_n531": 2048,
+        "procedural/graph_bfs_d2_n613": 2539,
+        "procedural/graph_bfs_d2_n197": 2048,
+        "procedural/graph_bfs_d3_n239": 1091,
+        "procedural/graph_bfs_d2_n243": 2048,
+        "procedural/graph_bfs_d2_n641": 2164,
+        "procedural/graph_bfs_d3_n238": 2048,
+        "procedural/graph_bfs_d2_n640": 4754,
+        "procedural/graph_bfs_d3_n220": 4096,
+        "procedural/graph_bfs_d2_n245": 2048,
+        "procedural/graph_bfs_d2_n258": 2869,
+        "procedural/graph_bfs_d3_n468": 2048,
+        "procedural/graph_bfs_d2_n404": 1762,
+        "procedural/graph_bfs_d2_n365": 1140,
+        "procedural/graph_bfs_d2_n323": 3230,
+        "procedural/graph_bfs_d3_n513": 4096,
+        "procedural/graph_bfs_d3_n645": 3703,
+        "procedural/graph_bfs_d3_n282": 844,
+        "procedural/graph_bfs_d3_n388": 2048,
+        "procedural/graph_bfs_d2_n572": 1432,
+        "procedural/verbatim_recall_k6_n13": 1536,
+        "procedural/graph_bfs_d2_n192": 2048,
+        "procedural/graph_bfs_d3_n344": 4096,
+        "procedural/verbatim_recall_k7_n13": 1536,
+        "procedural/graph_bfs_d2_n608": 1066,
+        "procedural/graph_bfs_d2_n312": 1059,
+        "procedural/graph_bfs_d3_n197": 781,
+        "procedural/graph_bfs_d2_n314": 3001,
+        "procedural/graph_bfs_d3_n542": 1750,
+        "procedural/graph_bfs_d2_n388": 1127,
+        "procedural/graph_bfs_d3_n240": 2048,
+        "procedural/graph_bfs_d3_n205": 2048,
+        "procedural/graph_bfs_d2_n587": 1847,
+        "procedural/graph_bfs_d3_n204": 2048,
+        "procedural/graph_bfs_d3_n599": 5447,
+        "procedural/graph_bfs_d2_n279": 1530,
+        "procedural/graph_bfs_d3_n313": 3423,
+        "procedural/graph_bfs_d3_n257": 4096,
+        "procedural/graph_bfs_d3_n577": 2048,
+        "procedural/verbatim_recall_k4_n4": 1536,
+        "procedural/graph_bfs_d3_n307": 4096,
+        "procedural/graph_bfs_d3_n266": 2048,
+        "procedural/graph_bfs_d3_n481": 3954,
+        "procedural/graph_bfs_d3_n335": 2048,
+        "procedural/graph_bfs_d3_n198": 2048,
+        "procedural/graph_bfs_d3_n318": 2048,
+        "procedural/graph_bfs_d2_n527": 3670,
+        "procedural/graph_bfs_d3_n488": 3557,
+        "procedural/graph_bfs_d3_n314": 2048,
+        "procedural/graph_bfs_d2_n571": 2157,
+        "procedural/graph_bfs_d3_n462": 2048,
+        "procedural/graph_bfs_d2_n392": 2905,
+        "procedural/graph_bfs_d3_n568": 2048,
+        "procedural/graph_bfs_d2_n284": 1641,
+        "procedural/graph_bfs_d3_n256": 2048,
+        "procedural/graph_bfs_d3_n346": 1246,
+        "procedural/graph_bfs_d2_n502": 912,
+        "procedural/graph_bfs_d2_n293": 1778,
+        "procedural/graph_bfs_d2_n260": 4096,
+        "procedural/graph_bfs_d3_n223": 2048,
+        "procedural/graph_bfs_d3_n368": 3967,
+        "procedural/graph_bfs_d2_n232": 2048,
+        "procedural/graph_bfs_d2_n282": 2048,
+        "procedural/graph_bfs_d3_n602": 2048,
+        "procedural/graph_bfs_d2_n582": 726,
+        "procedural/graph_bfs_d2_n347": 1292,
+        "procedural/graph_bfs_d3_n227": 6144,
+        "procedural/graph_bfs_d2_n268": 2048,
+        "procedural/graph_bfs_d2_n604": 2601,
+        "procedural/graph_bfs_d2_n548": 2484,
+        "procedural/graph_bfs_d2_n321": 2787,
+        "procedural/graph_bfs_d3_n339": 2048,
+        "procedural/graph_bfs_d3_n291": 3428,
+        "procedural/graph_bfs_d2_n518": 2048,
+        "procedural/graph_bfs_d3_n578": 2048,
+        "procedural/graph_bfs_d3_n609": 2048,
+        "procedural/graph_bfs_d2_n326": 2048,
+        "procedural/graph_bfs_d3_n518": 4096,
+        "procedural/graph_bfs_d2_n557": 2186,
+        "procedural/graph_bfs_d3_n495": 2048,
+        "procedural/graph_bfs_d3_n634": 1774,
+        "procedural/graph_bfs_d3_n300": 4096,
+        "procedural/graph_bfs_d2_n290": 4815,
+        "procedural/graph_bfs_d3_n264": 2048,
+        "procedural/graph_bfs_d2_n272": 2048,
+        "procedural/graph_bfs_d3_n486": 2048,
+        "procedural/graph_bfs_d2_n281": 1062,
+        "procedural/graph_bfs_d3_n409": 2048,
+        "procedural/graph_bfs_d2_n286": 2048,
+        "procedural/graph_bfs_d2_n626": 925,
+        "procedural/graph_bfs_d3_n485": 629,
+        "procedural/graph_bfs_d3_n348": 4096,
+        "procedural/graph_bfs_d3_n553": 2048,
+        "procedural/graph_bfs_d3_n210": 2048,
+        "procedural/verbatim_recall_k4_n13": 2556,
+        "procedural/graph_bfs_d2_n508": 4096,
+        "procedural/graph_bfs_d3_n496": 2048,
+        "procedural/graph_bfs_d2_n410": 758,
+        "procedural/graph_bfs_d2_n494": 753,
+        "procedural/graph_bfs_d3_n236": 2048,
+        "procedural/graph_bfs_d3_n190": 2048,
+        "procedural/graph_bfs_d2_n377": 1448,
+        "procedural/graph_bfs_d2_n390": 2048,
+        "procedural/graph_bfs_d3_n457": 1793,
+        "procedural/verbatim_recall_k5_n13": 1536,
+        "procedural/graph_bfs_d2_n380": 1312,
+        "procedural/graph_bfs_d2_n475": 895,
+        "procedural/graph_bfs_d2_n620": 1498,
+        "procedural/graph_bfs_d2_n357": 2048,
+        "procedural/graph_bfs_d2_n339": 2048,
+        "procedural/graph_bfs_d2_n307": 2007,
+        "procedural/graph_bfs_d2_n522": 494,
+        "procedural/graph_bfs_d2_n194": 2048,
+        "procedural/graph_bfs_d3_n571": 2048,
+        "procedural/graph_bfs_d3_n540": 2048,
+        "procedural/graph_bfs_d3_n564": 1237,
+        "procedural/graph_bfs_d2_n235": 2048,
+        "procedural/graph_bfs_d3_n617": 581,
+        "procedural/graph_bfs_d3_n532": 1069,
+        "procedural/graph_bfs_d3_n512": 4096,
+        "procedural/graph_bfs_d3_n247": 2048,
+        "procedural/graph_bfs_d3_n641": 2048,
+        "procedural/graph_bfs_d3_n638": 1261,
+        "procedural/graph_bfs_d3_n453": 2048,
+        "procedural/graph_bfs_d2_n213": 2684,
+        "procedural/graph_bfs_d3_n292": 2048,
+        "procedural/graph_bfs_d2_n342": 1101,
+        "procedural/verbatim_recall_k1_n4": 1536,
+        "procedural/graph_bfs_d3_n525": 2048,
+        "procedural/graph_bfs_d2_n196": 3104,
+        "procedural/graph_bfs_d2_n597": 754,
+        "procedural/graph_bfs_d2_n378": 1270,
+        "procedural/graph_bfs_d3_n310": 2048,
+        "procedural/graph_bfs_d2_n645": 2048,
+        "procedural/graph_bfs_d3_n332": 2048,
+        "procedural/graph_bfs_d3_n370": 1112,
+        "procedural/graph_bfs_d2_n228": 1319,
+        "procedural/graph_bfs_d3_n369": 2048,
+        "procedural/graph_bfs_d2_n574": 884,
+        "procedural/graph_bfs_d3_n262": 2048,
+        "procedural/graph_bfs_d3_n343": 2048,
+        "procedural/graph_bfs_d3_n279": 2048,
+        "procedural/graph_bfs_d3_n317": 2048,
+        "procedural/graph_bfs_d3_n252": 2048,
+        "procedural/graph_bfs_d2_n363": 2048,
+        "procedural/graph_bfs_d3_n573": 2048,
+        "procedural/graph_bfs_d2_n309": 763,
+        "procedural/graph_bfs_d3_n232": 2048,
+        "procedural/graph_bfs_d2_n310": 2048,
+        "procedural/graph_bfs_d3_n548": 2048,
+        "procedural/graph_bfs_d3_n565": 2048,
+        "procedural/graph_bfs_d2_n537": 2018,
+        "procedural/graph_bfs_d2_n567": 2964,
+        "procedural/graph_bfs_d2_n509": 939,
+        "procedural/graph_bfs_d2_n379": 2918,
+        "procedural/graph_bfs_d3_n522": 898,
+        "procedural/graph_bfs_d2_n491": 1375,
+        "procedural/graph_bfs_d2_n246": 2048,
+        "procedural/graph_bfs_d2_n375": 2048,
+        "procedural/graph_bfs_d3_n585": 2048,
+        "procedural/graph_bfs_d3_n554": 2048,
+        "procedural/graph_bfs_d3_n299": 2048,
+        "procedural/graph_bfs_d2_n274": 2048,
+        "procedural/graph_bfs_d3_n338": 2048
+      },
+      "prefix_ge_4k": 6302,
+      "prefix_ge_8k_logscale": 4069,
+      "eos_rate": 0.4886,
+      "skipped": {},
+      "eval_13gram_overlaps": 0,
+      "max_prefix": 14336,
+      "max_target": 2048,
+      "seed": 20261122
+    },
+    "train_mini_v4_gkd": {
+      "total_rows": 20989,
+      "total_kl_tokens": 33042344,
+      "eval_13gram_leaks": 0,
+      "pillars_rows": {
+        "sft_opencode": 3000,
+        "sft_openthoughts": 3000,
+        "procedural": 2400,
+        "reason": 4200,
+        "gkd_reason": 2000,
+        "sft_longalign_ul": 1200,
+        "long": 3023,
+        "tool": 1200,
+        "gkd_long": 400,
+        "ultralong_graph": 318,
+        "ultralong_recall": 248
+      },
+      "pillars_tokens": {
+        "sft_opencode": 5626080,
+        "sft_openthoughts": 5866643,
+        "procedural": 3635364,
+        "reason": 7492402,
+        "gkd_reason": 5030795,
+        "sft_longalign_ul": 268995,
+        "long": 3751963,
+        "tool": 159195,
+        "gkd_long": 586685,
+        "ultralong_graph": 348106,
+        "ultralong_recall": 276116
+      },
+      "prefix_quantiles": {
+        "min": 24,
+        "p50": 560,
+        "p90": 14336,
+        "max": 51602,
+        "frac_ge_8k": 0.2943,
+        "frac_ge_16k": 0.0503
+      },
+      "suffix_quantiles": {
+        "min": 31,
+        "p50": 1674,
+        "p90": 2763,
+        "max": 3072
+      }
+    }
+  },
+  "training_runs": {
+    "distill_2_2_r64": {
+      "setup.json": {
+        "event": "start",
+        "mode": "distilled",
+        "cells": [
+          [
+            2,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "distilled",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 64,
+          "freeze_maps": false,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_pre_loop": true
+        },
+        "trainable_parameters": 45901824,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 2,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          6000000,
+          12000000,
+          18000000,
+          24000000
+        ],
+        "data_rows": 104363,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "distilled",
+        "cells": "2x2",
+        "kl_tokens": 24009591,
+        "optimizer_steps": 1308,
+        "elapsed_sec": 8678.977384786122,
+        "last_update": {
+          "event": "update",
+          "mode": "distilled",
+          "cells": "2x2",
+          "step": 1308,
+          "kl_tokens": 24009591,
+          "block_tokens": 15993,
+          "kl": 0.01919565604505728,
+          "student_ce": 0.6821686422624351,
+          "teacher_ce": 0.6975090376530089,
+          "lr": 1.5e-05,
+          "grad_norm": 0.02722158096730709,
+          "tok_per_sec": 2766.641171227023,
+          "elapsed_sec": 8678.245393619873
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 551315609,
+          "sha256": "d46367b5fc4ebfeeb92130d5c28093bea2e24f0f4f159916edfb4ca694cc8255"
+        },
+        "checkpoint-18m.pt": {
+          "bytes": 551315609,
+          "sha256": "2edfb4de05de282160405eedf419077b647976208bc7b6282ed74051a040c1b9"
+        },
+        "checkpoint-24m.pt": {
+          "bytes": 551315609,
+          "sha256": "eb90c40b015362c148712c0b671bbdb76d5bbae4f1b80ca99f33059e50bc0bc4"
+        },
+        "checkpoint-6m.pt": {
+          "bytes": 551313967,
+          "sha256": "758f6e6a6041b348e88276c74558b75b4fa37852a339ea913ae93d1b1d710e8e"
+        }
+      }
+    },
+    "distilled_1_1_v3": {
+      "setup.json": {
+        "event": "start",
+        "mode": "distilled",
+        "cells": [
+          [
+            1,
+            1
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "distilled",
+          "decode_depths": [
+            1
+          ],
+          "lora_rank": 64,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_pre_loop": true
+        },
+        "trainable_parameters": 43682304,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          8000000,
+          16000000,
+          24000000
+        ],
+        "data_rows": 10823,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "distilled",
+        "cells": "1x1",
+        "kl_tokens": 24011615,
+        "optimizer_steps": 541,
+        "elapsed_sec": 18809.830300599337,
+        "last_update": {
+          "event": "update",
+          "mode": "distilled",
+          "cells": "1x1",
+          "step": 541,
+          "kl_tokens": 24011615,
+          "block_tokens": 46070,
+          "kl": 0.13986973661597027,
+          "student_ce": 0.4592026755844457,
+          "teacher_ce": 0.3127116027974451,
+          "lr": 1.5e-05,
+          "grad_norm": 0.056796249002218246,
+          "tok_per_sec": 1276.5940974724099,
+          "elapsed_sec": 18809.122686327435
+        }
+      },
+      "checkpoints": {
+        "checkpoint-16m.pt": {
+          "bytes": 524680385,
+          "sha256": "85744cf56087af267562863e4e6a38ca8918803e09353195c82cf47d212d5c7d"
+        },
+        "checkpoint-24m.pt": {
+          "bytes": 524680385,
+          "sha256": "e9076226fdba65b3a442f1db26de92fe8ccd661bf6c92004a1831c816fd56d15"
+        },
+        "checkpoint-8m.pt": {
+          "bytes": 524678747,
+          "sha256": "b6d68b016aeb20ecd3e62f5486defda8d940c3bb62c311d4305ae3de222d68dd"
+        }
+      }
+    },
+    "distilled_2_2_v3": {
+      "setup.json": {
+        "event": "start",
+        "mode": "distilled",
+        "cells": [
+          [
+            2,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "distilled",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 64,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_pre_loop": true
+        },
+        "trainable_parameters": 47380992,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          8000000,
+          16000000,
+          24000000
+        ],
+        "data_rows": 10823,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "distilled",
+        "cells": "2x2",
+        "kl_tokens": 24011615,
+        "optimizer_steps": 541,
+        "elapsed_sec": 26550.33976086043,
+        "last_update": {
+          "event": "update",
+          "mode": "distilled",
+          "cells": "2x2",
+          "step": 541,
+          "kl_tokens": 24011615,
+          "block_tokens": 46070,
+          "kl": 0.032521736075879694,
+          "student_ce": 0.34466124131567233,
+          "teacher_ce": 0.3127116027974451,
+          "lr": 1.5e-05,
+          "grad_norm": 0.027303604409098625,
+          "tok_per_sec": 904.4062481130964,
+          "elapsed_sec": 26549.589910614304
+        }
+      },
+      "checkpoints": {
+        "checkpoint-16m.pt": {
+          "bytes": 569182041,
+          "sha256": "148c131008212f9e292bfa1dea83e73d66373f22180f9e044619773a06810d08"
+        },
+        "checkpoint-24m.pt": {
+          "bytes": 569182041,
+          "sha256": "fae5d5139c38dc825fe468676ec56d4a59bf1c474c51b5d13557b5c6c9bb1adb"
+        },
+        "checkpoint-8m.pt": {
+          "bytes": 569180015,
+          "sha256": "ec854508d26b1dc77c003575a49a0818ae45347e69ad8b08272fad24b9b26638"
+        }
+      }
+    },
+    "lb_3_1_24m": {
+      "checkpoints": {
+        "checkpoint-24m.pt": {
+          "bytes": 415564073,
+          "sha256": "89b03efc2dc6c9b086a87d217d5cc2708b5171c43b8d3b0f2d6e31797c3a016c"
+        }
+      }
+    },
+    "lb_3_2_24m": {
+      "checkpoints": {
+        "checkpoint-24m.pt": {
+          "bytes": 478940033,
+          "sha256": "9720a0317bdaddc5d4c08c6bcaf79e46b9bdc60f49cb28699df512a193151354"
+        }
+      }
+    },
+    "lb_3_2_r64": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            3,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 64,
+          "freeze_maps": false,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_pre_loop": false
+        },
+        "trainable_parameters": 43217664,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 4,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          6000000,
+          12000000,
+          18000000,
+          24000000
+        ],
+        "data_rows": 104363,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "3x2",
+        "kl_tokens": 24009591,
+        "optimizer_steps": 1308,
+        "elapsed_sec": 4276.795678401366,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "3x2",
+          "step": 1308,
+          "kl_tokens": 24009591,
+          "block_tokens": 15993,
+          "kl": 0.01626733176324945,
+          "student_ce": 0.6820714432131929,
+          "teacher_ce": 0.698175572815304,
+          "lr": 1.5e-05,
+          "grad_norm": 0.025995034724473953,
+          "tok_per_sec": 5614.847574509128,
+          "elapsed_sec": 4276.089543196373
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 519017537,
+          "sha256": "b39d49ca391cc1b4e81dabd8442d28f2099a0158540b0898a30d44369b90f056"
+        },
+        "checkpoint-18m.pt": {
+          "bytes": 519017537,
+          "sha256": "7abcc47a84ddff82886b4def1e0aa5e29f0f8c98c07fdcb28e27279a9e39dac4"
+        },
+        "checkpoint-24m.pt": {
+          "bytes": 519017537,
+          "sha256": "71c7a2a0a80d179a21143ce540cfa2e0689c29281bc66f2aed90a88b4c141e0c"
+        },
+        "checkpoint-6m.pt": {
+          "bytes": 519016187,
+          "sha256": "488894734551794e53bf0fb3ba61762b0fe0c21e432da5d181a235d8ed3032db"
+        }
+      }
+    },
+    "lb_unified_v3_crossglobal3": {
+      "checkpoints": {
+        "checkpoint-24m.pt": {
+          "bytes": 500965153,
+          "sha256": "05ac787acee8956ed990367826998c9c1bb778ad6183cd04ad38014bd08aba74"
+        }
+      }
+    },
+    "mini_distilled_2_2_v2_48m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "distilled",
+        "cells": [
+          [
+            2,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "distilled",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": true,
+          "max_prefill_passes": 3,
+          "teacher_passes": 3,
+          "jsd_beta": 0.5,
+          "pass_pairing": "tail"
+        },
+        "trainable_parameters": 81930240,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 48000000,
+        "stop_tokens": 48000000,
+        "milestones": [
+          24000000,
+          48000000
+        ],
+        "data_rows": 20989,
+        "seed": 31847
+      },
+      "checkpoints": {}
+    },
+    "mini_lb_3_2_v2_48m": {
+      "checkpoints": {
+        "checkpoint-48m.pt": {
+          "bytes": 789840161,
+          "sha256": "64882be307449156531956450c59e09f989f9d3f4c669f6761a681012a8a8019"
+        }
+      }
+    },
+    "vl_distilled_1_1_24m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "distilled",
+        "cells": [
+          [
+            1,
+            1
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "distilled",
+          "decode_depths": [
+            1
+          ],
+          "lora_rank": 64,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": true,
+          "adapt_pre_loop": true,
+          "max_prefill_passes": 3,
+          "teacher_passes": 3,
+          "jsd_beta": 0.0
+        },
+        "trainable_parameters": 43682304,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          8000000,
+          16000000,
+          24000000
+        ],
+        "data_rows": 10823,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "distilled",
+        "cells": "1x1",
+        "kl_tokens": 24011615,
+        "optimizer_steps": 541,
+        "elapsed_sec": 18776.34796862956,
+        "last_update": {
+          "event": "update",
+          "mode": "distilled",
+          "cells": "1x1",
+          "step": 541,
+          "kl_tokens": 24011615,
+          "block_tokens": 46070,
+          "kl": 0.05169200271025174,
+          "student_ce": 0.4940804675263491,
+          "teacher_ce": 0.4678168133072618,
+          "lr": 1.5e-05,
+          "grad_norm": 0.02860945090651512,
+          "tok_per_sec": 1278.8700723310415,
+          "elapsed_sec": 18775.64853498619
+        }
+      },
+      "checkpoints": {
+        "checkpoint-16m.pt": {
+          "bytes": 524680513,
+          "sha256": "ae3d62972642d2d423a58ef7d8d55bd8cb63cb062939da6327ddd8676cdaf85b"
+        },
+        "checkpoint-24m.pt": {
+          "bytes": 524680513,
+          "sha256": "11b7bc2cc4f12ae4e0d6e702ba5a290e7c7a601d9333d3368f482f42b734a112"
+        },
+        "checkpoint-8m.pt": {
+          "bytes": 524678875,
+          "sha256": "926e124ea847d8ee516eebf08890d5c7e488cbd9d9557a38f6c525df8433b54a"
+        }
+      }
+    },
+    "vl_distilled_2_2_onpolicy_24m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "distilled",
+        "cells": [
+          [
+            2,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "distilled",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": true,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "tail"
+        },
+        "trainable_parameters": 81930240,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          12000000,
+          24000000
+        ],
+        "data_rows": 8343,
+        "seed": 31847
+      },
+      "checkpoints": {}
+    },
+    "vl_distilled_2_2_t4_12m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "distilled",
+        "cells": [
+          [
+            2,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "distilled",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 64,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": true,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "tail"
+        },
+        "trainable_parameters": 46934016,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 12000000,
+        "stop_tokens": 12000000,
+        "milestones": [
+          6000000,
+          12000000
+        ],
+        "data_rows": 8343,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "distilled",
+        "cells": "2x2",
+        "kl_tokens": 12004376,
+        "optimizer_steps": 286,
+        "elapsed_sec": 20753.228894924745,
+        "last_update": {
+          "event": "update",
+          "mode": "distilled",
+          "cells": "2x2",
+          "step": 286,
+          "kl_tokens": 12004376,
+          "block_tokens": 29278,
+          "kl": 0.023655961975796284,
+          "student_ce": 0.662370515640043,
+          "teacher_ce": 0.6408536574726377,
+          "lr": 1.5e-05,
+          "grad_norm": 0.02838834561407566,
+          "tok_per_sec": 578.4555745408129,
+          "elapsed_sec": 20752.459701904096
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 563760921,
+          "sha256": "f96918877bb243b4045c7a2b7623114e0d9ed6b88725c96f8c94915aa7490d3e"
+        },
+        "checkpoint-6m.pt": {
+          "bytes": 563759023,
+          "sha256": "da8a0c4c270a4b061b4e07450d6d5f0ed7cbf85b44c0c373159a90fd310ef25e"
+        }
+      }
+    },
+    "vl_distilled_3_3_v5_24m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "distilled",
+        "cells": [
+          [
+            3,
+            3
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "distilled",
+          "decode_depths": [
+            3
+          ],
+          "lora_rank": 64,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": true,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.5,
+          "pass_pairing": "tail"
+        },
+        "trainable_parameters": 46934016,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 7.5e-05,
+        "min_lr": 7.5e-06,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          8000000,
+          16000000,
+          24000000
+        ],
+        "data_rows": 15543,
+        "seed": 31847
+      },
+      "checkpoints": {}
+    },
+    "vl_kvonly_2_2_nosynth_12m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            2,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 0,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": false,
+          "adapt_attnres": false,
+          "adapt_rel_sink": false,
+          "adapt_sink": true,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 4456448,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.0001,
+        "min_lr": 1e-05,
+        "planned_tokens": 12000000,
+        "stop_tokens": 12000000,
+        "milestones": [
+          6000000,
+          12000000
+        ],
+        "data_rows": 5400,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "2x2",
+        "kl_tokens": 12016438,
+        "optimizer_steps": 315,
+        "elapsed_sec": 6223.065202890895,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "2x2",
+          "step": 315,
+          "kl_tokens": 12016438,
+          "block_tokens": 42305,
+          "kl": 0.028709992300025567,
+          "student_ce": 0.5637606908773195,
+          "teacher_ce": 0.5372948084440007,
+          "lr": 1e-05,
+          "grad_norm": 0.012594285421073437,
+          "tok_per_sec": 1930.9765396534378,
+          "elapsed_sec": 6222.9849784486
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 53484429,
+          "sha256": "e1dba0f3b04994e5a6e493ef7ffe757dc8191e3d0fef6d100ad364b4c6237861"
+        },
+        "checkpoint-6m.pt": {
+          "bytes": 53484407,
+          "sha256": "8794aafb5d5431835d00c362d65d80b65501d9308ee0299154a1672810bbe4b8"
+        }
+      }
+    },
+    "vl_kvonly_2_2_t4_12m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            2,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 0,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": false,
+          "adapt_attnres": false,
+          "adapt_rel_sink": false,
+          "adapt_sink": true,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 4456448,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.0001,
+        "min_lr": 1e-05,
+        "planned_tokens": 12000000,
+        "stop_tokens": 12000000,
+        "milestones": [
+          6000000,
+          12000000
+        ],
+        "data_rows": 8343,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "2x2",
+        "kl_tokens": 12004376,
+        "optimizer_steps": 286,
+        "elapsed_sec": 10510.918340959586,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "2x2",
+          "step": 286,
+          "kl_tokens": 12004376,
+          "block_tokens": 29278,
+          "kl": 0.03084074894101317,
+          "student_ce": 0.6699245096401192,
+          "teacher_ce": 0.6408536574726377,
+          "lr": 1e-05,
+          "grad_norm": 0.010547999292612076,
+          "tok_per_sec": 1142.0962234929111,
+          "elapsed_sec": 10510.827155427076
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 53484429,
+          "sha256": "75a4c07e1bd4c6f83e040fc54a6bf70b151bc4f2deb1926571a98f48987a54cf"
+        },
+        "checkpoint-6m.pt": {
+          "bytes": 53484407,
+          "sha256": "2a408dc2484eecea3c07c98cb1d28694dec1c9b5ce13155c4426e55b5599ed99"
+        }
+      }
+    },
+    "vl_kvonly_3_3_t4_12m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            3,
+            3
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            3
+          ],
+          "lora_rank": 0,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": false,
+          "adapt_attnres": false,
+          "adapt_rel_sink": false,
+          "adapt_sink": true,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 6553600,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.0001,
+        "min_lr": 1e-05,
+        "planned_tokens": 12000000,
+        "stop_tokens": 12000000,
+        "milestones": [
+          6000000,
+          12000000
+        ],
+        "data_rows": 8343,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "3x3",
+        "kl_tokens": 12004376,
+        "optimizer_steps": 286,
+        "elapsed_sec": 12127.736280436628,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "3x3",
+          "step": 286,
+          "kl_tokens": 12004376,
+          "block_tokens": 29278,
+          "kl": 0.009693761156982995,
+          "student_ce": 0.6472150442484453,
+          "teacher_ce": 0.6408536574726377,
+          "lr": 1e-05,
+          "grad_norm": 0.005721564870327711,
+          "tok_per_sec": 989.8399017746239,
+          "elapsed_sec": 12127.5935416203
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 78650253,
+          "sha256": "9170ef3508e7d85063f88eca8e445fc0eed99371535a3357e0623dcf6e70e2f9"
+        },
+        "checkpoint-6m.pt": {
+          "bytes": 78650231,
+          "sha256": "849ae806ac297bf8cfb8e096d28bb22d3db0b9b269afdeeca4cc60aca90bfb88"
+        }
+      }
+    },
+    "vl_lb_3_1_24m": {
+      "checkpoints": {
+        "checkpoint-24m.pt": {
+          "bytes": 415564137,
+          "sha256": "e5a6c535300a5c157510ed40177919fa449ed875999a7e6458876b8430a3dcbe"
+        }
+      }
+    },
+    "vl_lb_3_1_v2_48m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            3,
+            1
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            1
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 3,
+          "teacher_passes": 3,
+          "jsd_beta": 0.5
+        },
+        "trainable_parameters": 60510976,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 48000000,
+        "stop_tokens": 48000000,
+        "milestones": [
+          16000000,
+          32000000,
+          48000000
+        ],
+        "data_rows": 11439,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "3x1",
+        "kl_tokens": 48008229,
+        "optimizer_steps": 900,
+        "elapsed_sec": 8548.270345875062,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "3x1",
+          "step": 900,
+          "kl_tokens": 48008229,
+          "block_tokens": 42460,
+          "kl": 0.031520662653631494,
+          "student_ce": 0.6200877577305065,
+          "teacher_ce": 0.6106951317807385,
+          "lr": 1.5e-05,
+          "grad_norm": 0.02152302861213684,
+          "tok_per_sec": 5616.765546944119,
+          "elapsed_sec": 8547.30869550351
+        }
+      },
+      "checkpoints": {
+        "checkpoint-16m.pt": {
+          "bytes": 726464201,
+          "sha256": "70187d01225a1764a06107f57fb1c3d9221b42b44fe835da934e27b38ed4bdb2"
+        },
+        "checkpoint-32m.pt": {
+          "bytes": 726464201,
+          "sha256": "a14e21b2afc8869715134c524ae51f8af9b7f1bdef70c94a38718c5b5ad08d6d"
+        },
+        "checkpoint-48m.pt": {
+          "bytes": 726464201,
+          "sha256": "4402b447089758facc370fd3b4a40a1b8cc19c3ec30243caacefd9c19382cc16"
+        }
+      }
+    },
+    "vl_lb_3_2_v2_48m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            3,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 3,
+          "teacher_passes": 3,
+          "jsd_beta": 0.5
+        },
+        "trainable_parameters": 65782528,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 48000000,
+        "stop_tokens": 48000000,
+        "milestones": [
+          16000000,
+          32000000,
+          48000000
+        ],
+        "data_rows": 11439,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "3x2",
+        "kl_tokens": 48008229,
+        "optimizer_steps": 900,
+        "elapsed_sec": 9826.431167027913,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "3x2",
+          "step": 900,
+          "kl_tokens": 48008229,
+          "block_tokens": 42460,
+          "kl": 0.00887276918552307,
+          "student_ce": 0.610238816543845,
+          "teacher_ce": 0.6106951317807385,
+          "lr": 1.5e-05,
+          "grad_norm": 0.012390482239425182,
+          "tok_per_sec": 4886.146114517724,
+          "elapsed_sec": 9825.377275836654
+        }
+      },
+      "checkpoints": {
+        "checkpoint-16m.pt": {
+          "bytes": 789840161,
+          "sha256": "c72a65092c472d359e7899b9b0042639746ae192257ea895569eb89cd8647576"
+        },
+        "checkpoint-32m.pt": {
+          "bytes": 789840161,
+          "sha256": "5d81660b6a8f31dd83767445a9ffdbfa2cb389dbd8ed69d3ab34e28644cdc650"
+        },
+        "checkpoint-48m.pt": {
+          "bytes": 789840161,
+          "sha256": "c4f4417a452f26134b2cbc581fef43124cf2abcebbf4155812fc8e2bee46ac7b"
+        }
+      }
+    },
+    "vl_lb_4_1_24m": {
+      "checkpoints": {
+        "checkpoint-24m.pt": {
+          "bytes": 421855593,
+          "sha256": "0bf91107c1d9f2909e09ad3d4bdf83cb218963cd30c69b9fac89368bcf941899"
+        }
+      }
+    },
+    "vl_lb_4_2_kvonly_12m": {
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 53484429,
+          "sha256": "fbcc7502a27076da0f282f0c4e6ba3c443d062403ffd4fb9c733335d5f7ca035"
+        }
+      }
+    },
+    "vl_lb_4_2_lora64_t4_12m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            4,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 64,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 40583936,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 12000000,
+        "stop_tokens": 12000000,
+        "milestones": [
+          6000000,
+          12000000
+        ],
+        "data_rows": 8343,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "4x2",
+        "kl_tokens": 12004376,
+        "optimizer_steps": 286,
+        "elapsed_sec": 7651.615401559509,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "4x2",
+          "step": 286,
+          "kl_tokens": 12004376,
+          "block_tokens": 29278,
+          "kl": 0.021629775146194085,
+          "student_ce": 0.6605053832682602,
+          "teacher_ce": 0.6408536574726377,
+          "lr": 1.5e-05,
+          "grad_norm": 0.02414512261748314,
+          "tok_per_sec": 1569.0154151389127,
+          "elapsed_sec": 7650.897425336763
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 487457121,
+          "sha256": "1610686f927bff79e286eef7b8e087a68c44b8b945b02ff85722882c5b51b3f7"
+        },
+        "checkpoint-6m.pt": {
+          "bytes": 487455627,
+          "sha256": "46943a49c16dbba59866e0629752b71a58e02cd553d3cc724ac80c79887f7ae2"
+        }
+      }
+    },
+    "vl_lb_4_2_onpolicy_24m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            4,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 66831104,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          12000000,
+          24000000
+        ],
+        "data_rows": 8343,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "4x2",
+        "kl_tokens": 24039783,
+        "optimizer_steps": 572,
+        "elapsed_sec": 15342.825999503955,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "4x2",
+          "step": 572,
+          "kl_tokens": 24039783,
+          "block_tokens": 42412,
+          "kl": 0.011266494611293811,
+          "student_ce": 0.4409076915893152,
+          "teacher_ce": 0.4306611600129501,
+          "lr": 1.5e-05,
+          "grad_norm": 0.02049761265516281,
+          "tok_per_sec": 1566.9559532943113,
+          "elapsed_sec": 15341.70947783161
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 802423137,
+          "sha256": "b2a46103db37b6bd71a24de6c379afa86b35def62dbbe3822672890f4c46fb1f"
+        },
+        "checkpoint-24m.pt": {
+          "bytes": 802423137,
+          "sha256": "f73d1726f70da8129df9e99c23088f102228eb60371c4fa46c29edd5b6277e44"
+        }
+      }
+    },
+    "vl_lb_4_2_v5_48m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            4,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.5,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 66831104,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 48000000,
+        "stop_tokens": 48000000,
+        "milestones": [
+          16000000,
+          32000000,
+          48000000
+        ],
+        "data_rows": 15543,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "4x2",
+        "kl_tokens": 48021962,
+        "optimizer_steps": 1020,
+        "elapsed_sec": 21004.942630806006,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "4x2",
+          "step": 1020,
+          "kl_tokens": 48021962,
+          "block_tokens": 30282,
+          "kl": 0.011102462533710576,
+          "student_ce": 0.5182593423556041,
+          "teacher_ce": 0.5107282481462179,
+          "lr": 1.5e-05,
+          "grad_norm": 0.017120322212576866,
+          "tok_per_sec": 2286.3385295339535,
+          "elapsed_sec": 21003.87207741663
+        }
+      },
+      "checkpoints": {
+        "checkpoint-16m.pt": {
+          "bytes": 802423137,
+          "sha256": "7411e4fbe909170a6254ad2a5c457bc1a6cb3122a21cdeff0ae8973dd96f648a"
+        },
+        "checkpoint-32m.pt": {
+          "bytes": 802423137,
+          "sha256": "e9be84a5ed5826842927ff709fdf326a5f2fbf194f406fec94880d39c7829296"
+        },
+        "checkpoint-48m.pt": {
+          "bytes": 802423137,
+          "sha256": "b2d1cbe83e812e76ec2b8b6f403576bc848e2a211c5bdfcbae010f2e9f2931c6"
+        }
+      }
+    },
+    "vl_lb_4_3_kv_attnres_jsd_18m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            4,
+            3
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            3
+          ],
+          "lora_rank": 0,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": false,
+          "adapt_attnres": true,
+          "adapt_rel_sink": false,
+          "adapt_sink": true,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.5,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 6763264,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 5e-05,
+        "min_lr": 5e-06,
+        "planned_tokens": 18000000,
+        "stop_tokens": 18000000,
+        "milestones": [
+          12000000,
+          18000000
+        ],
+        "data_rows": 8343,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "4x3",
+        "kl_tokens": 18012142,
+        "optimizer_steps": 427,
+        "elapsed_sec": 12276.930128205568,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "4x3",
+          "step": 427,
+          "kl_tokens": 18012142,
+          "block_tokens": 50016,
+          "kl": 0.006228324690844413,
+          "student_ce": 0.41022793177374645,
+          "teacher_ce": 0.4075754190665823,
+          "lr": 5e-06,
+          "grad_norm": 0.01264520175755024,
+          "tok_per_sec": 1467.1713468637365,
+          "elapsed_sec": 12276.781466938555
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 81210737,
+          "sha256": "42002d25aa7365c5baccd70bc4b7aecf452feeaf86a83d1de674ec5250be3a4b"
+        },
+        "checkpoint-18m.pt": {
+          "bytes": 81210737,
+          "sha256": "38d87c0dc61c8e90f0a7b6f06c542571dc9eb39ee0f38b7c16ef139d4284fb18"
+        }
+      }
+    },
+    "vl_lb_4_3_kvonly_12m": {
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 78650253,
+          "sha256": "e9ec592eb2e4e403dcc32827f927dc27351808bc177eac602d7f073c0a275811"
+        }
+      }
+    },
+    "vl_lb_5_3_kvonly_12m": {
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 97524621,
+          "sha256": "962dc8cf2584ff417b48f20b1a0d61d317bc3cf4dcd25c0d517d90ffea1264ad"
+        }
+      }
+    },
+    "vl_lb_universal_kvonly_nosynth_18m": {
+      "checkpoints": {
+        "checkpoint-18m.pt": {
+          "bytes": 132132365,
+          "sha256": "c97e2b9c98761b88bb7d015bc30a110583fa368c3df463e3a959d8813637f799"
+        }
+      }
+    }
+  },
+  "procrustes_and_ridge": {
+    "vl_procrustes_4_2": {
+      "meta": {
+        "method": "procrustes",
+        "m": 4,
+        "n": 2,
+        "pass_pairing": "anchored",
+        "num_prompts": 192,
+        "total_tokens": 240205,
+        "wall_s": 120.93
+      }
+    },
+    "vl_crossridge_4_2": {
+      "meta": {
+        "method": "cross_ridge",
+        "m": 4,
+        "n": 2,
+        "pass_pairing": "anchored",
+        "num_prompts": 192,
+        "total_tokens": 240205,
+        "wall_s": 124.23
+      },
+      "mean_mat_norm": 3.175,
+      "max_mat_norm": 10.949
+    },
+    "mini_procrustes_3_2": {
+      "meta": {
+        "method": "procrustes",
+        "m": 3,
+        "n": 2,
+        "pass_pairing": "anchored",
+        "num_prompts": 192,
+        "total_tokens": 240205,
+        "wall_s": 100.88
+      }
+    }
+  },
+  "tau2_qwen235b_visible_token_split": {
+    "vl_orig_4_4_apc": {
+      "episodes": 1112,
+      "assistant_steps": 5000,
+      "total_gen_tokens": 2475638,
+      "visible_tokens": 246598,
+      "visible_token_pct": 9.96
+    },
+    "vl_lb_4_2_kv_policy_iex": {
+      "episodes": 1112,
+      "assistant_steps": 5427,
+      "total_gen_tokens": 2629067,
+      "visible_tokens": 277559,
+      "visible_token_pct": 10.56
+    },
+    "vl_tf_4_2_act_4_4": {
+      "episodes": 1112,
+      "assistant_steps": 5643,
+      "total_gen_tokens": 2609507,
+      "visible_tokens": 282415,
+      "visible_token_pct": 10.82
+    },
+    "vl_tf_4_1_act_4_4": {
+      "episodes": 1112,
+      "assistant_steps": 7430,
+      "total_gen_tokens": 3074329,
+      "visible_tokens": 377565,
+      "visible_token_pct": 12.28
+    }
+  }
+}

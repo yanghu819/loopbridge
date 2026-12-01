@@ -131,9 +131,11 @@ def main():
         buckets = [rows[i : i + args.global_batch] for i in range(0, len(rows), args.global_batch)]
         random.Random(args.seed + 7919).shuffle(buckets)
         rows = [r for b in buckets for r in b]
-    pad_id = 199999  # Inkling-2-Mini pad_token_id
-
     base = load_inkling_model(args.model_path, device=device)
+    cfg_pad = getattr(base.config, "pad_token_id", None)
+    if cfg_pad is None and hasattr(base.config, "text_config"):
+        cfg_pad = getattr(base.config.text_config, "pad_token_id", None)
+    pad_id = int(cfg_pad) if cfg_pad is not None else 199999  # fallback for Inkling-2 o200k vocab
     if args.gradient_checkpointing and args.mode == "loopbridge":
         raise ValueError(
             "--gradient-checkpointing is incompatible with mode='loopbridge' because recomputation "

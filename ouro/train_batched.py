@@ -1,7 +1,6 @@
-"""Batched (padded) training for adapter arms A/B/C and the refresh-aware arm R.
+"""Batched (padded) training for LoopBridge adapter arms and refresh-aware controls.
 
-Same data order, normalization and checkpoint format as train_adapter.py; each
-rank processes its share of a global batch in microbatches of --micro rows.
+Each rank processes its share of a global batch in microbatches of --micro rows.
 """
 
 import argparse

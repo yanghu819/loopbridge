@@ -336,8 +336,6 @@ def main():
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--batch-tokens", type=int, default=0, help="batched greedy for generation benches: rows x (prompt+new) budget")
     parser.add_argument("--max-batch", type=int, default=32)
-    parser.add_argument("--source-tokenizer", default="/dev/shm/big-small-ouro/model",
-                        help="tokenizer of the stored prompt_ids (re-encoded for non-Ouro families)")
     args = parser.parse_args()
     prepare(args) if args.mode == "prepare" else evaluate(args)
 

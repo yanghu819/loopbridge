@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Reproduce Table 1 & Table 11 official uncapped top_p=1.0, T=1.0, avg@4 single-turn evaluation
+# (GPQA Diamond 198, LiveCodeBench v6 175, MRCR 8-needle 256K-512K 100, GraphWalks BFS 256K 100, LongBench v2 503).
+# Usage:
+#   MODEL_VL=/path/to/tml-d24-varloop DATA_EVAL=./eval_official_exact CKPT_DIR=./checkpoints \
+#     bash inkling/scripts/run_official_topp1.sh
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
+
+MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
+DATA_EVAL="${DATA_EVAL:?Set DATA_EVAL to eval_official_exact directory}"
+CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge/tml-d24-varloop directory}"
+OUT_ROOT="${OUT_ROOT:-${REPO_ROOT}/eval_official_align_topp1}"
+VLLM_PY="${VLLM_PY:-python3}"
+VLLM_BIN="${VLLM_BIN:-vllm}"
+NGPUS="${NGPUS:-8}"
+SEED="${SEED:-42}"
+MAX_TOKENS_MAP="gpqa_diamond_high:65536,livecodebench_v6_high:65536,mrcr_8n_256k_512k:8192,graphwalks_bfs_256k:65536,longbench_v2_1m:65536"
+BENCHES="gpqa_diamond_high livecodebench_v6_high mrcr_8n_256k_512k graphwalks_bfs_256k longbench_v2_1m"
+
+URLS=""
+for ((g=0; g<NGPUS; g++)); do URLS="${URLS} http://127.0.0.1:$((8000+g))"; done
+
+cleanup_servers() { pkill -f "vllm serve" 2>/dev/null || true; sleep 3; }
+trap cleanup_servers EXIT
+
+wait_ports() {
+  for ((g=0; g<NGPUS; g++)); do
+    until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do sleep 2; done
+  done
+}
+
+eval_arm() {
+  local label="$1" mode="$2" m="$3" n="$4" ckpt="$5" pairing="$6"
+  cleanup_servers
+  mkdir -p "${OUT_ROOT}/${label}"
+  for ((g=0; g<NGPUS; g++)); do
+    if [[ "$mode" == "orig" ]]; then
+      CUDA_VISIBLE_DEVICES=$g "${VLLM_BIN}" serve "${MODEL_VL}" \
+        --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 1048576 --gpu-memory-utilization 0.94 \
+        --hf-overrides "{\"text_config\":{\"loop_config\":{\"num_passes\":3,\"core_start\":6,\"core_end\":18,\"gate_rank\":64,\"is_varloop\":true},\"loop_num_passes\":${m}}}" \
+        --no-enable-prefix-caching --max-num-batched-tokens 16384 >/tmp/vllm_${label}_${g}.log 2>&1 &
+    else
+      CUDA_VISIBLE_DEVICES=$g "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
+        --model "${MODEL_VL}" --mode loopbridge --m "${m}" --n "${n}" \
+        --checkpoint "${ckpt}" --pass-pairing "${pairing}" \
+        --port $((8000+g)) --max-model-len 1048576 --gpu-memory-utilization 0.94 \
+        >/tmp/vllm_${label}_${g}.log 2>&1 &
+    fi
+  done
+  wait_ports
+  "${VLLM_PY}" -m inkling.eval_vllm \
+    --urls ${URLS} --model "${MODEL_VL}" --data "${DATA_EVAL}" --output "${OUT_ROOT}/${label}" \
+    --benches ${BENCHES} --n-samples 4 --temperature 1.0 --top-p 1.0 --seed "${SEED}" \
+    --max-new-tokens-map "${MAX_TOKENS_MAP}" --concurrency 32
+  cleanup_servers
+}
+
+eval_arm vl_orig_4_4         orig       4 4 ""                                                    ""
+eval_arm vl_orig_3_3         orig       3 3 ""                                                    ""
+eval_arm vl_orig_2_2         orig       2 2 ""                                                    ""
+eval_arm vl_orig_1_1         orig       1 1 ""                                                    ""
+eval_arm vl_lb_4_3_kv        loopbridge 4 3 "${CKPT_DIR}/loopbridge-4x3-kvonly-12m/checkpoint-12m.pt"     anchored
+eval_arm vl_lb_4_2_kv        loopbridge 4 2 "${CKPT_DIR}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt"     anchored
+eval_arm vl_lb_4_2_onpolicy  loopbridge 4 2 "${CKPT_DIR}/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt"   anchored
+eval_arm vl_lb_4_1           loopbridge 4 1 "${CKPT_DIR}/loopbridge-4x1-24m/checkpoint-24m.pt"            tail
+eval_arm vl_lb_3_1           loopbridge 3 1 "${CKPT_DIR}/loopbridge-3x1-24m/checkpoint-24m.pt"            tail

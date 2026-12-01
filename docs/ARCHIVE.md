@@ -21,14 +21,10 @@ and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` redraw every figure. T
 
 ## Public release on ModelScope
 
-All 16 core LoopBridge adapter checkpoints (8 Ouro adapters SHA256-matched to `ouro/results/provenance/training/` plus 8
-26.4B sparse-MoE adapters for `TML-d24-varloop-research` and `Inkling-2-Mini`—including the flagship zero-LoRA KV-Only
-adapters `tml-d24-varloop/loopbridge-4x3-kvonly-12m` [`e9ec592eb2e4e403...`] and `loopbridge-4x2-kvonly-12m`
-[`fbcc7502a27076da...`], SHA256-verified in `SHA256SUMS.txt` on ModelScope) and the GPQA-free 48M-token Ouro
-distillation mix + prepared RULER/HELMET evaluation sets are publicly available on ModelScope:
+All **21 core LoopBridge adapter checkpoints** (8 Ouro adapters SHA256-matched to `ouro/results/provenance/training/` plus **13 26.4B sparse-MoE adapters** for `TML-d24-varloop-research` and `Inkling-2-Mini` — covering every Table 1 flagship arm including `loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, and `loopbridge-univ-0synth-18m`, every file SHA256-verified in `SHA256SUMS.txt` and `inkling/results/provenance.json`) and all **8 GPQA-free, 13-gram-clean distillation & evaluation archives** (`mix-data-48m`, `bench`, `bench-mini`, `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-inkling-v3`, `train-mini-v4-gkd`) are publicly available on ModelScope:
 
-- **Checkpoints:** [`https://modelscope.cn/models/torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge)
-- **Data:** [`https://modelscope.cn/datasets/torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
+- **Checkpoints (21):** [`https://modelscope.cn/models/torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge)
+- **Data (8):** [`https://modelscope.cn/datasets/torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
 
 ## Private cold archive
 

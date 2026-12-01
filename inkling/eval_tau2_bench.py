@@ -1,5 +1,9 @@
 """Official τ²-bench (Airline 50 + Retail 114 + Telecom 114 = 278 full tasks) Evaluator (v2 Audit-Clean).
 
+Upstream attribution:
+  Integrates Sierra Research's `tau2-bench` (MIT, https://github.com/sierra-research/tau2-bench;
+  see `inkling/licenses/tau2-bench-MIT.txt`).
+
 Plugs directly into Sierra Research's unmodified official `tau2` Orchestrator, Environments,
 Databases, Dual-Control User Tools (30 user tools in Telecom), and Official Evaluators
 (`DB`, `COMMUNICATE`, `ENV_ASSERTION`, `ACTION`, `NL_ASSERTION`), while serving the evaluated
@@ -18,8 +22,10 @@ Audit-v2 fixes applied after independent adversarial audit:
      passes via empty `{"results": []}` -> `all([]) == True`).
   6. Untrusted tool/user payloads sanitized against literal Inkling special-token injection;
      compact auditable `trajectory` saved per episode.
-  7. Explicitly labeled Local-Simulator τ²-bench (fixed local user simulator & NL judge shared
-     identically across ALL arms; both `reward_all` and 100% deterministic `reward_det` reported).
+  7. Supports both external frontier OpenAI-compatible user simulators & NL judges
+     (`--user-backend openai`, used for our flagship `Qwen/Qwen3-235B-A22B-Instruct-2507-FP8`
+     Table 1 / Table 24 evaluation) and archived local-simulator controls (`--user-backend local`),
+     shared identically across ALL arms with both `reward_all` and deterministic `reward_det` logged.
 """
 
 from __future__ import annotations

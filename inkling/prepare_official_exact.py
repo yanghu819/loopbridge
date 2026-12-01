@@ -6,18 +6,26 @@ Exact official splits:
   2. `graphwalks_bfs_256k.jsonl`: Exact 100 BFS items at ~256K from `graphwalks_256k_to_1mil.parquet`
                                   (Official Inkling-2-Mini: 69.7%; TML-varloop 1p..3p: 23.5/56.0/64.3%).
   3. `longbench_v2_1m.jsonl`    : All 503 LongBench v2 items UNTRUNCATED up to 990,000 tokens
-                                  (middle-truncating only the ~31 extreme items >1M to fit 1,048,576 context;
+                                  (middle-truncating only the ~34 extreme items >990K to fit 1,048,576 context;
                                    Official Inkling-2-Mini: 66.9%).
-  4. Symlinks `gpqa_diamond_high.jsonl` (198) and `livecodebench_v6_high.jsonl` (175) from `eval_sec5_high`.
+  4. `gpqa_diamond_high.jsonl`  : Exact 198 GPQA Diamond items (`Idavidrein/gpqa`, `gpqa_diamond`).
+  5. `livecodebench_v6_high.jsonl`: Exact 175 LiveCodeBench v6 problems (2025-02-01..2025-05-01 release_v6).
+
+Supports BOTH pre-staged local files (`--raw-dir`, `--eval-raw`, `--sec5-dir`) AND direct
+self-sufficient HuggingFace downloads (`--from-hf`, automatically enabled if local dirs are absent).
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 from concurrent.futures import ProcessPoolExecutor
 import json
 import os
 from pathlib import Path
+import pickle
+import random
+import zlib
 
 import pyarrow.parquet as pq
 import tiktoken
@@ -31,7 +39,8 @@ _LB2_MAX = 990000
 
 def _init_worker(model_path: str, effort: str, lb2_max: int) -> None:
     global _TOK, _ENC, _EFFORT, _LB2_MAX
-    _TOK = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
+    local_only = Path(model_path).exists()
+    _TOK = AutoTokenizer.from_pretrained(model_path, local_files_only=local_only, trust_remote_code=True)
     _ENC = tiktoken.get_encoding("o200k_base")
     _EFFORT = effort
     _LB2_MAX = lb2_max
@@ -49,7 +58,7 @@ def _chat_ids(messages: list[dict]) -> list[int]:
 
 def _proc_mrcr_item(arg: tuple[str, int, dict]) -> dict | None:
     stem, idx, r = arg
-    msgs = json.loads(r["prompt"])
+    msgs = json.loads(r["prompt"]) if isinstance(r["prompt"], str) else r["prompt"]
     nt = sum(len(_ENC.encode(m["content"], disallowed_special=())) for m in msgs) + len(
         _ENC.encode(r["answer"], disallowed_special=())
     )
@@ -118,13 +127,161 @@ def _proc_lb2_item(r: dict) -> dict:
     }
 
 
+def _build_gpqa_from_hf(tok, effort: str, out_path: Path, seed: int = 42) -> dict:
+    from datasets import load_dataset
+
+    ds = load_dataset("Idavidrein/gpqa", "gpqa_diamond", split="train")
+    rng = random.Random(seed)
+    rows = []
+    for idx, r in enumerate(ds):
+        choices = [
+            (r["Correct Answer"].strip(), True),
+            (r["Incorrect Answer 1"].strip(), False),
+            (r["Incorrect Answer 2"].strip(), False),
+            (r["Incorrect Answer 3"].strip(), False),
+        ]
+        rng.shuffle(choices)
+        letters = "ABCD"
+        gold = next(letters[i] for i, (_, ok) in enumerate(choices) if ok)
+        opts = "\n".join(f"({letters[i]}) {txt}" for i, (txt, _) in enumerate(choices))
+        body = (
+            "Solve the following graduate-level science multiple-choice question carefully. "
+            "Conclude with your final choice letter inside \\boxed{} (for example, \\boxed{A}).\n\n"
+            f"{r['Question'].strip()}\n\n\n{opts}\n\n"
+            "Please write your final answer in the form of \\boxed{A}, \\boxed{B}, \\boxed{C}, or \\boxed{D}"
+        )
+        s = tok.apply_chat_template(
+            [{"role": "user", "content": body}],
+            tokenize=False,
+            add_generation_prompt=True,
+            reasoning_effort=effort,
+        )
+        ids = tok.encode(s, add_special_tokens=False)
+        rows.append(
+            {
+                "id": f"gpqa_diamond/{idx}",
+                "task": r.get("Subdomain", "gpqa_diamond"),
+                "prompt_ids": ids,
+                "answer": gold,
+                "max_new_tokens": 16384,
+                "until": [],
+            }
+        )
+    out_path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return {"n": len(rows)}
+
+
+def _decode_lcb_tests(raw_field: str | list) -> list[dict]:
+    if isinstance(raw_field, list):
+        return raw_field
+    if not raw_field:
+        return []
+    try:
+        return json.loads(raw_field)
+    except Exception:
+        return json.loads(pickle.loads(zlib.decompress(base64.b64decode(raw_field.encode("utf-8")))))
+
+
+def _build_lcb_v6_from_hf(tok, effort: str, out_path: Path) -> dict:
+    from datasets import load_dataset
+
+    ds = load_dataset("livecodebench/code_generation_lite", version_tag="release_v6", split="test")
+    rows = []
+    for idx, r in enumerate(ds):
+        cdate = str(r.get("contest_date", ""))
+        if cdate and not ("2025-02-01" <= cdate[:10] <= "2025-05-01"):
+            continue
+        meta = r.get("metadata") or "{}"
+        if isinstance(meta, str):
+            try:
+                meta = json.loads(meta)
+            except Exception:
+                meta = {}
+        fn_name = str(meta.get("func_name", "") or "")
+        starter = (r.get("starter_code") or "").strip()
+        if fn_name and starter:
+            instr = (
+                "Solve the following competitive programming problem in Python 3. "
+                "Complete the starter code below inside a single ```python ... ``` code block.\n\n"
+                f"{r['question_content'].strip()}\n\nStarter Code:\n```python\n{starter}\n```"
+            )
+        else:
+            instr = (
+                "Solve the following competitive programming problem in Python 3. "
+                "Read from standard input and write to standard output. "
+                "Put your complete solution inside a single ```python ... ``` code block.\n\n"
+                f"{r['question_content'].strip()}"
+            )
+        s = tok.apply_chat_template(
+            [{"role": "user", "content": instr}],
+            tokenize=False,
+            add_generation_prompt=True,
+            reasoning_effort=effort,
+        )
+        ids = tok.encode(s, add_special_tokens=False)
+        tests = _decode_lcb_tests(r.get("public_test_cases", [])) + _decode_lcb_tests(
+            r.get("private_test_cases", [])
+        )
+        rows.append(
+            {
+                "id": f"lcb_v6/{r.get('question_id', idx)}",
+                "task": r.get("platform", "livecodebench"),
+                "difficulty": r.get("difficulty", ""),
+                "fn_name": fn_name,
+                "prompt_ids": ids,
+                "test_cases": tests,
+            }
+        )
+    out_path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return {"n": len(rows)}
+
+
+def _load_mrcr_tasks(raw_dir: Path, from_hf: bool) -> list[tuple[str, int, dict]]:
+    parquets = sorted(raw_dir.glob("mrcr_8needle_*.parquet")) if raw_dir.exists() else []
+    if parquets and not from_hf:
+        tasks = []
+        for fp in parquets:
+            for idx, r in enumerate(pq.read_table(fp).to_pylist()):
+                tasks.append((fp.stem, idx, r))
+        return tasks
+    from huggingface_hub import hf_hub_download, list_repo_files
+
+    files = [f for f in list_repo_files("openai/mrcr", repo_type="dataset") if "8needle" in f and f.endswith(".parquet")]
+    tasks = []
+    for f in sorted(files):
+        local = Path(hf_hub_download("openai/mrcr", f, repo_type="dataset"))
+        for idx, r in enumerate(pq.read_table(local).to_pylist()):
+            tasks.append((local.stem, idx, r))
+    return tasks
+
+
+def _load_gw_tasks(raw_dir: Path, from_hf: bool) -> list[tuple[int, dict]]:
+    gw_fp = raw_dir / "graphwalks_256k_to_1mil.parquet"
+    if gw_fp.exists() and not from_hf:
+        return list(enumerate(pq.read_table(gw_fp).to_pylist()))
+    from huggingface_hub import hf_hub_download
+
+    local = Path(hf_hub_download("openai/graphwalks", "data/train-00000-of-00001.parquet", repo_type="dataset"))
+    return list(enumerate(pq.read_table(local).to_pylist()))
+
+
+def _load_lb2_raw(eval_raw: Path, from_hf: bool) -> list[dict]:
+    lb_fp = eval_raw / "longbench_v2.jsonl"
+    if lb_fp.exists() and not from_hf:
+        return [json.loads(l) for l in lb_fp.open() if l.strip()]
+    from datasets import load_dataset
+
+    return list(load_dataset("THUDM/LongBench-v2", split="train"))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model-path", type=Path, default=Path("/dev/shm/inkling/model"))
-    parser.add_argument("--raw-dir", type=Path, default=Path("/dev/shm/inkling/data/official_sec5"))
-    parser.add_argument("--eval-raw", type=Path, default=Path("/dev/shm/inkling/data/eval_raw"))
-    parser.add_argument("--sec5-dir", type=Path, default=Path("/dev/shm/inkling/data/eval_sec5_high"))
-    parser.add_argument("--output", type=Path, default=Path("/dev/shm/inkling/data/eval_official_exact"))
+    parser.add_argument("--model-path", required=True, help="Local path or HuggingFace repo ID for Inkling-2 / VarLoop tokenizer")
+    parser.add_argument("--raw-dir", type=Path, default=Path("./data/official_sec5"))
+    parser.add_argument("--eval-raw", type=Path, default=Path("./data/eval_raw"))
+    parser.add_argument("--sec5-dir", type=Path, default=Path("./data/eval_sec5_high"))
+    parser.add_argument("--output", type=Path, default=Path("./eval_official_exact"))
+    parser.add_argument("--from-hf", action="store_true", help="Download all 5 official benchmarks directly from HuggingFace Hub")
     parser.add_argument("--effort", default="high")
     parser.add_argument("--lb2-max-tokens", type=int, default=990000)
     parser.add_argument("--workers", type=int, default=16)
@@ -139,10 +296,7 @@ def main() -> None:
         initargs=(str(args.model_path), args.effort, args.lb2_max_tokens),
     ) as ex:
         # 1. MRCR v2 8-needle 256K-512K (exact 100 official items)
-        mrcr_tasks = []
-        for fp in sorted(args.raw_dir.glob("mrcr_8needle_*.parquet")):
-            for idx, r in enumerate(pq.read_table(fp).to_pylist()):
-                mrcr_tasks.append((fp.stem, idx, r))
+        mrcr_tasks = _load_mrcr_tasks(args.raw_dir, args.from_hf)
         mrcr_rows = [x for x in ex.map(_proc_mrcr_item, mrcr_tasks) if x is not None]
         (args.output / "mrcr_8n_256k_512k.jsonl").write_text(
             "".join(json.dumps(r) + "\n" for r in mrcr_rows)
@@ -157,8 +311,7 @@ def main() -> None:
         print("Built mrcr_8n_256k_512k:", summary["mrcr_8n_256k_512k"], flush=True)
 
         # 2. GraphWalks BFS 256K (exact 100 official 256K items)
-        gw_fp = args.raw_dir / "graphwalks_256k_to_1mil.parquet"
-        gw_tasks = list(enumerate(pq.read_table(gw_fp).to_pylist()))
+        gw_tasks = _load_gw_tasks(args.raw_dir, args.from_hf)
         gw_rows = [x for x in ex.map(_proc_gw_item, gw_tasks) if x is not None]
         (args.output / "graphwalks_bfs_256k.jsonl").write_text(
             "".join(json.dumps(r) + "\n" for r in gw_rows)
@@ -173,7 +326,7 @@ def main() -> None:
         print("Built graphwalks_bfs_256k:", summary["graphwalks_bfs_256k"], flush=True)
 
         # 3. LongBench v2 1M (all 503 items untruncated up to 990K tokens)
-        lb_raw = [json.loads(l) for l in (args.eval_raw / "longbench_v2.jsonl").open() if l.strip()]
+        lb_raw = _load_lb2_raw(args.eval_raw, args.from_hf)
         lb_rows = list(ex.map(_proc_lb2_item, lb_raw))
         (args.output / "longbench_v2_1m.jsonl").write_text(
             "".join(json.dumps(r) + "\n" for r in lb_rows)
@@ -189,13 +342,25 @@ def main() -> None:
         }
         print("Built longbench_v2_1m:", summary["longbench_v2_1m"], flush=True)
 
-    # 4. Symlink GPQA Diamond & LiveCodeBench v6
-    for fn in ("gpqa_diamond_high.jsonl", "livecodebench_v6_high.jsonl"):
+    # 4. GPQA Diamond (198) & LiveCodeBench v6 (175): copy/link local if present, else fetch from HF
+    tok = None
+    for fn, builder in (
+        ("gpqa_diamond_high.jsonl", _build_gpqa_from_hf),
+        ("livecodebench_v6_high.jsonl", _build_lcb_v6_from_hf),
+    ):
         src = args.sec5_dir / fn
         dst = args.output / fn
-        if dst.exists() or dst.is_symlink():
-            dst.unlink()
-        os.symlink(src, dst)
+        if src.exists() and not args.from_hf:
+            if dst.exists() or dst.is_symlink():
+                dst.unlink()
+            os.symlink(src.resolve(), dst)
+            summary[fn.replace(".jsonl", "")] = {"source": str(src.resolve())}
+        else:
+            if tok is None:
+                local_only = Path(args.model_path).exists()
+                tok = AutoTokenizer.from_pretrained(args.model_path, local_files_only=local_only, trust_remote_code=True)
+            summary[fn.replace(".jsonl", "")] = builder(tok, args.effort, dst)
+            print(f"Built {fn} from HuggingFace:", summary[fn.replace(".jsonl", "")], flush=True)
 
     (args.output / "manifest.json").write_text(json.dumps(summary, indent=2) + "\n")
     print("ALL_OFFICIAL_EXACT_DONE:", json.dumps(summary, indent=2), flush=True)

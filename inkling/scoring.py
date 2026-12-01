@@ -1,4 +1,12 @@
-"""Self-contained exact benchmark scorers for Inkling-2-Mini evaluations."""
+"""Self-contained exact benchmark scorers for 26.4B Inkling-2-Mini & VarLoop evaluations.
+
+Upstream grader/harness attributions:
+  - OpenAI MRCR & GraphWalks scoring (MIT, https://huggingface.co/datasets/openai/mrcr, openai/graphwalks)
+  - Minerva math normalization & Math-Verify symbolic equivalence (Apache-2.0)
+  - HELMET long-context metrics (MIT, https://github.com/princeton-nlp/HELMET)
+  - LiveCodeBench execution harness (MIT, https://github.com/LiveCodeBench/LiveCodeBench)
+  - RULER string-match evaluators (Apache-2.0, see ouro/licenses/RULER-Apache-2.0.txt)
+"""
 
 from __future__ import annotations
 
@@ -11,6 +19,9 @@ import string
 import subprocess
 import sys
 import tempfile
+import warnings
+
+_WARNED_NO_MATH_VERIFY = False
 
 
 RULER_TASKS = ("niah_single_1", "niah_multikey_2", "vt", "cwe")
@@ -241,80 +252,6 @@ def extract_inkling_tool_calls(raw_text: str) -> list[tuple[str, dict]]:
             if isinstance(args, dict):
                 calls.append((obj["name"], args))
     return calls
-
-
-def _bfcl_val_match(pred, allowed_list: list) -> bool:
-    for a in allowed_list:
-        if pred == a:
-            return True
-        if isinstance(pred, (int, float)) and isinstance(a, (int, float)) and not isinstance(pred, bool) and not isinstance(a, bool):
-            if abs(float(pred) - float(a)) <= 1e-6:
-                return True
-        if isinstance(pred, str) and isinstance(a, str):
-            if pred.strip().lower() == a.strip().lower():
-                return True
-        if isinstance(pred, list) and isinstance(a, list) and len(pred) == len(a):
-            if all(_bfcl_val_match(x, [y]) for x, y in zip(pred, a)):
-                return True
-        if isinstance(pred, dict) and isinstance(a, dict) and set(pred.keys()) == set(a.keys()):
-            if all(_bfcl_val_match(pred[k], [a[k]]) for k in a):
-                return True
-    return False
-
-
-def _bfcl_call_matches(call: tuple[str, dict], gt_item: dict) -> bool:
-    if len(gt_item) != 1:
-        return False
-    gt_name, gt_params = next(iter(gt_item.items()))
-    pred_name, pred_args = call
-    # Accept exact or dotted-to-underscore name match (BFCL normalizes dots in some tools)
-    if pred_name != gt_name and pred_name.replace(".", "_") != gt_name.replace(".", "_"):
-        return False
-    if not isinstance(gt_params, dict):
-        return False
-    # No unexpected non-null parameters outside ground truth schema
-    for k, v in pred_args.items():
-        if k not in gt_params and v is not None and v != "":
-            return False
-    # Check every ground-truth parameter
-    for k, allowed in gt_params.items():
-        if not isinstance(allowed, list):
-            allowed = [allowed]
-        if k not in pred_args or pred_args[k] is None:
-            # Allowed to omit iff "" or None is in allowed list
-            if "" in allowed or None in allowed:
-                continue
-            return False
-        if not _bfcl_val_match(pred_args[k], allowed):
-            return False
-    return True
-
-
-def bfcl_score(raw_text: str, ground_truth: list[dict] | None, category: str) -> tuple[list[tuple[str, dict]], float]:
-    """Exact AST/JSON grader for BFCL v3 Live categories using native Inkling tool invocations."""
-    calls = extract_inkling_tool_calls(raw_text)
-    if "irrelevance" in category:
-        # Never reward truncated thinking traces that never emitted a visible <|content_text|> response
-        if "<|content_thinking|>" in raw_text and "<|content_text|>" not in raw_text and not calls:
-            return calls, 0.0
-        return calls, (1.0 if len(calls) == 0 else 0.0)
-    if not ground_truth or len(calls) != len(ground_truth):
-        return calls, 0.0
-    # Order-insensitive bipartite matching (handles parallel & parallel_multiple cleanly)
-    used = [False] * len(ground_truth)
-
-    def backtrack(idx: int) -> bool:
-        if idx == len(calls):
-            return True
-        for j, gt in enumerate(ground_truth):
-            if not used[j] and _bfcl_call_matches(calls[idx], gt):
-                used[j] = True
-                if backtrack(idx + 1):
-                    return True
-                used[j] = False
-        return False
-
-    return calls, (1.0 if backtrack(0) else 0.0)
 
 
 def extract_python_code(text: str) -> str:
@@ -564,10 +501,20 @@ def score_math500(text: str, gold_norm: str) -> tuple[str, bool]:
     pred_norm = minerva_norm(b)
     if pred_norm == gold_norm:
         return pred_norm, True
+    global _WARNED_NO_MATH_VERIFY
     try:
         from math_verify import parse, verify
         if verify(parse(f"${gold_norm}$"), parse(f"${b}$")):
             return pred_norm, True
+    except ImportError:
+        if not _WARNED_NO_MATH_VERIFY:
+            _WARNED_NO_MATH_VERIFY = True
+            warnings.warn(
+                "math_verify is not installed; score_math500 is falling back to string-only normalization. "
+                "Install `math-verify` to reproduce symbolic equivalence checks.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
     except Exception:
         pass
     return pred_norm, False
@@ -640,9 +587,6 @@ def score_row(bench: str, row: dict, raw_text: str, gen_tokens: int, reason: str
     if bench.startswith("gpqa"):
         pred = parse_mcq(vis, "ABCD")
         return {**base, "pred": pred, "gold": row["answer"], "correct": pred == row["answer"]}
-    if bench.startswith("bfcl"):
-        calls, sc = bfcl_score(raw_text, row.get("ground_truth"), row.get("task", ""))
-        return {**base, "pred_calls": calls, "score": sc, "correct": sc >= 1.0}
     if bench.startswith("livecodebench") or bench.startswith("lcb"):
         ok, passed, total = lcb_score(vis, row["test_cases"], row.get("fn_name", ""))
         return {**base, "difficulty": row.get("difficulty", ""), "passed": passed, "total_tests": total, "correct": ok}

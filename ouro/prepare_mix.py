@@ -41,8 +41,7 @@ def main():
     parser.add_argument("--global-batch", type=int, default=24)
     parser.add_argument("--seed", type=int, default=31847)
     args = parser.parse_args()
-    slow = "nanbeige" in json.loads((Path(args.model_path) / "config.json").read_text()).get("model_type", "")
-    tok = AutoTokenizer.from_pretrained(args.model_path, local_files_only=True, trust_remote_code=True, use_fast=not slow)
+    tok = AutoTokenizer.from_pretrained(args.model_path, local_files_only=True, trust_remote_code=True)
     enc = lambda s: tok.encode(s, add_special_tokens=False)
     pools = {"openthoughts": [], "tulu": [], "longalpaca": []}
 

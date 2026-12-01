@@ -1,0 +1,24 @@
+# Third-Party Notices & Attributions (`inkling/`)
+
+LoopBridge itself is licensed under the **Apache License 2.0** (see root `LICENSE`).
+The files under `inkling/` integrate or adapt the following open-source benchmarks and serving components:
+
+1. **vLLM / Thinking Machines Day-0 Inkling-2 vLLM Engine** (`inkling/vllm_loopbridge.py`)
+   - Upstream: https://github.com/vllm-project/vllm (Thinking Machines Day-0 `vllm.models.inkling2`)
+   - License: Apache-2.0
+2. **BrowseComp-Plus** (`inkling/eval_browsecomp_plus.py`)
+   - Upstream: https://github.com/texttron/BrowseComp-Plus (Chen et al., 2025)
+   - License: Apache-2.0 (official `QUERY_TEMPLATE`, `GRADER_TEMPLATE`, and XOR canary decryption)
+3. **tau2-bench** (`inkling/eval_tau2_bench.py`)
+   - Upstream: https://github.com/sierra-research/tau2-bench (Barres et al., Sierra Research, 2025)
+   - License: MIT (official `tau2` orchestrator, domains, databases, and evaluators)
+4. **OpenAI MRCR & GraphWalks** (`inkling/prepare_official_exact.py`, `inkling/scoring.py`)
+   - Upstream: https://huggingface.co/datasets/openai/mrcr, https://huggingface.co/datasets/openai/graphwalks
+   - License: MIT
+5. **LiveCodeBench** (`inkling/prepare_official_exact.py`, `inkling/scoring.py`)
+   - Upstream: https://github.com/LiveCodeBench/LiveCodeBench
+   - License: MIT
+6. **HELMET & RULER** (`inkling/scoring.py`)
+   - Upstream: https://github.com/princeton-nlp/HELMET (MIT), https://github.com/NVIDIA/RULER (Apache-2.0; see `ouro/licenses/RULER-Apache-2.0.txt`)
+7. **LongBench v2** (`inkling/prepare_official_exact.py`)
+   - Upstream: https://github.com/THUDM/LongBench (MIT; see `ouro/licenses/LongBench-MIT.txt`)

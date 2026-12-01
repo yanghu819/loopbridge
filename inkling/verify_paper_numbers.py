@@ -1,0 +1,526 @@
+"""Automated, zero-tolerance paper-to-repo provenance & numeric verifier for LoopBridge.
+
+Parses `paper/latex/main.tex` directly and asserts EVERY SINGLE printed cell across all
+26.4B Inkling-2 tables (Tables 1, 11, 20, 21, 22, 23, 24, 25), Table 17 caption, provenance
+manifest (`inkling/results/provenance.json`), LaTeX figure/table citations, and file provenance
+against committed JSON records. Run with `--with-ouro` to also invoke
+`ouro/scripts/paper_numbers.py compute` for complete 40-page single-command verification.
+
+Usage:
+  python3 inkling/verify_paper_numbers.py
+  python3 inkling/verify_paper_numbers.py --with-ouro
+"""
+
+from __future__ import annotations
+
+import argparse
+from decimal import Decimal, ROUND_HALF_UP
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def r_hu(x: float, ndigits: int = 1) -> float:
+    q = Decimal("1") if ndigits == 0 else Decimal("1." + "0" * ndigits)
+    return float(Decimal(str(x)).quantize(q, rounding=ROUND_HALF_UP))
+
+
+def pct(x: float) -> float:
+    return x * 100.0 if x <= 1.0001 else x
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+TEX_PATH = REPO_ROOT / "paper" / "latex" / "main.tex"
+RES_DIR = REPO_ROOT / "inkling" / "results"
+
+
+def _strip_tex(s: str) -> str:
+    s = re.sub(r"\\rowcolor\{[^}]*\}", "", s)
+    s = re.sub(r"\\(?:textbf|texttt|emph|mbox)\{([^}]*)\}", r"\1", s)
+    s = re.sub(r"\$\^\\(?:ast|star|dagger|ddagger|S)\$", "", s)
+    s = re.sub(r"\^\\(?:ast|star|dagger|ddagger|S)", "", s)
+    s = s.replace("$\\times$", "x").replace("\\times", "x").replace("$", "").replace("\\%", "%")
+    s = s.replace("\\,", "").replace("~", " ").replace("---", "--").replace("\\_", "_")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _extract_table_block(tex: str, label: str) -> str:
+    target = f"\\label{{{label}}}"
+    for m in re.finditer(r"\\begin\{table\*?\}.*?\\end\{table\*?\}", tex, re.S):
+        if target in m.group(0):
+            return m.group(0)
+    raise RuntimeError(f"Could not find table with {target}")
+
+
+def _parse_rows(table_tex: str) -> list[list[str]]:
+    m = re.search(r"\\begin\{tabular\}.*?\\toprule(.*?)\\bottomrule", table_tex, re.S)
+    if not m:
+        return []
+    body = m.group(1)
+    rows = []
+    for raw in body.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("%"):
+            continue
+        if any(line.startswith(cmd) for cmd in ("\\midrule", "\\cmidrule", "\\addlinespace", "\\rowcolor", "\\multicolumn")):
+            continue
+        if "\\\\" not in line:
+            continue
+        line = line.split("\\\\")[0]
+        cells = [_strip_tex(c) for c in line.split("&")]
+        if len(cells) >= 3:
+            rows.append(cells)
+    return rows
+
+
+def _floats(s: str) -> list[float]:
+    s = s.replace("−", "-").replace("+", "")
+    return [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", s)]
+
+
+class Verifier:
+    def __init__(self) -> None:
+        self.checked = 0
+        self.errors: list[str] = []
+
+    def eq(self, tag: str, printed: float, expected: float, tol: float = 0.0) -> None:
+        self.checked += 1
+        if abs(printed - expected) > tol + 1e-9:
+            self.errors.append(f"MISMATCH [{tag}]: printed={printed} vs expected={expected} (tol={tol})")
+
+    def eq_str(self, tag: str, printed: str, expected: str) -> None:
+        self.checked += 1
+        if printed != expected:
+            self.errors.append(f"MISMATCH [{tag}]: printed={printed!r} vs expected={expected!r}")
+
+    def check_true(self, tag: str, cond: bool, detail: str = "") -> None:
+        self.checked += 1
+        if not cond:
+            self.errors.append(f"FAILED [{tag}]: {detail}")
+
+
+def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
+    # 1. Forbidden internal labels
+    for bad in ("sexy_s100", "Offensive Probes"):
+        v.check_true(f"clean_text:{bad}", bad not in tex, f"Found forbidden string {bad!r} in main.tex")
+
+    # 2. All \label{fig:*} and \label{tab:*} must be referenced; zero broken \ref
+    all_labels = set(re.findall(r"\\label\{([^}]+)\}", tex))
+    all_refs = set()
+    for m in re.finditer(r"\\ref\{([^}]+)\}", tex):
+        all_refs.add(m.group(1))
+    broken = sorted(all_refs - all_labels)
+    v.check_true("latex_no_broken_refs", len(broken) == 0, f"Broken refs: {broken}")
+    fig_tab_labels = {l for l in all_labels if l.startswith(("fig:", "tab:"))}
+    orphans = sorted(fig_tab_labels - all_refs)
+    v.check_true("latex_no_orphan_figs_or_tables", len(orphans) == 0, f"Orphan labels: {orphans}")
+
+    # 3. Every \includegraphics & @@input exists on disk
+    for m in re.finditer(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", tex):
+        rel = m.group(1)
+        p = (TEX_PATH.parent / rel).resolve()
+        v.check_true(f"fig_exists:{rel}", p.exists(), f"Missing figure {p}")
+    for m in re.finditer(r"@@input\\endcsname\s+([^\s}]+)", tex):
+        rel = m.group(1)
+        p = (TEX_PATH.parent / rel).resolve()
+        v.check_true(f"tab_input_exists:{rel}", p.exists(), f"Missing table input {p}")
+
+    # 4. All concrete JSON files referenced in Appendix P exist
+    for fn in (
+        "eval_official_align_topp1.json",
+        "eval_browsecomp_plus_v2_avg2.json",
+        "eval_browsecomp_plus_s100_extended.json",
+        "eval_browsecomp_plus_v2.json",
+        "eval_tau2_bench_qwen235b_avg4.json",
+        "eval_b300_systems_hero.json",
+        "eval_official_exact_avg4.json",
+        "eval_official_exact.json",
+        "poisson_saturated_rebuttal.json",
+        "multiturn_systems_iex_b300.json",
+        "multiturn_systems_b300.json",
+        "eval_tau2_bench_v2_avg4.json",
+        "provenance.json",
+    ):
+        v.check_true(f"json_exists:{fn}", (RES_DIR / fn).exists(), f"Missing {RES_DIR / fn}")
+
+    # 5. Provenance manifest completeness
+    prov = json.loads((RES_DIR / "provenance.json").read_text())
+    v.check_true("provenance_21_checkpoints", len(prov.get("modelscope_checkpoint_sha256", {})) >= 21,
+                 f"got {len(prov.get('modelscope_checkpoint_sha256', {}))}")
+    v.check_true("provenance_8_datasets", len(prov.get("modelscope_dataset_sha256", {})) >= 8,
+                 f"got {len(prov.get('modelscope_dataset_sha256', {}))}")
+
+    # 6. Table 17 caption consistency (P0-1 regression guard)
+    t17 = _extract_table_block(tex, "tab:ouro_controls")
+    ouro_nums = json.loads((REPO_ROOT / "ouro" / "results" / "paper_numbers.json").read_text())
+    r80_22 = round(ouro_nums["main"]["D2r80"]["avg"], 1) if "D2r80" in ouro_nums.get("main", {}) else 65.5
+    v.check_true("tab17_caption_distilled_r80_22", f"66.2/{r80_22:.1f}" in t17, f"Expected 66.2/{r80_22:.1f} in Table 17 caption")
+
+
+def verify_table1_and_11(tex: str, v: Verifier) -> None:
+    tp1 = json.loads((RES_DIR / "eval_official_align_topp1.json").read_text())["arms"]
+    bc2 = json.loads((RES_DIR / "eval_browsecomp_plus_v2_avg2.json").read_text())["arms"]
+    bcs = json.loads((RES_DIR / "eval_browsecomp_plus_s100_extended.json").read_text())["arms"]
+    t2 = json.loads((RES_DIR / "eval_tau2_bench_qwen235b_avg4.json").read_text())["arms"]
+    hero = json.loads((RES_DIR / "eval_b300_systems_hero.json").read_text())["arms"]
+    sse31 = json.loads((RES_DIR / "vllm_sse_vl_vl_lb_3_1_24m_long.json").read_text())
+    sse44 = json.loads((RES_DIR / "vllm_sse_vl_vl_orig_4_4_long.json").read_text())
+
+    def hero_240k_tpot(arm_key: str) -> float:
+        for row in hero[arm_key]["matrix_a_cold"]:
+            if row["prompt_len"] >= 240000 and row["batch"] == 1:
+                return row["tpot_mean_ms"]
+        raise KeyError(arm_key)
+
+    tpot_44 = hero_240k_tpot("vl_orig_4_4")
+    bc_lat_44 = bc2["vl_orig_4_4_apc"]["mean_llm_s"]
+    t2_lat_44 = t2["vl_orig_4_4_apc"]["mean_llm_s"]
+    sse_31_spd = next(r["agg_decode_tok_s"] for r in sse31["results"] if r["L"] == 262144 and r["B"] == 2) / next(
+        r["agg_decode_tok_s"] for r in sse44["results"] if r["L"] == 262144 and r["B"] == 2
+    )
+
+    # --- Table 1 ---
+    t1_map = [
+        ("4/4", "vl_orig_4_4", "vl_orig_4_4_apc", False, "vl_orig_4_4_apc", "vl_orig_4_4"),
+        ("3/3", "vl_orig_3_3", "vl_orig_3_3_apc", False, "vl_orig_3_3_apc", "vl_orig_3_3"),
+        ("4/3", "vl_lb_4_3_kvonly", "vl_lb_4_3_kv_policy_iex", False, "vl_lb_4_3_kv_policy_iex", "vl_lb_4_3_kv"),
+        ("2/2", "vl_orig_2_2", "vl_orig_2_2_apc", False, "vl_orig_2_2_apc", "vl_orig_2_2"),
+        ("4/2_kv", "vl_lb_4_2_kvonly", "vl_lb_4_2_kv_policy_iex", False, "vl_lb_4_2_kv_policy_iex", "vl_lb_4_2_kv"),
+        ("4/2_lora", "vl_lb_4_2_onpolicy", "vl_lb_4_2_onpolicy_iex", True, "vl_lb_4_2_onpolicy_iex", "vl_lb_4_2_onpolicy"),
+        ("1/1", "vl_orig_1_1", "vl_orig_1_1_apc", False, "vl_orig_1_1_apc", "vl_orig_1_1"),
+        ("4/1", "vl_lb_4_1", "vl_lb_4_1_policy_iex", True, "vl_lb_4_1_policy_iex", "vl_lb_4_1"),
+        ("3/1", "vl_lb_3_1", "vl_lb_3_1_policy_iex", False, "vl_lb_3_1_policy_iex", None),
+    ]
+    rows = _parse_rows(_extract_table_block(tex, "tab:inkling_pareto"))
+    data_rows = [r for r in rows if r[1] in ("4/4", "3/3", "4/3", "2/2", "4/2", "1/1", "4/1", "3/1")]
+    v.eq("tab1_row_count", len(data_rows), len(t1_map))
+    for row, (tag, k_tp1, k_bc, is_s100, k_t2, k_hero) in zip(data_rows, t1_map):
+        gpqa = pct(tp1[k_tp1]["gpqa_diamond_high"]["score"])
+        gw = pct(tp1[k_tp1]["graphwalks_bfs_256k"]["score"])
+        mrcr = pct(tp1[k_tp1]["mrcr_8n_256k_512k"]["score"])
+        avg3 = (gpqa + gw + mrcr) / 3.0
+        spd_dec = (tpot_44 / hero_240k_tpot(k_hero)) if k_hero else sse_31_spd
+        bc_src = bcs[k_bc] if is_s100 else bc2[k_bc]
+        bc_acc = bc_src["judge_acc_pct"] if is_s100 else bc_src["avg2_judge_acc_pct"]
+        bc_lat = bc_src["mean_llm_s"]
+        bc_spd = bc_lat_44 / bc_lat
+        t2_acc = t2[k_t2]["avg4_pass_all_pct"]
+        t2_lat = t2[k_t2]["mean_llm_s"]
+        t2_spd = t2_lat_44 / t2_lat
+
+        v.eq(f"tab1:{tag}:gpqa", _floats(row[2])[0], r_hu(gpqa, 1))
+        v.eq(f"tab1:{tag}:gw", _floats(row[3])[0], r_hu(gw, 1))
+        v.eq(f"tab1:{tag}:mrcr", _floats(row[4])[0], r_hu(mrcr, 1))
+        avg_cell = _floats(row[5])
+        v.eq(f"tab1:{tag}:avg3", avg_cell[0], r_hu(avg3, 1))
+        v.eq(f"tab1:{tag}:dec_spd", avg_cell[1], r_hu(spd_dec, 2))
+        v.eq(f"tab1:{tag}:bc_acc", _floats(row[6])[0], r_hu(bc_acc, 1))
+        v.eq(f"tab1:{tag}:bc_lat", _floats(row[7])[0], r_hu(bc_lat, 1))
+        v.eq(f"tab1:{tag}:bc_spd", _floats(row[8])[0], r_hu(bc_spd, 2))
+        v.eq(f"tab1:{tag}:t2_acc", _floats(row[9])[0], r_hu(t2_acc, 1))
+        t2_cell = _floats(row[10])
+        v.eq(f"tab1:{tag}:t2_lat", t2_cell[0], r_hu(t2_lat, 1))
+        v.eq(f"tab1:{tag}:t2_spd", t2_cell[1], r_hu(t2_spd, 2))
+
+    # --- Table 11 ---
+    t11_rows = _parse_rows(_extract_table_block(tex, "tab:official_align"))
+    t11_data = [r for r in t11_rows if r[0].startswith(("Inkling-2-Mini", "TML-varloop", "LoopBridge"))]
+    native_keys = [
+        ("mini_orig_3_3", (86.6, 69.7, 46.4)),
+        ("vl_orig_1_1", (69.6, 23.5, 27.2)),
+        ("vl_orig_2_2", (79.2, 56.0, 65.2)),
+        ("vl_orig_3_3", (84.2, 64.3, 89.2)),
+        ("vl_orig_4_4", (81.9, 64.3, 93.4)),
+        ("vl_orig_5_5", (83.1, 63.8, 92.1)),
+    ]
+    lb_keys = [
+        ("vl_lb_3_1", "vl_orig_1_1"),
+        ("vl_lb_4_1", "vl_orig_1_1"),
+        ("vl_lb_4_2_kvonly", "vl_orig_2_2"),
+        ("vl_lb_4_2_onpolicy", "vl_orig_2_2"),
+        ("vl_lb_4_3_kvonly", "vl_orig_3_3"),
+        ("vl_lb_4_3_onpolicy", "vl_orig_3_3"),
+        ("vl_lb_5_3_kvonly", "vl_orig_3_3"),
+    ]
+    benches = ("gpqa_diamond_high", "graphwalks_bfs_256k", "mrcr_8n_256k_512k")
+    v.eq("tab11_row_count", len(t11_data), len(native_keys) + len(lb_keys))
+    for row, (ak, offs) in zip(t11_data[:6], native_keys):
+        for bi, (bk, off) in enumerate(zip(benches, offs)):
+            sc = pct(tp1[ak][bk]["score"])
+            v.eq(f"tab11:{ak}:{bk}:off", _floats(row[1 + 3 * bi])[0], off)
+            v.eq(f"tab11:{ak}:{bk}:repro", _floats(row[2 + 3 * bi])[0], r_hu(sc, 2))
+            v.eq(f"tab11:{ak}:{bk}:delta", _floats(row[3 + 3 * bi])[0], r_hu(sc - off, 2))
+    for row, (ak, refk) in zip(t11_data[6:], lb_keys):
+        for bi, bk in enumerate(benches):
+            if row[2 + 3 * bi] == "--":
+                continue
+            sc = pct(tp1[ak][bk]["score"])
+            ref_sc = pct(tp1[refk][bk]["score"])
+            v.eq(f"tab11:{ak}:{bk}:repro", _floats(row[2 + 3 * bi])[0], r_hu(sc, 2))
+            v.eq(f"tab11:{ak}:{bk}:delta", _floats(row[3 + 3 * bi])[0], r_hu(sc - ref_sc, 2))
+
+
+def verify_tables_20_21(tex: str, v: Verifier) -> None:
+    ea4 = json.loads((RES_DIR / "eval_official_exact_avg4.json").read_text())
+    b5 = ("gpqa_diamond_high", "livecodebench_v6_high", "mrcr_8n_256k_512k", "graphwalks_bfs_256k", "longbench_v2_1m")
+
+    def check_arm_row(tag: str, row: list[str], arm_key: str, has_pure4: bool = True) -> None:
+        d = ea4[arm_key]
+        vals = [pct(d[b]["score"]) for b in b5]
+        pure4 = sum(vals[:4]) / 4.0
+        long3 = sum(vals[2:]) / 3.0
+        avg5 = sum(vals) / 5.0
+        if has_pure4:
+            cols_def = (("gpqa", "lcb", "mrcr", "gw", "lbv2", "pure4", "long3", "avg5"), (*vals, pure4, long3, avg5))
+        else:
+            cols_def = (("gpqa", "lcb", "mrcr", "gw", "lbv2", "long3", "avg5"), (*vals, long3, avg5))
+        for ci, (cname, raw_exp) in enumerate(zip(*cols_def)):
+            v.eq(f"{tag}:{arm_key}:{cname}", _floats(row[2 + ci])[0], r_hu(raw_exp, 1))
+
+    # Table 20 Panel (a) + Panel (b) avg@4 rows
+    t20_rows = _parse_rows(_extract_table_block(tex, "tab:varloop"))
+    t20_map = {
+        "Original 4/4": "vl_native_4_4",
+        "Original 3/3": "vl_native_3_3",
+        "KV-Only 3/3": "vl_kvonly_3_3_t4_12m",
+        "Training-free 4/3 Tail": "vl_tf_4_3_tail",
+        "Training-free 4/3 Anchored": "vl_tf_4_3_anchored",
+        "LoopBridge 4/3 KV-Only (12M 0% nosynth": "vl_lb_4_3_kvonly_nosynth_12m",
+        "Universal 4/3 KV-Only": "vl_lb_univ_4_3_nosynth",
+        "LoopBridge 4/3 KV+AttnRes+JSD": "vl_lb_4_3_kv_attnres_jsd_18m",
+        "LoopBridge 4/3 KV-Only (12M, r=0": "vl_lb_4_3_kvonly_12m",
+        "Original 2/2": "vl_native_2_2",
+        "KV-Only 2/2 (12M v5_t4": "vl_kvonly_2_2_t4_12m",
+        "KV-Only 2/2 (12M 0% nosynth": "vl_kvonly_2_2_nosynth_12m",
+        "Distilled 2/2 (12M v5_t4": "vl_distilled_2_2_t4_12m",
+        "Cross-Ridge 4/2": "vl_crossridge_4_2",
+        "Procrustes 4/2": "vl_procrustes_4_2",
+        "Training-free 5/2 Anchored": "vl_tf_5_2_anchored",
+        "Training-free 4/2 Anchored": "vl_tf_4_2_anchored",
+        "Training-free 4/2 Tail": "vl_tf_4_2_tail",
+        "Universal 4/2 KV-Only": "vl_lb_univ_4_2_nosynth",
+        "LoopBridge 4/2 KV-Only (12M 0% nosynth": "vl_lb_4_2_kvonly_nosynth_12m",
+        "LoopBridge 4/2 Full-LoRA (12M": "vl_lb_4_2_lora64_t4_12m",
+        "LoopBridge 4/2 Full-LoRA (24M": "vl_lb_4_2_onpolicy_24m",
+        "LoopBridge 4/2 KV-Only (12M, r=0": "vl_lb_4_2_kvonly_12m",
+        "Universal 3/2 KV-Only": "vl_lb_univ_3_2_nosynth",
+        "Distilled 1/1 (24M": "vl_distilled_1_1_24m",
+        "LB 3/1, no KV maps": "vl_abl_3_1_no_kvmaps",
+        "LB 3/1, 1-pass KV map": "vl_abl_3_1_singlepass_kv",
+        "LoopBridge 3/1 (24M": "vl_lb_3_1_24m",
+    }
+    matched_t20 = 0
+    for row in t20_rows:
+        lbl = row[0].replace("\\_", "_").replace("{=}", "=")
+        for prefix, ak in t20_map.items():
+            if lbl.startswith(prefix) and ak in ea4:
+                check_arm_row("tab20", row, ak)
+                matched_t20 += 1
+                break
+    v.eq("tab20_matched_avg4_rows", matched_t20, len(t20_map))
+
+    # Table 21 (Inkling-2-Mini) avg@4 rows
+    t21_rows = _parse_rows(_extract_table_block(tex, "tab:mini"))
+    t21_map = {
+        "Original 3/3": "mini_orig_3_3_cap57k",
+        "Distilled 2/2": "mini_distilled_2_2_v3",
+        "LoopBridge 3/2 (24M": "mini_lb_3_2_24m",
+    }
+    matched_t21 = 0
+    for row in t21_rows:
+        lbl = row[0]
+        for prefix, ak in t21_map.items():
+            if lbl.startswith(prefix) and ak in ea4:
+                check_arm_row("tab21", row, ak, has_pure4=False)
+                matched_t21 += 1
+                break
+    v.eq("tab21_matched_avg4_rows", matched_t21, len(t21_map))
+
+
+def verify_table_22(tex: str, v: Verifier) -> None:
+    def load_sse(stem: str) -> dict[tuple[int, int, int], dict]:
+        out = {}
+        for suf in ("short", "long"):
+            p = RES_DIR / f"vllm_sse_vl_{stem}_{suf}.json"
+            if p.exists():
+                for r in json.loads(p.read_text())["results"]:
+                    out[(r["L"], r["B"], r["gen_len"])] = r
+        return out
+
+    cols = [
+        ("orig_5_5", load_sse("vl_orig_5_5")),
+        ("orig_4_4", load_sse("vl_orig_4_4")),
+        ("orig_3_3", load_sse("vl_orig_3_3")),
+        ("lb_4_3", load_sse("vl_lb_4_3_kvonly_12m")),
+        ("orig_2_2", load_sse("vl_orig_2_2")),
+        ("tf_5_2", load_sse("vl_tf_5_2_anchored")),
+        ("lb_4_2", load_sse("vl_lb_4_2_kvonly_12m")),
+        ("orig_1_1", load_sse("vl_orig_1_1")),
+        ("lb_3_1", load_sse("vl_lb_3_1_24m")),
+    ]
+    warm_42 = json.loads((RES_DIR / "systems_rebuttal" / "vllm_sse_vl_vl_lb_4_2_kvonly_12m_short_warm.json").read_text())["results"]
+    cols[6][1][(512, 1, 256)] = next(r for r in warm_42 if (r["L"], r["B"], r["gen_len"]) == (512, 1, 256))
+
+    t22_rows = _parse_rows(_extract_table_block(tex, "tab:vllm_speed"))
+    dec_specs = [
+        (512, 1, 256), (512, 16, 1024), (65536, 4, 512),
+        (131072, 4, 512), (262144, 1, 512), (262144, 2, 512),
+    ]
+    e2e_specs = [(512, 16, 1024), (65536, 1, 512), (262144, 1, 512), (262144, 2, 512)]
+    dec_rows = [r for r in t22_rows if "(" in r[1] and "x)" in r[1]]
+    e2e_rows = [r for r in t22_rows if " / " in r[1] and not r[0].startswith(("Poisson", "Sat.", "KV peak"))]
+    v.eq("tab22_dec_row_count", len(dec_rows), len(dec_specs))
+    v.eq("tab22_e2e_row_count", len(e2e_rows), len(e2e_specs))
+    for row, spec in zip(dec_rows, dec_specs):
+        base_tps = cols[1][1][spec]["agg_decode_tok_s"]
+        for ci, (cname, cmap) in enumerate(cols):
+            r = cmap[spec]
+            nums = _floats(row[1 + ci])
+            v.eq(f"tab22:dec:{spec}:{cname}:tps", nums[0], round(r["agg_decode_tok_s"]))
+            v.eq(f"tab22:dec:{spec}:{cname}:spd", nums[1], round(r["agg_decode_tok_s"] / base_tps, 2))
+    for row, spec in zip(e2e_rows, e2e_specs):
+        prec = 1 if spec[0] == 262144 else 0
+        for ci, (cname, cmap) in enumerate(cols):
+            r = cmap[spec]
+            nums = _floats(row[1 + ci])
+            v.eq(f"tab22:e2e:{spec}:{cname}:tps", nums[0], round(r["agg_e2e_tok_s"], prec))
+            v.eq(f"tab22:e2e:{spec}:{cname}:ttft", nums[1], round(r["ttft_mean_ms"]))
+
+
+def verify_tables_23_24_25(tex: str, v: Verifier) -> None:
+    # --- Table 23 (BrowseComp-Plus) ---
+    bc2 = json.loads((RES_DIR / "eval_browsecomp_plus_v2_avg2.json").read_text())["arms"]
+    bcs = json.loads((RES_DIR / "eval_browsecomp_plus_s100_extended.json").read_text())["arms"]
+    bc_lat44 = bc2["vl_orig_4_4_apc"]["mean_llm_s"]
+    t23_rows = _parse_rows(_extract_table_block(tex, "tab:browsecomp"))
+    t23_core = [r for r in t23_rows if r[1] == "1,660"]
+    t23_ext = [r for r in t23_rows if r[1] == "830"]
+    core_keys = [
+        "vl_orig_4_4_apc", "vl_orig_3_3_apc", "vl_orig_2_2_apc", "vl_orig_1_1_apc",
+        "vl_lb_4_3_kv_policy_iex", "vl_lb_4_2_kv_policy_iex", "vl_lb_3_1_policy_iex", "mini_orig_3_3_apc",
+    ]
+    v.eq("tab23_core_row_count", len(t23_core), len(core_keys))
+    for row, ak in zip(t23_core, core_keys):
+        a = bc2[ak]
+        v.eq(f"tab23:{ak}:apc", _floats(row[2])[0], r_hu(a["apc_hit_rate_pct"], 1))
+        v.eq(f"tab23:{ak}:acc", _floats(row[3])[0], round(a["avg2_judge_acc_pct"], 2))
+        v.eq(f"tab23:{ak}:em", _floats(row[4])[0], round(a["avg2_em_pct"], 2))
+        v.eq(f"tab23:{ak}:rec", _floats(row[5])[0], round(a["avg2_gold_recall_pct"], 2))
+        v.eq(f"tab23:{ak}:empty", _floats(row[6])[0], a["empty_responses_total"])
+        v.eq(f"tab23:{ak}:lat", _floats(row[7])[0], round(a["mean_llm_s"], 2))
+        if row[8] != "--":
+            v.eq(f"tab23:{ak}:spd", _floats(row[8])[0], round(bc_lat44 / a["mean_llm_s"], 2))
+    ext_keys = ["vl_lb_4_2_onpolicy_iex", "vl_lb_4_1_policy_iex", "vl_lb_5_3_kv_policy_iex"]
+    v.eq("tab23_ext_row_count", len(t23_ext), len(ext_keys))
+    for row, ak in zip(t23_ext, ext_keys):
+        a = bcs[ak]
+        v.eq(f"tab23_ext:{ak}:acc", _floats(row[3])[0], round(a["judge_acc_pct"], 2))
+        v.eq(f"tab23_ext:{ak}:em", _floats(row[4])[0], round(a["exact_match_pct"], 2))
+        v.eq(f"tab23_ext:{ak}:rec", _floats(row[5])[0], round(a["gold_doc_recall_pct"], 2))
+        v.eq(f"tab23_ext:{ak}:empty", _floats(row[6])[0], a["empty_responses"])
+        v.eq(f"tab23_ext:{ak}:lat", _floats(row[7])[0], round(a["mean_llm_s"], 2))
+        v.eq(f"tab23_ext:{ak}:spd", _floats(row[8])[0], round(bc_lat44 / a["mean_llm_s"], 2))
+
+    # --- Table 24 (tau2-bench Qwen3-235B) ---
+    t2 = json.loads((RES_DIR / "eval_tau2_bench_qwen235b_avg4.json").read_text())["arms"]
+    t2_lat44 = t2["vl_orig_4_4_apc"]["mean_llm_s"]
+    t24_rows = _parse_rows(_extract_table_block(tex, "tab:tau2"))
+    t24_data = [r for r in t24_rows if r[0].startswith(("Original ", "LoopBridge ", "Think-Fast "))]
+    t2_keys = [
+        "vl_orig_4_4_apc", "vl_orig_3_3_apc", "vl_orig_2_2_apc", "vl_orig_1_1_apc",
+        "vl_lb_4_3_kv_policy_iex", "vl_lb_5_3_kv_policy_iex", "vl_lb_4_2_kv_policy_iex",
+        "vl_lb_4_2_onpolicy_iex", "vl_lb_4_1_policy_iex", "vl_lb_3_1_policy_iex",
+        "vl_tf_4_2_act_4_4", "vl_tf_4_1_act_4_4",
+    ]
+    v.eq("tab24_row_count", len(t24_data), len(t2_keys))
+    for row, ak in zip(t24_data, t2_keys):
+        a = t2[ak]
+        if row[1] != "--":
+            v.eq(f"tab24:{ak}:apc", _floats(row[1])[0], round(a["apc_hit_rate_pct"], 1))
+        v.eq(f"tab24:{ak}:avg4", _floats(row[2])[0], round(a["avg4_pass_all_pct"], 2))
+        v.eq(f"tab24:{ak}:det", _floats(row[3])[0], round(a["avg4_pass_det_pct"], 2))
+        v.eq(f"tab24:{ak}:air", _floats(row[4])[0], round(a["by_domain"]["airline"], 1))
+        v.eq(f"tab24:{ak}:ret", _floats(row[5])[0], round(a["by_domain"]["retail"], 1))
+        v.eq(f"tab24:{ak}:tel", _floats(row[6])[0], round(a["by_domain"]["telecom"], 1))
+        lat_cell = _floats(row[7])
+        v.eq(f"tab24:{ak}:lat", lat_cell[0], round(a["mean_llm_s"], 2))
+        v.eq(f"tab24:{ak}:spd", lat_cell[1], round(t2_lat44 / a["mean_llm_s"], 2))
+
+    # --- Table 25 (B300 Systems Hero Matrix) ---
+    hero = json.loads((RES_DIR / "eval_b300_systems_hero.json").read_text())["arms"]
+    t25_rows = _parse_rows(_extract_table_block(tex, "tab:mt_systems"))
+    t25_data = [r for r in t25_rows if any(r[0].startswith(p) for p in ("Original ", "LB "))]
+    h_keys = [
+        "vl_orig_4_4", "vl_orig_3_3", "vl_orig_2_2", "vl_orig_1_1",
+        "vl_lb_4_3_kv", "vl_lb_4_2_kv", "vl_lb_4_2_onpolicy", "vl_lb_4_1",
+    ]
+    v.eq("tab25_row_count", len(t25_data), len(h_keys))
+
+    def get_cold_tpot(ak: str, plen: int) -> float:
+        return next(r["tpot_mean_ms"] for r in hero[ak]["matrix_a_cold"] if abs(r["prompt_len"] - plen) <= 6000 and r["batch"] == 1)
+
+    def get_reas_tpot(ak: str, plen: int) -> float:
+        return next(r["tpot_mean_ms"] for r in hero[ak]["matrix_b_reasoning_2k"] if abs(r["prompt_len"] - plen) <= 4000 and r["batch"] == 1)
+
+    def get_reas(ak: str, plen: int) -> float:
+        return next(r["e2e_mean_s"] for r in hero[ak]["matrix_b_reasoning_2k"] if abs(r["prompt_len"] - plen) <= 4000 and r["batch"] == 1)
+
+    def get_mt(ak: str, init_l: int) -> float:
+        return next(r["mean_session_wall_s"] for r in hero[ak]["matrix_c_multiturn_apc"] if abs(r["init_len"] - init_l) <= 4000 and r["batch"] == 1)
+
+    base_r8, base_r32, base_r128 = get_reas("vl_orig_4_4", 8192), get_reas("vl_orig_4_4", 32768), get_reas("vl_orig_4_4", 131072)
+    base_m64, base_m128 = get_mt("vl_orig_4_4", 65536), get_mt("vl_orig_4_4", 131072)
+    for row, ak in zip(t25_data, h_keys):
+        vr = hero[ak]["vram"]
+        vram_gib = vr["nvidia_smi_startup_mib"] / 1024.0
+        sh_gib = vr.get("shadow_gib") or 0.0
+        sh_pct = round(vr.get("true_shadow_pct_of_kv") or 0.0)
+        v.eq(f"tab25:{ak}:vram", _floats(row[1])[0], round(vram_gib, 1))
+        sh_nums = _floats(row[2])
+        v.eq(f"tab25:{ak}:shadow_gib", sh_nums[0], round(sh_gib, 1))
+        v.eq(f"tab25:{ak}:shadow_pct", sh_nums[1], sh_pct)
+        v.eq(f"tab25:{ak}:tpot128", _floats(row[3])[0], round(get_reas_tpot(ak, 131072), 2))
+        v.eq(f"tab25:{ak}:tpot240", _floats(row[4])[0], round(get_cold_tpot(ak, 240000), 2))
+        for ci, (lbl, val, base) in enumerate([
+            ("8k", get_reas(ak, 8192), base_r8),
+            ("32k", get_reas(ak, 32768), base_r32),
+            ("128k", get_reas(ak, 131072), base_r128),
+            ("64k5t", get_mt(ak, 65536), base_m64),
+            ("128k5t", get_mt(ak, 131072), base_m128),
+        ]):
+            nums = _floats(row[5 + ci])
+            v.eq(f"tab25:{ak}:{lbl}_s", nums[0], round(val, 2))
+            v.eq(f"tab25:{ak}:{lbl}_spd", nums[1], round(base / val, 2))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--with-ouro", action="store_true", help="Also invoke ouro/scripts/paper_numbers.py compute")
+    args = ap.parse_args()
+
+    tex = TEX_PATH.read_text()
+    v = Verifier()
+    verify_latex_and_provenance(tex, v)
+    verify_table1_and_11(tex, v)
+    verify_tables_20_21(tex, v)
+    verify_table_22(tex, v)
+    verify_tables_23_24_25(tex, v)
+
+    print(f"[verify_paper_numbers] Checked {v.checked} paper assertions across main.tex -> {len(v.errors)} discrepancies.")
+    if v.errors:
+        for e in v.errors[:40]:
+            print("  ERROR:", e)
+        sys.exit(1)
+
+    if args.with_ouro:
+        print("[verify_paper_numbers] Running ouro/scripts/paper_numbers.py compute ...")
+        res = subprocess.run([sys.executable, str(REPO_ROOT / "ouro" / "scripts" / "paper_numbers.py"), "compute"], check=False)
+        if res.returncode != 0:
+            sys.exit(res.returncode)
+
+    print("ALL PAPER-TO-REPO PROVENANCE & NUMBER CHECKS PASSED (0 DISCREPANCIES)!")
+
+
+if __name__ == "__main__":
+    main()

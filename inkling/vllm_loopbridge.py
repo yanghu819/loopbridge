@@ -1,29 +1,38 @@
 """Native LoopBridge & Distilled Serving Plugin for Thinking Machines' Official Day-0 vLLM Engine.
 
-Serves Inkling-2-Mini LoopBridge (m/n, e.g. 3/1 or 3/2), Training-Free (m/n), and param-matched
-Distilled (n/n, e.g. 1/1 or 2/2) directly inside official Blackwell vLLM (`vllm.models.inkling2`),
-keeping 100% of the 19 GB NVFP4/MXFP8 MoE experts shared zero-copy in VRAM and running full
-Blackwell CUDA Graphs (`Inkling2FA4RelAttentionKernel` + `fused_moe_trtllm_sm100` + `INKLING_SCONV_SWA`).
+Adapted from vLLM / Thinking Machines Day-0 Inkling-2 vLLM engine (`vllm.models.inkling2`, Apache-2.0).
+
+Serves Inkling-2-Mini and VarLoop 26.4B LoopBridge (m/n, e.g. 4/3, 4/2, 4/1, 3/2, 3/1), Training-Free
+(m/n), and param-matched Distilled (n/n) directly inside official Blackwell vLLM (`vllm.models.inkling2`),
+keeping 100% of the NVFP4/MXFP8 MoE experts shared zero-copy in VRAM and running full Blackwell CUDA
+Graphs (`Inkling2FA4RelAttentionKernel` + `fused_moe_trtllm_sm100` + `INKLING_SCONV_SWA`).
 
 Architecture:
   - Distilled (n/n): folds trained non-expert deltas directly into loaded vLLM weights at startup
     (0 extra VRAM, 0 runtime overhead, native `loop_num_passes=n` speed).
   - LoopBridge (m/n) & Training-Free (m/n):
-      * Keeps frozen base non-expert weights for m-pass prefill (bit-exact Original 3/3 prefill).
+      * Keeps frozen base non-expert weights for m-pass prefill (bit-exact Original m/m prefill).
       * Keeps static merged decode-side non-expert weight buffers (~480 MB total across layers 6..23)
         sharing 100% of the 25B NVFP4/MXFP8 MoE experts zero-copy.
       * Pure Prefill (`num_prefill_tokens > 0, num_decode_tokens == 0`): runs all m passes with frozen
         base weights, then folds Global-3 Cross-Pass KV Fusion maps (L11, L17, L23) ONCE into the
-        prefilled PagedAttention KV cache slots (`slot_mapping`) of aligned decode pass(es) j = m-n+k.
+        prefilled PagedAttention KV cache slots (`slot_mapping`) of aligned decode pass(es).
       * Pure Decode (`num_prefill_tokens == 0`, including CUDA Graph capture & replay): runs ONLY n
-        core passes reading from aligned KV/conv slots `j = m-n+k` using static decode-side buffers.
+        core passes reading from aligned KV/conv slots using static decode-side buffers.
+      * Step-0 (`y_0`) Boundary Note: vLLM prefills all prompt tokens (including `prompt[-1]`) at m
+        passes to emit `y_0` from frozen base weights, then folds KV maps over `prompt` before
+        decoding `y_1..` at n passes (whereas the HF reference in `inkling/model.py` decodes
+        `prompt[-1]` at n passes). Empirical 31-step greedy parity vs HF is 96.8--97.9% (see
+        `inkling/test_vllm_parity.py` and `inkling/results/systems_rebuttal/parity_lb_*.log`).
 
-  Activation:
-  Set `LOOPBRIDGE_VLLM_CFG=/path/to/lb_vllm_cfg.json` (or run `python -m inkling.vllm_loopbridge serve ...`)
-  and ensure `inkling` is importable (with the 2-line site hook active when `LOOPBRIDGE_VLLM_CFG` is set).
-  Chunked prefill is supported with 100% mathematical exactness: `_fold_request_kv_maps` runs once over
-  positions `0..prompt_len-1` only after a request's final prefill chunk completes (`new_c >= plen`);
-  prefix caching is disabled (`--no-enable-prefix-caching`) so folded prompt blocks are never cross-reused.
+  Activation & Multi-Turn Policies:
+  Running `python -m inkling.vllm_loopbridge serve ...` automatically injects a `sitecustomize.py`
+  bootstrap directory onto `PYTHONPATH` so the vLLM patch activates in both the API server and
+  spawned V1 `EngineCore` workers with zero manual setup (optional `install-hook` writes an equivalent
+  `.pth` hook). Chunked prefill is supported with 100% exactness; multi-turn Automatic Prefix Caching
+  (APC) is supported losslessly via Policy I-exact (`--multi-turn-policy inc_exact --enable-prefix-caching`),
+  which writes mapped Global-3 KV into a dedicated shadow pool while leaving raw m-pass APC blocks
+  untouched (`--multi-turn-policy reprefill` disables APC for full re-prefill control runs).
 """
 
 from __future__ import annotations
@@ -391,7 +400,7 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
     n = int(cfg.get("n", 1))
     ckpt_path = cfg.get("checkpoint")
     cfg_pairing = cfg.get("pass_pairing")
-    mt_policy = cfg.get("multi_turn_policy", "reprefill")  # "reprefill" or "d0"
+    mt_policy = cfg.get("multi_turn_policy", "reprefill")  # reprefill, d0, suffix_fold, inc_clean, inc_exact
 
     from vllm.distributed import tensor_model_parallel_all_reduce
     from vllm.forward_context import get_forward_context
@@ -892,17 +901,34 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                 else:
                     self._lb_req_should_fold[rid] = True
                     self._lb_req_fold_start[rid] = 0
-            # Reset computed counter if a request was preempted and resumed from scratch
+            # Handle preempted requests resumed by vLLM V1 scheduler (preserving APC-hit prefix counts)
             cached = getattr(scheduler_output, "scheduled_cached_reqs", None)
             if cached is not None:
                 resumed = getattr(cached, "resumed_from_preemption", None)
                 req_ids = getattr(cached, "req_ids", None)
+                cached_n_comp = getattr(cached, "num_computed_tokens", None)
                 if resumed and req_ids:
-                    for rid, is_res in zip(req_ids, resumed):
+                    for idx_r, (rid, is_res) in enumerate(zip(req_ids, resumed)):
                         if is_res and rid in self._lb_req_computed:
-                            self._lb_req_computed[rid] = 0
+                            # Under APC, a resumed request may re-hit cached prefix blocks rather than
+                            # restarting at 0; read the real resumed computed count so fold triggers
+                            # reliably once `new_c >= plen`, and re-fold full [0..plen] into shadow KV.
+                            actual_c = 0
+                            if cached_n_comp is not None and idx_r < len(cached_n_comp):
+                                actual_c = int(cached_n_comp[idx_r])
+                            else:
+                                req_idx = self.req_states.req_id_to_index.get(rid)
+                                ncomp_cpu = getattr(self.req_states, "num_computed_tokens_cpu", None)
+                                if req_idx is not None and ncomp_cpu is not None and req_idx < len(ncomp_cpu):
+                                    actual_c = int(ncomp_cpu[req_idx])
+                            self._lb_req_computed[rid] = actual_c
                             self._lb_req_should_fold[rid] = True
                             self._lb_req_fold_start[rid] = 0
+                            plen = self._lb_req_prompt_len.get(rid)
+                            # If APC re-hit the entire prompt (`actual_c >= plen`), queue shadow re-fold now
+                            if plen is not None and actual_c >= plen and mt_policy == "inc_exact":
+                                completed_prefills.append((rid, 0, plen))
+                                self._lb_req_should_fold[rid] = False
 
             any_prefill = False
             any_decode = False
@@ -985,13 +1011,49 @@ def ensure_pth_hook(venv_site_packages: Path, repo_root: Path) -> Path:
     return pth
 
 
+def ensure_sitecustomize_bootstrap(repo_root: Path) -> Path:
+    """Create a portable sitecustomize.py bootstrap dir injected onto PYTHONPATH by `serve`.
+
+    Guarantees `install_vllm_patch()` activates automatically inside both the vLLM API server and
+    spawned V1 EngineCore subprocesses whenever `LOOPBRIDGE_VLLM_CFG` is set, preventing silent
+    fallback to unpatched vanilla vLLM on fresh environments without `install-hook`.
+    """
+    hook_dir = Path(tempfile.gettempdir()) / f"lb_vllm_sitehook_{os.getuid()}"
+    hook_dir.mkdir(parents=True, exist_ok=True)
+    sc_path = hook_dir / "sitecustomize.py"
+    repo_str = str(repo_root.resolve())
+    code = (
+        "import importlib.util, os, sys\n"
+        f"_LB_REPO = {repo_str!r}\n"
+        "if _LB_REPO not in sys.path:\n"
+        "    sys.path.insert(0, _LB_REPO)\n"
+        "if os.environ.get('LOOPBRIDGE_VLLM_CFG'):\n"
+        "    from inkling.vllm_loopbridge import install_vllm_patch\n"
+        "    install_vllm_patch()\n"
+        "# Chain any downstream sitecustomize.py on sys.path\n"
+        "_this = os.path.abspath(__file__)\n"
+        "for _p in list(sys.path):\n"
+        "    _cand = os.path.join(_p, 'sitecustomize.py')\n"
+        "    if os.path.isfile(_cand) and os.path.abspath(_cand) != _this:\n"
+        "        _spec = importlib.util.spec_from_file_location('_lb_chained_sitecustomize', _cand)\n"
+        "        if _spec and _spec.loader:\n"
+        "            _mod = importlib.util.module_from_spec(_spec)\n"
+        "            _spec.loader.exec_module(_mod)\n"
+        "        break\n"
+    )
+    if not sc_path.exists() or sc_path.read_text() != code:
+        sc_path.write_text(code)
+    return hook_dir
+
+
 def main() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_hook = sub.add_parser("install-hook", help="Install conditional .pth hook into vLLM venv")
-    p_hook.add_argument("--venv", type=Path, default=Path("/dev/shm/vllm-venv"))
-    p_hook.add_argument("--repo", type=Path, default=Path("/dev/shm/inkling/code"))
+    p_hook = sub.add_parser("install-hook", help="Install conditional .pth hook into vLLM venv (optional; `serve` auto-bootstraps)")
+    p_hook.add_argument("--venv", type=Path, default=Path(sys.prefix))
+    p_hook.add_argument("--repo", type=Path, default=repo_root)
 
     p_srv = sub.add_parser("serve", help="Launch official vLLM server with LoopBridge/Distilled active")
     p_srv.add_argument("--model", required=True)
@@ -1037,8 +1099,12 @@ def main() -> None:
     cfg_file = Path(tempfile.gettempdir()) / f"lb_vllm_{args.mode}_{args.m}_{args.n}_{args.multi_turn_policy}_{args.port}.json"
     cfg_file.write_text(json.dumps(cfg, indent=2) + "\n")
 
+    hook_dir = ensure_sitecustomize_bootstrap(repo_root)
     env = os.environ.copy()
     env["LOOPBRIDGE_VLLM_CFG"] = str(cfg_file)
+    prev_pypath = env.get("PYTHONPATH", "")
+    py_parts = [str(hook_dir), str(repo_root)] + ([prev_pypath] if prev_pypath else [])
+    env["PYTHONPATH"] = os.pathsep.join(py_parts)
 
     vllm_bin = str(Path(sys.executable).parent / "vllm")
     cmd = [

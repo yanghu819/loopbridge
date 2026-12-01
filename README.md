@@ -253,9 +253,9 @@ cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' && git c
 ```bash
 git clone https://github.com/yanghu819/loopbridge && cd loopbridge
 
-# Recompute every Ouro table cell, paired bootstrap 95% CI, timing ratio & throughput from raw per-item scores
-uv run --with numpy --with math-verify python ouro/scripts/paper_numbers.py compute
-# Expected final line: wrote ouro/results/paper_numbers.json; 0 printed values differ (0 in the paired comparisons)
+# Single-command zero-tolerance check of EVERY table cell & LaTeX provenance across the entire 40-page paper
+uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro
+# Expected final line: ALL PAPER-TO-REPO PROVENANCE & NUMBER CHECKS PASSED (0 DISCREPANCIES)!
 
 # Redraw all 15 plotted paper figures (16 incl. Fig 10 pseudocode) & verify 26.4B sparse-MoE paired bootstrap 95% CIs
 uv run --with numpy --with matplotlib python ouro/scripts/paper_figs.py
@@ -264,10 +264,10 @@ uv run --with numpy --with matplotlib python inkling/make_figs.py
 
 ### 3. Download released checkpoints & distillation data (ModelScope)
 
-All 16 core LoopBridge adapters (8 Ouro + 8 26.4B sparse-MoE, including the flagship `loopbridge-4x3-kvonly-12m` and `loopbridge-4x2-kvonly-12m` zero-LoRA checkpoints, every file SHA256-verified) and the GPQA-free 48M-token Ouro distillation mix + RULER/HELMET evaluation archives are publicly hosted on ModelScope:
+All **21 core LoopBridge adapters** (8 Ouro + 13 26.4B sparse-MoE, including all Table 1 flagship checkpoints: `4/3 r=0`, `4/2 r=0`, `4/2 +LoRA`, `4/1 +LoRA`, `3/1 +LoRA`, `5/3 r=0`, `4/3 +LoRA`, and `Universal 0%-synth`, every file SHA256-verified) and all **8 GPQA-free, 13-gram-clean distillation & evaluation archives** (3 Ouro + 5 26.4B Inkling-2/VarLoop) are publicly hosted on ModelScope:
 
-- **Adapter Checkpoints:** [`torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge) (`ouro-2.6b`, `ouro-2.6b-thinking`, `ouro-1.4b`, `ouro-1.4b-thinking`, `tml-d24-varloop`, `inkling-2-mini`)
-- **Distillation & Eval Data:** [`torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data) (`mix-data-48m.tar.gz`, `bench.tar.gz`, `bench-mini.tar.gz`)
+- **Adapter Checkpoints (21):** [`torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge) (`ouro-2.6b`, `ouro-2.6b-thinking`, `ouro-1.4b`, `ouro-1.4b-thinking`, `tml-d24-varloop`, `inkling-2-mini`)
+- **Distillation & Eval Data (8):** [`torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data) (`mix-data-48m`, `bench`, `bench-mini`, `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-inkling-v3`, `train-mini-v4-gkd`)
 - **Base Models (ModelScope / HF):** [Ouro-2.6B](https://modelscope.cn/models/bytedance-community/Ouro-2.6B) · [Ouro-2.6B-Thinking](https://modelscope.cn/models/bytedance-community/Ouro-2.6B-Thinking) · [Ouro-1.4B](https://modelscope.cn/models/bytedance-community/Ouro-1.4B) · [Ouro-1.4B-Thinking](https://modelscope.cn/models/bytedance-community/Ouro-1.4B-Thinking) · [TML-d24-varloop-research](https://huggingface.co/thinkingmachines/TML-d24-varloop-research) · [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
 
 ```bash
@@ -316,8 +316,11 @@ loopbridge/
 │   ├── eval_browsecomp_plus.py # Official BrowseComp-Plus avg@2 (N=830x2, 100K-doc BM25 + external Qwen3-32B-FP8 blind judge)
 │   ├── eval_tau2_bench.py      # Official tau2-bench avg@4 (N=278x4, external Qwen3-235B user simulator & judge)
 │   ├── scoring.py              # Exact official benchmark scorers (+ test_scorers.py, test_model.py, test_vllm_parity.py)
+│   ├── verify_paper_numbers.py # Automated zero-tolerance paper-to-repo provenance & table cell verifier (961+ checks)
 │   ├── make_figs.py            # Recomputes 26.4B & multi-turn paired bootstrap CIs & draws Figures 3, 4, 15, 16
-│   └── results/                # Official top_p=1.0 align, BrowseComp avg@2, Qwen3-235B tau2 avg@4, 1xB300 hero matrix, Appendix 31-arm avg@4
+│   ├── scripts/                # Portable Round-12 launchers (train_flagship_arms, run_official_topp1, browsecomp, tau2, hero)
+│   ├── licenses/               # Third-party attribution notices for vLLM, BrowseComp-Plus, tau2-bench, MRCR/GW, LCB
+│   └── results/                # Official top_p=1.0 align, BrowseComp avg@2, Qwen3-235B tau2 avg@4, 1xB300 hero, provenance.json
 ├── paper/
 │   ├── loopbridge.pdf          # Compiled 40-page arXiv preprint (<=8-page ACL main body + Appendices A-P)
 │   ├── latex/                  # Single-source ACL LaTeX & bibliography

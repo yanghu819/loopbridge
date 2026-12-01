@@ -34,7 +34,12 @@ shared answer KV (`O`/`P`) and a gated first-loop branch (`M`) also remain in `o
   and pre-isolation/eager timing files (`timing_b300.json`, non-isolated `vllm_sse_*_v3.json`) — all superseded by the
   official-exact Day-0 vLLM pipeline (`prepare_data_v3.py`, `prepare_data_v4_gkd.py`, `prepare_official_exact.py`,
   `vllm_loopbridge.py`, `eval_vllm.py`, `bench_vllm_timing.py`, `make_figs.py`).
+- **Dropped / superseded 26.4B agentic harnesses:** incomplete SWE-bench Verified (`eval_swebench_verified.py`,
+  `swe_gold_verify.py`, `eval_swebench_*.json`) and BFCL (`eval_bfcl_multiturn.py`, `eval_bfcl_*.json`, `bfcl_score`),
+  plus legacy local-simulator `tau2-bench` & cluster queue scripts (`run_tau2_bench.sh`, `run_a1_*.sh`, `run_browsecomp_plus.sh`,
+  `run_official_align_a2.sh`, `run_tau2_policy_i.sh`, `eval_tau2_bench_v2.json`) — cleanly superseded by full-scale
+  BrowseComp-Plus avg@2 (`N=830×2`), external `Qwen3-235B` `tau2-bench avg@4`, and portable launchers in `inkling/scripts/`.
 - **Internal operational files:** cluster backup scripts (`backup_*.py`), internal handoff/scratch logs, and orphaned
-  figure/table artifacts.
+  figure/table artifacts (`paper/figs/fig_depth_main.*`).
 - **Never in this repository:** a training-free untying check on Huginn-0125 (no reliable GSM8K gain; kept only in the
   private cold archive described in [`ARCHIVE.md`](ARCHIVE.md)).

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Reproduce flagship 26.4B VarLoop LoopBridge adapter training (8x NVIDIA B300 / H200).
+# Download datasets first: modelscope download --dataset torushy/LoopBridge-Data --local_dir ./data_ms
+# Usage:
+#   MODEL_VL=/path/to/tml-d24-varloop DATA_DIR=./data_ms OUT_DIR=./runs bash inkling/scripts/train_flagship_arms.sh [arm]
+#   arm in: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export TOKENIZERS_PARALLELISM=false
+
+MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
+DATA_DIR="${DATA_DIR:?Set DATA_DIR to directory containing extracted train_varloop_v5_* folders}"
+OUT_DIR="${OUT_DIR:-${REPO_ROOT}/runs}"
+NPROC="${NPROC:-8}"
+ARM="${1:-all}"
+
+DATA_ONPOLICY="${DATA_DIR}/train_varloop_v5_onpolicy_t4/train.jsonl"
+DATA_V5="${DATA_DIR}/train_varloop_v5_t4/train.jsonl"
+DATA_NOSYNTH="${DATA_DIR}/train_varloop_v5_nosynth_t4/train.jsonl"
+
+run_train() {
+  local name="$1"; shift
+  echo "=== Training ${name} ==="
+  torchrun --standalone --nproc_per_node="${NPROC}" \
+    -m inkling.train_inkling \
+    --model-path "${MODEL_VL}" \
+    --output "${OUT_DIR}/${name}" \
+    --micro 1 --global-batch 32 --length-bucket \
+    "$@"
+}
+
+[[ "$ARM" == "all" || "$ARM" == "4_3_kv" ]] && run_train vl_lb_4_3_kvonly_12m \
+  --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
+  --data "${DATA_V5}" --tokens 12000000 --lora-rank 0 --no-router --no-attnres --no-rel-sink --freeze-sink \
+  --lr 3e-4 --warmup-tokens 600000
+
+[[ "$ARM" == "all" || "$ARM" == "4_2_kv" ]] && run_train vl_lb_4_2_kvonly_12m \
+  --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
+  --data "${DATA_V5}" --tokens 12000000 --lora-rank 0 --no-router --no-attnres --no-rel-sink --freeze-sink \
+  --lr 3e-4 --warmup-tokens 600000
+
+[[ "$ARM" == "all" || "$ARM" == "4_2_onpolicy" ]] && run_train vl_lb_4_2_onpolicy_24m \
+  --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
+  --data "${DATA_ONPOLICY}" --tokens 24000000 --lora-rank 64 --jsd-beta 0.5 \
+  --lr 1e-4 --kv-map-lr-mult 3.0 --warmup-tokens 1200000
+
+[[ "$ARM" == "all" || "$ARM" == "4_1" ]] && run_train vl_lb_4_1_24m \
+  --mode loopbridge --cells 4x1 --teacher-passes 4 --pass-pairing tail \
+  --data "${DATA_ONPOLICY}" --tokens 24000000 --lora-rank 64 --jsd-beta 0.5 \
+  --lr 1e-4 --kv-map-lr-mult 3.0 --warmup-tokens 1200000
+
+[[ "$ARM" == "all" || "$ARM" == "5_3_kv" ]] && run_train vl_lb_5_3_kvonly_12m \
+  --mode loopbridge --cells 5x3 --teacher-passes 5 --pass-pairing anchored \
+  --data "${DATA_V5}" --tokens 12000000 --lora-rank 0 --no-router --no-attnres --no-rel-sink --freeze-sink \
+  --lr 3e-4 --warmup-tokens 600000
+
+[[ "$ARM" == "all" || "$ARM" == "4_3_onpolicy" ]] && run_train vl_lb_4_3_onpolicy_12m \
+  --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
+  --data "${DATA_ONPOLICY}" --tokens 12000000 --lora-rank 64 --jsd-beta 0.5 \
+  --lr 1e-4 --kv-map-lr-mult 3.0 --warmup-tokens 600000
+
+[[ "$ARM" == "all" || "$ARM" == "univ_nosynth" ]] && run_train vl_lb_universal_kvonly_nosynth_18m \
+  --mode loopbridge --cells 3x2,4x2,4x3 --teacher-passes 4 --pass-pairing anchored \
+  --data "${DATA_NOSYNTH}" --tokens 18000000 --lora-rank 0 --no-router --no-attnres --no-rel-sink --freeze-sink \
+  --lr 3e-4 --warmup-tokens 900000
+
+[[ "$ARM" == "all" || "$ARM" == "3_1" ]] && run_train vl_lb_3_1_24m \
+  --mode loopbridge --cells 3x1 --teacher-passes 3 --pass-pairing tail \
+  --data "${DATA_V5}" --tokens 24000000 --lora-rank 64 \
+  --lr 1e-4 --kv-map-lr-mult 3.0 --warmup-tokens 1200000
