@@ -139,8 +139,9 @@ def bench_record(runs, run, out):
 
 def extras(runs, out):
     """Logs of the timing, throughput and Lev runs, whose results are already stored under ouro/results."""
+    lev_work = os.environ.get("LEV_WORK", "/dev/shm/levwork")
     groups = {"e2e": f"{runs}/e2e/*.log", "throughput": f"{runs}/throughput-sb4/*.log",
-              "lev-training": "/dev/shm/levwork/train-*.log"}
+              "lev-training": f"{lev_work}/train-*.log"}
     for name, pattern in groups.items():
         files = sorted(glob.glob(pattern))
         if files:

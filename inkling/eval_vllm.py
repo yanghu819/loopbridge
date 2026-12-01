@@ -83,10 +83,17 @@ def main():
     args = parser.parse_args()
 
     max_tok_overrides: dict[str, int] = {}
-    for item in args.max_new_tokens_map.split(","):
-        if "=" in item:
-            k, v = item.split("=", 1)
-            max_tok_overrides[k.strip()] = int(v.strip())
+    for raw_item in args.max_new_tokens_map.split(","):
+        item = raw_item.strip()
+        if not item:
+            continue
+        sep = "=" if "=" in item else (":" if ":" in item else None)
+        if sep is None:
+            raise ValueError(
+                f"Invalid --max-new-tokens-map entry {item!r}; expected 'bench=tokens' (or 'bench:tokens')."
+            )
+        k, v = item.split(sep, 1)
+        max_tok_overrides[k.strip()] = int(v.strip())
 
     args.output.mkdir(parents=True, exist_ok=True)
     urls = args.urls
@@ -151,7 +158,7 @@ def main():
                 last_err = None
                 for attempt in range(3):
                     try:
-                        eff_max = row["max_new_tokens"]
+                        eff_max = row.get("max_new_tokens", 16384)
                         if args.max_model_len > 0:
                             eff_max = max(256, min(eff_max, args.max_model_len - len(row["prompt_ids"]) - 64))
                         raw_txt, n_gen, reason, wall_s = _post_completion(

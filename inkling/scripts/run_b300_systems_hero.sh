@@ -18,7 +18,15 @@ VLLM_PY="${VLLM_PY:-python3}"
 VLLM_BIN="${VLLM_BIN:-vllm}"
 
 mkdir -p "${OUT_DIR}/logs"
-cleanup_servers() { pkill -f "vllm serve" 2>/dev/null || true; sleep 3; }
+SERVER_PIDS=()
+cleanup_servers() {
+  for pid in "${SERVER_PIDS[@]}"; do
+    kill "${pid}" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+  SERVER_PIDS=()
+  sleep 2
+}
 trap cleanup_servers EXIT
 
 for k in 1 2 3 4; do
@@ -28,6 +36,7 @@ for k in 1 2 3 4; do
     --hf-overrides "{\"text_config\":{\"loop_config\":{\"num_passes\":3,\"core_start\":6,\"core_end\":18,\"gate_rank\":64,\"is_varloop\":true},\"loop_num_passes\":${k}}}" \
     --enable-prefix-caching --max-num-batched-tokens 16384 --no-enable-extensible-kv-cache \
     >"${OUT_DIR}/logs/hero_vl_orig_${k}_${k}.log" 2>&1 &
+  SERVER_PIDS+=($!)
 done
 
 CUDA_VISIBLE_DEVICES=4 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
@@ -36,6 +45,7 @@ CUDA_VISIBLE_DEVICES=4 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --multi-turn-policy inc_exact --enable-prefix-caching \
   --port 8004 --max-model-len 262144 --gpu-memory-utilization 0.55 \
   >"${OUT_DIR}/logs/hero_vl_lb_4_1.log" 2>&1 &
+SERVER_PIDS+=($!)
 
 CUDA_VISIBLE_DEVICES=5 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --model "${MODEL_VL}" --mode loopbridge --m 4 --n 2 \
@@ -43,6 +53,7 @@ CUDA_VISIBLE_DEVICES=5 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --multi-turn-policy inc_exact --enable-prefix-caching \
   --port 8005 --max-model-len 262144 --gpu-memory-utilization 0.55 \
   >"${OUT_DIR}/logs/hero_vl_lb_4_2_kv.log" 2>&1 &
+SERVER_PIDS+=($!)
 
 CUDA_VISIBLE_DEVICES=6 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --model "${MODEL_VL}" --mode loopbridge --m 4 --n 3 \
@@ -50,6 +61,7 @@ CUDA_VISIBLE_DEVICES=6 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --multi-turn-policy inc_exact --enable-prefix-caching \
   --port 8006 --max-model-len 262144 --gpu-memory-utilization 0.55 \
   >"${OUT_DIR}/logs/hero_vl_lb_4_3_kv.log" 2>&1 &
+SERVER_PIDS+=($!)
 
 CUDA_VISIBLE_DEVICES=7 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --model "${MODEL_VL}" --mode loopbridge --m 4 --n 2 \
@@ -57,9 +69,21 @@ CUDA_VISIBLE_DEVICES=7 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --multi-turn-policy inc_exact --enable-prefix-caching \
   --port 8007 --max-model-len 262144 --gpu-memory-utilization 0.55 \
   >"${OUT_DIR}/logs/hero_vl_lb_4_2_onpolicy.log" 2>&1 &
+SERVER_PIDS+=($!)
 
+deadline=$((SECONDS + 600))
 for g in 0 1 2 3 4 5 6 7; do
-  until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do sleep 2; done
+  until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do
+    if ! kill -0 "${SERVER_PIDS[$g]}" 2>/dev/null; then
+      echo "ERROR: hero vLLM on GPU ${g} exited prematurely; inspect ${OUT_DIR}/logs/" >&2
+      exit 1
+    fi
+    if (( SECONDS >= deadline )); then
+      echo "ERROR: timed out waiting for http://127.0.0.1:$((8000+g))/health" >&2
+      exit 1
+    fi
+    sleep 2
+  done
 done
 
 cat >"${OUT_DIR}/arms.json" <<JSON

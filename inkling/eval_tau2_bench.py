@@ -2,7 +2,7 @@
 
 Upstream attribution:
   Integrates Sierra Research's `tau2-bench` (MIT, https://github.com/sierra-research/tau2-bench;
-  see `inkling/licenses/tau2-bench-MIT.txt`).
+  see `inkling/licenses/README.md`).
 
 Plugs directly into Sierra Research's unmodified official `tau2` Orchestrator, Environments,
 Databases, Dual-Control User Tools (30 user tools in Telecom), and Official Evaluators

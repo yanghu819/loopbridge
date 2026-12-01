@@ -1,1 +1,1 @@
-"""Frozen Ouro experiments; no training or changes to existing KITE queues."""
+"""LoopBridge training, evaluation, and systems code for Ouro looped language models."""

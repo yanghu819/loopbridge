@@ -901,6 +901,7 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                 else:
                     self._lb_req_should_fold[rid] = True
                     self._lb_req_fold_start[rid] = 0
+            pre_step_folds: list[tuple[str, int, int]] = []
             # Handle preempted requests resumed by vLLM V1 scheduler (preserving APC-hit prefix counts)
             cached = getattr(scheduler_output, "scheduled_cached_reqs", None)
             if cached is not None:
@@ -925,9 +926,10 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                             self._lb_req_should_fold[rid] = True
                             self._lb_req_fold_start[rid] = 0
                             plen = self._lb_req_prompt_len.get(rid)
-                            # If APC re-hit the entire prompt (`actual_c >= plen`), queue shadow re-fold now
+                            # If APC re-hit the entire prompt (`actual_c >= plen`), fold shadow KV BEFORE
+                            # this decode step runs so decode reads valid mapped shadow blocks immediately.
                             if plen is not None and actual_c >= plen and mt_policy == "inc_exact":
-                                completed_prefills.append((rid, 0, plen))
+                                pre_step_folds.append((rid, 0, plen))
                                 self._lb_req_should_fold[rid] = False
 
             any_prefill = False
@@ -947,6 +949,33 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                         self._lb_req_computed[rid] = prev_c + int(n_sched)
             # Every prefill chunk runs m passes (identical under CUDA graphs and --enforce-eager); decode runs n
             step_is_decode = any_decode and (not any_prefill)
+
+            if pre_step_folds and not dummy_run:
+                inner = getattr(self.model, "model", self.model)
+                kv_bundle = getattr(inner, "_lb_kv_bundle", None)
+                if kv_bundle is not None:
+                    if self._lb_layer_to_gid is None:
+                        l2g = {}
+                        for gid, grp in enumerate(self.kv_cache_config.kv_cache_groups):
+                            for lname in grp.layer_names:
+                                l2g[lname] = gid
+                        self._lb_layer_to_gid = l2g
+                    for rid, fstart, plen in pre_step_folds:
+                        req_idx = self.req_states.req_id_to_index.get(rid)
+                        if req_idx is not None:
+                            _fold_request_kv_maps(
+                                inner,
+                                kv_bundle,
+                                inner._lb_m,
+                                inner._lb_n,
+                                self.block_tables,
+                                self._lb_layer_to_gid,
+                                req_idx,
+                                plen,
+                                pass_pairing=getattr(inner, "_lb_pass_pairing", "tail"),
+                                start_pos=fstart,
+                                write_to_shadow=True,
+                            )
 
         prev_flag = _state["step_is_decode"]
         _state["step_is_decode"] = step_is_decode

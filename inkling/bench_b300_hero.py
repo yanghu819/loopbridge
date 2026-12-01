@@ -38,6 +38,8 @@ def load_real_token_pool(data_path: str, model_path: str, target_len: int = 260_
 
     tok = AutoTokenizer.from_pretrained(model_path, trust_remote_code=False)
     chunks: list[str] = []
+    total_chars = 0
+    char_budget = target_len * 5
     if data_path and os.path.exists(data_path):
         for fn in sorted(os.listdir(data_path)):
             if not fn.endswith(".jsonl"):
@@ -52,10 +54,11 @@ def load_real_token_pool(data_path: str, model_path: str, target_len: int = 260_
                         val = obj.get(key)
                         if isinstance(val, str) and len(val) > 200:
                             chunks.append(val)
+                            total_chars += len(val)
                             break
-                    if sum(len(c) for c in chunks) > target_len * 5:
+                    if total_chars > char_budget:
                         break
-            if sum(len(c) for c in chunks) > target_len * 5:
+            if total_chars > char_budget:
                 break
     if not chunks:
         # Deterministic prose fallback if data_path is unavailable

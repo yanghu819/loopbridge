@@ -5,8 +5,7 @@
 # S's verbatim-recall losses (RULER 4K, MATH-500 at decode 1, retrieval at write >= 3). 48M tokens on GPUS (reserved), then
 # RULER 4K/8K/16K (520) for M41 M11 M42 M22 M43 M33, MATH-500 + GSM8K full + MMLU full for M41 M11 M42 on the dispatcher.
 # NEED GPUs are claimed one by one as they become idle (each is reserved from the dispatcher the moment it is claimed).
-NEED=${1:-4}; M=/dev/shm/big-small-ouro; R=$M/runs; cd $R; N=X26-M-universal
-until [ -f $M/adapter-distill-200m/data/fineweb_train.bin ]; do sleep 60; done
+NEED=${1:-4}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=X26-M-universal
 got=""
 while [ $(echo $got | wc -w) -lt $NEED ]; do
   for g in 0 1 2 3 4 5 6 7; do

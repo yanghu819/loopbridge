@@ -87,63 +87,6 @@ def _make_unique_tokens(n: int, salt: int) -> list[int]:
     return [base + ((i * 31 + salt * 7) % 10000) for i in range(n)]
 
 
-def run_scenario(
-    url: str,
-    model: str,
-    l0: int,
-    lu: int,
-    la: int,
-    n_turns: int,
-    salt: int,
-    probe_incremental: bool = False,
-) -> dict:
-    """Run one T-turn sequential multi-turn trajectory with strict append-only prefix growth.
-
-    If `probe_incremental=True` (run on APC Original m/m):
-      - Turn 0 prefills `H_0` (`l0` tokens), generates `1` token (populates APC for `H_0`).
-      - Turn t >= 1 sends `H_{t-1} + [A_{t-1} (synthetic la tokens), U_t (lu tokens)]` and generates `1` token,
-        measuring the EXACT GPU TTFT of Policy I's incremental m-pass prefill of `[A_{t-1}, U_t]` over cached `H_{t-1}`!
-    """
-    hist = _make_unique_tokens(l0, salt=salt * 100 + 0)
-    turns = []
-    for t in range(n_turns):
-        if t > 0:
-            if probe_incremental:
-                # Re-prefill both prior assistant tokens A_{t-1} (la) and new user/tool observation U_t (lu)
-                delta = _make_unique_tokens(la + lu, salt=salt * 100 + t)
-            else:
-                # Standard APC trajectory: A_{t-1} was already decoded & cached; only U_t (lu) is newly appended
-                delta = _make_unique_tokens(lu, salt=salt * 100 + t)
-            hist = hist + delta
-
-        gen_len = 2 if probe_incremental else la
-        m = _stream_completion(url, model, hist, max_tokens=gen_len, seed=42 + t)
-        m["turn"] = t
-        m["new_prefill_tokens"] = l0 if t == 0 else ((la + lu) if probe_incremental else lu)
-        turns.append(m)
-
-        if not probe_incremental:
-            # Wait: for exact APC hit on A_{t-1} in real multi-turn, we need the EXACT token IDs generated!
-            # Since /v1/completions returns text rather than raw IDs unless re-encoded, append the next turn
-            # directly onto `hist` in Policy R / probe, OR for real APC hit on A_{t-1} capture exact IDs!
-            pass
-
-    return {
-        "l0": l0,
-        "lu": lu,
-        "la": la,
-        "n_turns": n_turns,
-        "probe_incremental": probe_incremental,
-        "sum_ttft_ms": round(sum(x["ttft_ms"] for x in turns), 2),
-        "sum_decode_ms": round(sum(x["decode_ms"] for x in turns), 2),
-        "sum_total_ms": round(sum(x["total_ms"] for x in turns), 2),
-        "turn0_ttft_ms": turns[0]["ttft_ms"],
-        "mean_followup_ttft_ms": round(sum(x["ttft_ms"] for x in turns[1:]) / max(1, len(turns) - 1), 2),
-        "mean_itl_ms": round(sum(x["itl_ms"] for x in turns) / len(turns), 3),
-        "turns": turns,
-    }
-
-
 def _stream_completion_with_ids(
     url: str,
     model: str,

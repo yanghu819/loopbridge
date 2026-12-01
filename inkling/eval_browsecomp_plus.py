@@ -3,7 +3,7 @@
 Upstream attribution:
   Embeds official `QUERY_TEMPLATE`, `GRADER_TEMPLATE`, and XOR canary decryption from
   `texttron/BrowseComp-Plus` (Chen et al., 2025; Apache-2.0,
-  https://github.com/texttron/BrowseComp-Plus; see `inkling/licenses/BrowseComp-Plus-Apache-2.0.txt`).
+  https://github.com/texttron/BrowseComp-Plus; see `inkling/licenses/README.md`).
 
 Implements the official `texttron/BrowseComp-Plus` (Chen et al., 2025) protocol:
   - Exact official `QUERY_TEMPLATE`, `search` (top-5 Lucene-exact BM25, k1=0.9, b=0.4, Snowball

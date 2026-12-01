@@ -417,7 +417,7 @@ accuracy \%; shaded: LoopBridge, bold: best per decode group). One 63.3M-paramet
 \label{tab:main}
 \end{table*}
 
-\subsection{Multi-Turn Agents and Real 1$\times$B300 Serving}
+\subsection{Multi-Turn Agents and Real \texorpdfstring{1$\times$B300}{1xB300} Serving}
 \label{sec:multiturn}
 
 Across 26,624 full-scale agentic episodes (BrowseComp-Plus avg@2 and external \texttt{Qwen3-235B} $\tau^2$-bench avg@4)
@@ -560,9 +560,9 @@ Figures~\ref{fig:batched} (B=8, 32), \ref{fig:tbatched}; Tables~\ref{tab:batched
 \addlinespace[4pt]
 Tables~\ref{tab:ablate}b, \ref{tab:models}; Figure~\ref{fig:frontier}; last row of Table~\ref{tab:ablate}a; Appendix~\ref{app:serve} (8K decode) \& \ref{app:variants} (key maps) & one shared cache & accuracy; decode microbenchmark \\
 \addlinespace[4pt]
-Figure~\ref{fig:teaser}b; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}; Tables~\ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & unified official \texttt{top\_p=1.0} avg@4 + 5-bench controls; 1$\times$ B300 live timing \\
+Figure~\ref{fig:teaser}b; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}, \ref{fig:inkling_controls}; Tables~\ref{tab:inkling_pareto}, \ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & unified official \texttt{top\_p=1.0} avg@4 + 5-bench controls; 1$\times$ B300 live timing \\
 \addlinespace[4pt]
-Figure~\ref{fig:multiturn}; Tables~\ref{tab:browsecomp}--\ref{tab:mt_systems} (Appendix~\ref{app:multiturn}) & Day-0 vLLM Policy~I-exact (Global-3 Dual-View Shadow KV + APC) & BrowseComp-Plus avg@2 (13,280 eps); external \texttt{Qwen3-235B} $\tau^2$-bench avg@4 (13,344 eps); 1$\times$B300 live hero matrix \\
+Figure~\ref{fig:multiturn}; Tables~\ref{tab:inkling_pareto}, \ref{tab:browsecomp}--\ref{tab:mt_systems} (Appendix~\ref{app:multiturn}) & Day-0 vLLM Policy~I-exact (Global-3 Dual-View Shadow KV + APC) & BrowseComp-Plus avg@2 (13,280 eps); external \texttt{Qwen3-235B} $\tau^2$-bench avg@4 (13,344 eps); 1$\times$B300 live hero matrix \\
 \addlinespace[4pt]
 all other LoopBridge results (and Appendix~\ref{app:time}'s 45.4 check) & per-loop caches, maps folded at prefill (unmerged LoRA; 45.4 uses merged LoRA with per-step maps) & accuracy \\
 \bottomrule
@@ -766,7 +766,7 @@ every score, paired intervals, and the same adapter at 2/2.}
 \end{tabular}
 \caption{\textbf{Every prefill/decode cell of LoopBridge.} Ouro-2.6B, accuracy (\%) of Original~$n/n$ and LoopBridge~$m/n$
 for all 16 pairs $m,n\in\{1,\dots,4\}$ on the benchmarks of Table~\ref{tab:main}, plus the 11-benchmark average. Each
-column intersects full Original~4/4 runs with the Section~\ref{sec:setup} subsets (Figure~\ref{fig:grid}); bold: best $m$
+column intersects full Original~4/4 runs with the Appendix~\ref{app:eval} subsets (Figure~\ref{fig:grid}); bold: best $m$
 for LoopBridge at each $n$. At tied 3/3 and 4/4, serving can bypass the adapter to run Original directly.}
 \label{tab:alignedcells}
 \end{table*}
@@ -998,7 +998,7 @@ Winogrande). Items whose extracted question text is unavailable or shorter than 
 synthetic or long-document and not audited. While overlap can inflate raw student-vs-Original scores on code and
 MATH-500, it cannot explain gains over Distilled~$n/n$ (trained on the same data) or within-adapter $m=4$ vs.\ $m=1$
 gains (same weights). Without overlapping items, LoopBridge~4/1 stays significantly above Distilled~1/1
-(Table~\ref{tab:main}) on MMLU ($+14.3$), MMLU-Pro ($+18.2$), BBH ($+12.4$), GSM8K ($+4.6$), MATH-500 ($+8.0$),
+(Table~\ref{tab:ouro_controls}) on MMLU ($+14.3$), MMLU-Pro ($+18.2$), BBH ($+12.4$), GSM8K ($+4.6$), MATH-500 ($+8.0$),
 HumanEval+ ($+10.0$ on 70 remaining problems), and MBPP+ ($+5.3$); at 4/2, it stays significantly above Distilled~2/2 on
 MMLU ($+6.3$), MMLU-Pro ($+7.7$), BBH ($+2.6$), and MATH-500 ($+9.0$), while tying MBPP+ ($+0.4$, $n{=}285$) and
 trailing on HumanEval+ ($-2.9$, $n{=}70$) and GSM8K ($-3.3$, $n{=}1{,}316$).
@@ -1014,12 +1014,12 @@ tokens, batch, teacher, and seed, differing only in the trained pairs $m\in\{1,2
 
 \paragraph{Protocol.} For base models, we follow the base-model protocol of Ouro~\citep[Appendix~C.1]{ouro}. We run all
 benchmarks through our test runner so every $(m,n)$ pair is evaluated identically. We run
-lm-evaluation-harness~\citep{lmeval} on MMLU (5-shot, log-likelihood, 14,042), MMLU-Pro (5-shot CoT, strict match; 30
-per subject, 420), BBH (3-shot CoT, strict match; 60 per subtask, 1,620), ARC-Challenge (25-shot, 1,172), HellaSwag
-(10-shot, 10,042), Winogrande (5-shot, 1,267), and GSM8K (3-shot CoT, strict match, 1,319). We test MATH-500 zero-shot
+lm-evaluation-harness~\citep{lmeval} on MMLU~\citep{mmlu} (5-shot, log-likelihood, 14,042), MMLU-Pro~\citep{mmlupro} (5-shot CoT, strict match; 30
+per subject, 420), BBH~\citep{bbh} (3-shot CoT, strict match; 60 per subtask, 1,620), ARC-Challenge~\citep{arc} (25-shot, 1,172), HellaSwag~\citep{hellaswag}
+(10-shot, 10,042), Winogrande~\citep{winogrande} (5-shot, 1,267), and GSM8K~\citep{gsm8k} (3-shot CoT, strict match, 1,319). We test MATH-500~\citep{math,lightman2023lets} zero-shot
 with the Minerva prompt~\citep{minerva}, scoring the final answer (last \verb|\boxed{}|) with math-verify. Ouro's own
 5-shot prompt and scorer are unreleased; public 4-shot Minerva exemplars bring Original~4/4 down to 53.6 against 72.2
-zero-shot. We run HumanEval+ and MBPP+ using evalplus~\citep{evalplus} with its chat-template configuration, decoding
+zero-shot. We run HumanEval+~\citep{humaneval} and MBPP+~\citep{mbpp} using evalplus~\citep{evalplus} with its chat-template configuration, decoding
 greedily for up to 768 new tokens and running plus tests on sanitised code. Under this protocol, Original~4/4 scores
 within one point of published numbers on MMLU, MMLU-Pro, BBH, ARC-Challenge, and HellaSwag, 1.8 above on Winogrande, and
 within 1.2 to 3.1 points on HumanEval, HumanEval+, MBPP, and MBPP+ (Table~\ref{tab:repro}). Two scores differ for a
@@ -1027,7 +1027,7 @@ known reason: on GSM8K, strict matching requires the exemplars' ``The answer is'
 flexible extraction of the last number gives 86.7 (around published 81.6); MATH-500 needs Ouro's unreleased 5-shot
 prompt and scorer to reach published 90.9. Every configuration is scored identically. Rescoring the same GSM8K answers
 with flexible extraction raises LoopBridge~4/1's gain over Distilled~1/1 from $+4.6$ (45.0 vs.\ 40.4 in
-Table~\ref{tab:main}) to $+6.7$\ci{4.0}{9.3}.
+Table~\ref{tab:ouro_controls}) to $+6.7$\ci{4.0}{9.3}.
 
 \begin{table}[h]
 \centering\footnotesize
@@ -1041,7 +1041,7 @@ benchmark & ours (\%) & rep.\ (\%) & items \\
 \end{tabular}
 \caption{\textbf{Reproducing Original~4/4.} Ouro-2.6B 4/4 accuracy (\%) under our evaluation and as reported (rep.) by
 \citet[Table~8]{ouro}; here on full runs (Ouro's 1,400-item MMLU-Pro subset and full BBH; Table~\ref{tab:main}
-intersects these with the Section~\ref{sec:setup} subsets).}
+intersects these with the Appendix~\ref{app:eval} subsets).}
 \label{tab:repro}
 \end{table}
 
@@ -1096,7 +1096,7 @@ prefill (\textbf{LB~5/3}) consistently drops below 4/3 (mirroring Orig~5/5 vs.\ 
 \label{tab:official_align}
 \end{table*}
 
-We prepare and score RULER-16K (13~tasks~$\times$\,40~rows per length) and HELMET (RAG, synthetic recall, re-ranking, and
+We prepare and score RULER-16K~\citep{ruler} (13~tasks~$\times$\,40~rows per length) and HELMET~\citep{helmet} (RAG, synthetic recall, re-ranking, and
 ICL; 1,108 rows) with our own scripts. Thinking models answer GSM8K and MATH-500 zero-shot in their chat template,
 scored on \verb|\boxed{}| with math-verify, generating greedily with budgets of 4,096 and 8,192 tokens rather than the
 sampling and model-judged scoring of their original evaluation (which can interact with repetition and chain-of-thought
@@ -1118,7 +1118,7 @@ per-loop caches with the same two-call FlashAttention run fastest for Original~$
 \section{Other Checkpoints}
 \label{app:models}
 
-Table~\ref{tab:main14} repeats Table~\ref{tab:main} on Ouro-1.4B. Table~\ref{tab:models} compares prefill counts at
+Table~\ref{tab:main14} repeats Table~\ref{tab:ouro_controls} on Ouro-1.4B. Table~\ref{tab:models} compares prefill counts at
 one decode loop within the same adapter across three Ouro checkpoints.
 
 \begin{table*}[t]
@@ -1131,7 +1131,7 @@ method & $m/n$ & MMLU & MMLU-P & BBH & ARC-C & HellaSw. & Winogr. & GSM8K & MATH
 \csname @@input\endcsname ../figs/tab_main14.tex
 \bottomrule
 \end{tabular}
-\caption{\textbf{Table~\ref{tab:main} on Ouro-1.4B at one decode loop}, accuracy (\%) with its own LoopBridge and
+\caption{\textbf{Table~\ref{tab:ouro_controls} on Ouro-1.4B at one decode loop}, accuracy (\%) with its own LoopBridge and
 baselines (MMLU 20 questions per subject, 400 GSM8K problems; shared items per column). On BBH, the 1.4B decoder at 4/1
 often writes a blank line right after ``Let's think step by step.'', where the evaluation stops (62\% of LoopBridge's
 answers; Original~1/1: under 1\%). Stopping each answer at the next question instead leaves Original~1/1 at 20.1 and
@@ -1518,7 +1518,7 @@ LoopBridge 4/3 KV-Only (12M \texttt{0\% nosynth}, $r{=}0$) & 6.55M & 82.2 & 75.7
 \rowcolor{oursbg}
 Universal 4/3 KV-Only (18M/3, \texttt{0\% nosynth}, 1 wt) & 11.0M$^\S$ & 83.2 & 74.9 & 90.8 & \textbf{54.6} & 65.8 & 75.8 & 70.4 & 73.8 \\
 \rowcolor{oursbg}
-LoopBridge 4/3 KV+AttnRes+JSD (18M, $r{=}0$) & 6.56M & 83.1 & 76.4 & 91.4 & 52.2 & 66.0 & 75.8 & 69.9 & 73.8 \\
+LoopBridge 4/3 KV+AttnRes+JSD (18M, $r{=}0$) & 6.76M & 83.1 & 76.4 & 91.4 & 52.2 & 66.0 & 75.8 & 69.9 & 73.8 \\
 \rowcolor{oursbg}
 \textbf{LoopBridge 4/3 KV-Only} (12M, $r{=}0$, $1.27\times$) & 6.55M & 82.4 & 76.4 & 91.7 & 54.5 & 65.6 & 76.3 & 70.6 & 74.1 \\
 \addlinespace[2pt]

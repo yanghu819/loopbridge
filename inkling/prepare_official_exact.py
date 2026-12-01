@@ -230,6 +230,8 @@ def _build_lcb_v6_from_hf(tok, effort: str, out_path: Path) -> dict:
                 "fn_name": fn_name,
                 "prompt_ids": ids,
                 "test_cases": tests,
+                "max_new_tokens": 65536,
+                "until": [],
             }
         )
     out_path.write_text("".join(json.dumps(r) + "\n" for r in rows))

@@ -1,6 +1,6 @@
 # Third-Party Notices & Attributions (`inkling/`)
 
-LoopBridge itself is licensed under the **Apache License 2.0** (see root `LICENSE`).
+LoopBridge itself is licensed under the **MIT License** (see root `LICENSE`).
 The files under `inkling/` integrate or adapt the following open-source benchmarks and serving components:
 
 1. **vLLM / Thinking Machines Day-0 Inkling-2 vLLM Engine** (`inkling/vllm_loopbridge.py`)

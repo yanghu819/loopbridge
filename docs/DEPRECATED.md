@@ -14,8 +14,8 @@ tested training/evaluation codepaths that produced the paper's checkpoints):
 | arms `A`, `B`, `C` (per-cell adapters), `U`, `W` (earlier universal adapters), `T`/`Q` (two-source map), `J`/`K` (shallower prefill models) | superseded by LoopBridge (`arm a`, aligned caches) and its one-cache variant (`arm S`) | `ouro/adapter_model.py`, `ouro/batched.py`, `ouro/train_batched.py` |
 
 **Active paper arms:** `a` (LoopBridge with aligned caches, the main method), `S` (one-cache LoopBridge, the
-memory-saving variant in Table 2a and Appendix K), `V` (unrestricted pre-RoPE key-map control, Appendix L via
-`ouro/runs_scripts/launch_v.sh`), `a`/`S` with `--freeze-maps` (maps fixed at identity, Table 2a & Appendix L fixed-depth
+memory-saving variant in Table 18a and Appendix K), `V` (unrestricted pre-RoPE key-map control, Appendix L via
+`ouro/runs_scripts/launch_v.sh`), `a`/`S` with `--freeze-maps` (maps fixed at identity, Table 18a & Appendix L fixed-depth
 `m=4` LoRA), and `D`/`E`/`H` (tied-loop LoRA distillation baselines at `2/2`, `1/1`, `3/3`). Optional code branches for
 shared answer KV (`O`/`P`) and a gated first-loop branch (`M`) also remain in `ouro/adapter_model.py`.
 
@@ -26,19 +26,20 @@ shared answer KV (`O`/`P`) and a gated first-loop branch (`M`) also remain in `o
   their non-paper evaluation files in `ouro/results/`.
 - **Stopped / superseded scripts:** refresh decoding (`refresh_model.py`, arm `R`), early standalone evaluators
   (`evaluate_gsm8k.py`, `evaluate_prefix_suffix.py`), speculative decoding check (`spec_agree.py`, `spec_agree.sh`),
-  1.4B batched timing (`time_batch14.sh`), `ouro/runs_scripts/deprecated/` (`a1_fill.sh`, `make_bib.py`),
-  `rescore_mbpp_plus.py`, and non-paper timing/item files.
+  1.4B batched timing (`time_batch14.sh`), `ouro/runs_scripts/distill_fullsets.sh`, `ouro/runs_scripts/deprecated/` (`a1_fill.sh`, `make_bib.py`),
+  `rescore_mbpp_plus.py`, and 617 unreferenced per-item/timing files in `ouro/results/items/`.
 - **Stopped / superseded 26.4B MoE (`inkling/`) prototypes:** early PyTorch eager evaluator/timer/sampler
   (`eval_inkling.py`, `bench_timing.py`, `run_eval_node.sh`, `sample_onpolicy.py`, `summarize.py`), early v1/v2 data and
   sub-64K eval builders (`prepare_data.py`, `prepare_data_v2.py`, `prepare_frontier_eval.py`, `prepare_official_sec5.py`),
-  and pre-isolation/eager timing files (`timing_b300.json`, non-isolated `vllm_sse_*_v3.json`) — all superseded by the
+  and pre-isolation/orphaned timing files (`timing_b300.json`, non-isolated `vllm_sse_*_v3.json`, `vllm_sse_isolated_*.json`) — all superseded by the
   official-exact Day-0 vLLM pipeline (`prepare_data_v3.py`, `prepare_data_v4_gkd.py`, `prepare_official_exact.py`,
-  `vllm_loopbridge.py`, `eval_vllm.py`, `bench_vllm_timing.py`, `make_figs.py`).
+  `vllm_loopbridge.py`, `eval_vllm.py`, `bench_vllm_timing.py`, `bench_poisson_capacity.py`, `make_figs.py`).
 - **Dropped / superseded 26.4B agentic harnesses:** incomplete SWE-bench Verified (`eval_swebench_verified.py`,
   `swe_gold_verify.py`, `eval_swebench_*.json`) and BFCL (`eval_bfcl_multiturn.py`, `eval_bfcl_*.json`, `bfcl_score`),
-  plus legacy local-simulator `tau2-bench` & cluster queue scripts (`run_tau2_bench.sh`, `run_a1_*.sh`, `run_browsecomp_plus.sh`,
-  `run_official_align_a2.sh`, `run_tau2_policy_i.sh`, `eval_tau2_bench_v2.json`) — cleanly superseded by full-scale
-  BrowseComp-Plus avg@2 (`N=830×2`), external `Qwen3-235B` `tau2-bench avg@4`, and portable launchers in `inkling/scripts/`.
+  plus legacy local-simulator `tau2-bench` & cluster queue scripts (`inkling/run_tau2_bench.sh`, `inkling/run_a1_*.sh`,
+  `inkling/run_browsecomp_plus.sh`, `inkling/run_official_align_a2.sh`, `inkling/run_tau2_policy_i.sh`,
+  `eval_tau2_bench_v2.json`) — cleanly superseded by full-scale BrowseComp-Plus avg@2 (`N=830×2`), external
+  `Qwen3-235B` `tau2-bench avg@4`, and portable launchers under `inkling/scripts/`.
 - **Internal operational files:** cluster backup scripts (`backup_*.py`), internal handoff/scratch logs, and orphaned
   figure/table artifacts (`paper/figs/fig_depth_main.*`).
 - **Never in this repository:** a training-free untying check on Huginn-0125 (no reliable GSM8K gain; kept only in the

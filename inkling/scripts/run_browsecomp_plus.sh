@@ -21,12 +21,31 @@ NGPUS="${NGPUS:-8}"
 URLS=""
 for ((g=0; g<NGPUS; g++)); do URLS="${URLS} http://127.0.0.1:$((8000+g))"; done
 
-cleanup_servers() { pkill -f "vllm serve" 2>/dev/null || true; sleep 3; }
+SERVER_PIDS=()
+cleanup_servers() {
+  for pid in "${SERVER_PIDS[@]}"; do
+    kill "${pid}" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+  SERVER_PIDS=()
+  sleep 2
+}
 trap cleanup_servers EXIT
 
 wait_ports() {
+  local deadline=$((SECONDS + 600))
   for ((g=0; g<NGPUS; g++)); do
-    until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do sleep 2; done
+    until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do
+      if ! kill -0 "${SERVER_PIDS[$g]}" 2>/dev/null; then
+        echo "ERROR: vLLM server on GPU ${g} exited prematurely; inspect /tmp/vllm_bc_*_${g}.log" >&2
+        exit 1
+      fi
+      if (( SECONDS >= deadline )); then
+        echo "ERROR: timed out waiting for http://127.0.0.1:$((8000+g))/health" >&2
+        exit 1
+      fi
+      sleep 2
+    done
   done
 }
 
@@ -47,13 +66,14 @@ run_bc_arm() {
         --port $((8000+g)) --max-model-len 262144 --gpu-memory-utilization 0.90 \
         >/tmp/vllm_bc_${label}_${g}.log 2>&1 &
     fi
+    SERVER_PIDS+=($!)
   done
   wait_ports
   for seed in 100 101; do
     "${VLLM_PY}" -m inkling.eval_browsecomp_plus \
-      --urls ${URLS} --model "${MODEL_VL}" --data-dir "${BC_DATA}" \
+      --urls ${URLS} --model "${MODEL_VL}" --bc-root "${BC_DATA}" \
       --output "${OUT_ROOT}/s${seed}/${label}" \
-      --num-queries 830 --concurrency 48 --seed "${seed}" --temperature 1.0 --top-p 1.0 --effort high
+      --limit 830 --concurrency 48 --seed "${seed}" --temperature 1.0 --top-p 1.0 --reasoning-effort high
   done
   cleanup_servers
 }
@@ -73,9 +93,10 @@ for ((g=0; g<NGPUS; g++)); do
   CUDA_VISIBLE_DEVICES=$g "${VLLM_BIN}" serve "${MODEL_JUDGE}" \
     --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 32768 --gpu-memory-utilization 0.90 \
     >/tmp/vllm_bc_judge_${g}.log 2>&1 &
+  SERVER_PIDS+=($!)
 done
 wait_ports
 "${VLLM_PY}" -m inkling.eval_browsecomp_plus \
-  --judge-urls ${URLS} --judge-model "${MODEL_JUDGE}" --data-dir "${BC_DATA}" \
-  --grade-dirs "${OUT_ROOT}"/s100/* "${OUT_ROOT}"/s101/* --judge-concurrency 96
+  --urls ${URLS} --model "${MODEL_JUDGE}" --bc-root "${BC_DATA}" --judge-api chat \
+  --grade-dirs "${OUT_ROOT}"/s100/* "${OUT_ROOT}"/s101/* --concurrency 96
 cleanup_servers

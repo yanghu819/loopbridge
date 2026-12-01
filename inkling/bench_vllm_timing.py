@@ -224,7 +224,7 @@ def main() -> None:
     parser.add_argument(
         "--prompt-source",
         type=Path,
-        default=Path("/dev/shm/inkling/data/eval_sec5_high/longbench_v2_128k.jsonl"),
+        default=Path("./eval_official_exact/longbench_v2_1m.jsonl"),
     )
     parser.add_argument(
         "--regimes",

@@ -744,49 +744,6 @@ def fig_depth():
 DEPTH_MAIN = ["GSM8K", "MMLU-Pro", "HumanEval+", "RULER-16K"]   # math, knowledge, code, long context
 
 
-def fig_depth_main(mmax=8, n=1):
-    """Figure 5: with one decode loop, two to five prefill loops buy most of the accuracy gain. Adapter trained on m in
-    {1,...,16} (no extrapolation), four benchmarks from different domains (math, knowledge, code, long context), m up to
-    `mmax`; label: gain from m = 1 to the best m. Two decode loops and all tasks: Figure 10 / Table 7."""
-    rows = [r for r in PN.get("depth_sweep", []) if r["adapter"] == "wide" and r["n"] == n]
-    benches = [b for b in DEPTH_MAIN if any(r["bench"] == b for r in rows)]
-    if not benches:
-        return drop("fig_depth_main")
-    YTICKS = {"GSM8K": [36, 40, 44, 48], "MMLU-Pro": [24, 34, 44, 54],
-              "HumanEval+": [48, 54, 60, 66], "RULER-16K": [52, 56, 60, 64]}
-    fig, axes = plt.subplots(1, len(benches), figsize=(6.9, 1.72), squeeze=False)
-    for j, b in enumerate(benches):
-        ax = axes[0, j]
-        ax.axvspan(2, 5, color="#F3F3F3", zorder=0, lw=0)   # where the gain peaks (two to five loops, Section 5.4)
-        ax.axvline(4, color="#9E9E9E", lw=0.85, ls=":", zorder=1)
-        r = next(r for r in rows if r["bench"] == b)
-        q = {int(m): v for m, v in r["quality"].items() if int(m) <= mmax}
-        ms = sorted(q)
-        ax.plot(ms, [q[m] for m in ms], "-s", color=OURS, lw=1.7, ms=3.8, mec="white", mew=0.6, zorder=3)
-        best = max(ms, key=lambda m: q[m])
-        ax.hlines(q[1], 1, best, color=NAT_LIGHT, lw=0.8, ls=(0, (2, 2)), zorder=2)
-        ax.annotate("", (best, q[best] - 0.3), xytext=(best, q[1]), arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.1,
-                    mutation_scale=8, shrinkA=0, shrinkB=3), zorder=4)
-        ax.set_title(b, fontsize=8.1, color=INK, pad=4, loc="left")
-        gain = round(round(q[best], 1) - round(q[1], 1), 1)   # from the values Table 7 shows (paper_numbers depth_gains)
-        ax.set_title(f"+{gain:.1f}", fontsize=8.4, color=OURS, fontweight="bold", pad=4, loc="right")
-        ticks = [m for m in (1, 2, 3, 4, 5, 6, 8) if m <= mmax]
-        ax.set_xticks(ticks); ax.set_xticklabels([str(m) for m in ticks]); ax.minorticks_off()
-        ax.set_xlim(0.55, mmax + 0.45)
-        ax.set_xlabel("prefill loops m", fontsize=7.6)
-        ax.grid(axis="y", color="#EDEDED", lw=0.5); ax.set_axisbelow(True)
-        yt = YTICKS[b]
-        ax.set_yticks(yt)
-        span = yt[-1] - yt[0]
-        ax.set_ylim(yt[0] - 0.08 * span, yt[-1] + 0.08 * span)
-        ax.tick_params(labelsize=7.4)
-        if j == 0:
-            ax.text(4.18, yt[0] + 0.03 * span, "pretrained\n(m = 4)", fontsize=5.8, color=NAT, ha="left", va="bottom", linespacing=1.05)
-    axes[0, 0].set_ylabel("accuracy (%)", fontsize=8.2)
-    fig.subplots_adjust(left=0.065, right=0.99, top=0.84, bottom=0.25, wspace=0.34)
-    save(fig, "fig_depth_main")
-
-
 def fig_sametime():
     """Figure 9 (Appendix A): paired comparison at one decode loop over the 800 timed requests (batch 1, one B300, two
     passes): Original 1/1, Distilled 1/1 baseline, and LoopBridge 4/1 with folded maps."""
@@ -818,47 +775,6 @@ def fig_sametime():
     ax.spines["bottom"].set_color(NAT); ax.tick_params(axis="x", length=0)
     ax.grid(axis="y", color="#EDEDED", lw=0.5); ax.set_axisbelow(True)
     save(fig, "fig_sametime")
-
-
-def fig_budget(name="fig_budget"):
-    """Figure 6: accuracy against measured time per request on the same 800 replayed requests (batch 1, one B300, mean
-    of two passes; paper_numbers time_breakdown). Both curves connect n = 1 and n = 2 to show the accuracy-latency
-    frontier (any request mix lies on the segment). The arrow marks the time-matched comparison of Section 5.5: at
-    LoopBridge 4/1's mean time, an Original 1/1-2/2 mix lies on the grey segment (time_matched)."""
-    tasks = [t for t in TIMED if _time(t, "native1st")]
-    if not tasks:
-        return drop(name)
-
-    def point(cond):
-        rs = [_time(t, cond) for t in tasks]
-        return None if None in rs else (float(np.mean([r["total_s"] for r in rs])), float(np.mean([r["quality"] for r in rs])))
-
-    fig, ax = plt.subplots(figsize=(3.3, 2.45))
-    nat = [(point(f"native{d}st"), f"Original {d}/{d}") for d in (1, 2)]
-    ax.plot([p[0][0] for p in nat], [p[0][1] for p in nat], "-", color=NAT_LIGHT, marker="o", ms=4.4, lw=1.5, zorder=2)
-    ax.annotate("Original 1/1", nat[0][0], xytext=(4, -11), textcoords="offset points", fontsize=6.8, color=NAT, ha="center")
-    ax.annotate("Original 2/2", nat[1][0], xytext=(5, -16), textcoords="offset points", fontsize=6.8, color=NAT, ha="center")
-    ours = [point("a4x1pm"), point("a4x2pm")]
-    if None not in ours:
-        ax.plot([p[0] for p in ours], [p[1] for p in ours], "-", color=OURS, marker="s", ms=5.0, lw=1.7, zorder=4)
-        ax.annotate("Ours 4/1", ours[0], xytext=(-4, 7), textcoords="offset points", fontsize=7.0, color=OURS, fontweight="bold", ha="center")
-        ax.annotate("Ours 4/2", ours[1], xytext=(-6, 7), textcoords="offset points", fontsize=7.0, color=OURS, fontweight="bold", ha="center")
-    # time-matched comparison at LoopBridge 4/1 (Section 5.5): the grey segment at the same mean time
-    (x1, y1), (x2, y2) = nat[0][0], nat[1][0]
-    xo, yo = ours[0]
-    ym = y1 + (xo - x1) / (x2 - x1) * (y2 - y1)
-    ax.annotate("", (xo, yo - 1.3), xytext=(xo, ym + 0.9), arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.1, mutation_scale=8), zorder=5)
-    ax.text(xo - 0.35, (yo + ym) / 2 + 0.4, f"+{yo - ym:.1f} at\nsame time", fontsize=6.7, color=OURS, fontweight="bold", va="center", ha="right")
-    ax.set_xlim(8.8, 22.8); ax.set_ylim(21.0, 71.0)
-    ax.set_xlabel("seconds per request"); ax.set_ylabel("mean accuracy (%)")
-    ax.grid(color="#EDEDED", lw=0.5); ax.set_axisbelow(True)
-    L = plt.Line2D
-    h = [L([], [], color=OURS, marker="s", ms=4.5, lw=1.7),
-         L([], [], color=NAT_LIGHT, marker="o", ms=4.4, lw=1.5)]
-    l = ["Ours (LoopBridge 4/n)", "Original n/n (tied)"]
-    fig.legend(h, l, fontsize=6.9, loc="upper center", bbox_to_anchor=(0.54, 1.01), frameon=False, handlelength=1.6, ncol=2, columnspacing=1.2)
-    fig.subplots_adjust(left=0.15, right=0.97, top=0.87, bottom=0.18)
-    save(fig, name)
 
 
 def fig_batched(name="fig_batched"):
@@ -1134,7 +1050,7 @@ def tab_build():
 
 if __name__ == "__main__":
     # Zero-duplication figure set (Fig 1-3 + deduplicated appendix figures) + 16 generated tables
-    fig_tps_teaser(); fig_time(); fig0(); fig_aligned(); fig_depth_main(); fig_tbatched(); fig_lev()
+    fig_tps_teaser(); fig_time(); fig0(); fig_aligned(); fig_tbatched(); fig_lev()
     fig_sametime(); fig_depth(); fig_equal(); fig_batched(); fig2()
     tab_main(include_distilled=False, name="tab_main_pareto"); tab_main(include_distilled=True, name="tab_main"); tab_build(); tab_tokens(); tab_lr(); tab_time(); tab_prefilltrn(); tab_plateau(); tab_depthwide()
     tab_depth14(); tab_aligned(); tab_repro(); tab_main("main_table_14", "tab_main14"); tab_equal("2.6B-T")

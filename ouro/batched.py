@@ -224,40 +224,6 @@ def delta_forward(system, samples, device):
     return _kl(student_logp, teacher_logp, suffix, smask[:, 1:])
 
 
-def refresh_forward(system, samples, blocks, device):
-    prefix, pmask, suffix, smask = pad_batch(samples, device)
-    suffix_input = suffix[:, :-1]
-    B, P = prefix.shape
-    S = suffix_input.shape[1]
-    depth = system.writer.config.num_hidden_layers
-    full = torch.cat((pmask, smask[:, :-1]), dim=1)
-    _, prefix_state, teacher_logp, suffix_state = _teacher(system, prefix, pmask, suffix_input, full, True)
-    mp, ms = system.adapter(prefix_state), system.adapter(suffix_state)
-    cache = NativeCache(depth)
-    for l in range(depth):
-        cache.key_cache.append(torch.cat((mp.key_cache[l], ms.key_cache[l]), dim=2))
-        cache.value_cache.append(torch.cat((mp.value_cache[l], ms.value_cache[l]), dim=2))
-    cache._seen_tokens = P + S
-    i = torch.arange(S, device=device)
-    block = torch.tensor(blocks, device=device)[:, None]            # [B,1]
-    bi = i[None] // block                                           # [B,S]
-    mapped = bi[:, None, :] < bi[:, :, None]                        # [B,S,S]
-    own = (bi[:, None, :] == bi[:, :, None]) & (i[None, None, :] <= i[None, :, None])
-    pre = pmask[:, None, :].expand(B, S, P)
-    mask = torch.cat((pre, mapped, own), dim=2)[:, None]
-    positions = torch.arange(P, P + S, device=device)
-    system.reader.config.total_ut_steps = 1
-    system.reader.model.total_ut_steps = 1
-    out, _, _ = system.reader.model(
-        input_ids=suffix_input,
-        attention_mask={"full_attention": mask, "sliding_attention": mask},
-        position_ids=positions[None].expand(B, S), cache_position=positions + S,
-        past_key_values=cache, use_cache=True)
-    student_logp = system.reader.lm_head(out.last_hidden_state).float().log_softmax(-1)
-    keep = smask[:, 1:] & ((i[None] % block) != (block - 1))
-    return _kl(student_logp, teacher_logp, suffix, keep)
-
-
 class HistoryCache(NativeCache):
     """Read-only per-layer history (prompt + continuation, teacher last loop); every decode loop reads the same bank and
     the current token's own K/V are appended per call, never stored."""

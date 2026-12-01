@@ -1,4 +1,4 @@
-"""Fixed paired evaluation and decode timing for the KITE-style Ouro adapters.
+"""Fixed paired evaluation and decode timing for Ouro LoopBridge adapters.
 
 Quality uses the previously prepared inputs and the original scoring functions.
 Run quality shards on each arm's assigned GPUs. Run --timing separately on the

@@ -79,11 +79,11 @@ Evaluated in Thinking Machines' Day-0 vLLM Blackwell engine under their exact un
 | `TML-d24-varloop` (`@4`) | Original 3/3 | 0 | 82.3 | 76.0 | 90.4 | 52.2 | 64.7 | 69.1 | 73.1 | 1.27× (294 tok/s) |
 | `TML-d24-varloop` (`@4`) | KV-Only 3/3 (`m=3` native depth, `v5_t4`) | 4.98M‡ | **84.5** | **76.7** | 90.5 | 54.3 | 65.4 | 70.0 | **74.3** | 1.27× |
 | `TML-d24-varloop` (`@4`) | TF 4/3 (Tail / Anchored) | 0 | 83.0 / 83.1 | 75.7 / 74.9 | 91.0 / **93.4** | 50.9 / 52.0 | 65.9 / 66.5 | 69.2 / **70.6** | 73.3 / 74.0 | 1.27× (295 tok/s) |
-| `TML-d24-varloop` (`@4`) | **LoopBridge 4/3 KV-Only (`0% nosynth`, `r=0`)** | **6.55M** | 82.2 | 75.7 | 88.2 | 54.5 | **66.9** | 69.8 | 73.5 | **1.27×** |
+| `TML-d24-varloop` (`@4`) | **LoopBridge 4/3 KV-Only (`0% nosynth`, `r=0`)** | **6.55M** | 82.2 | 75.7 | 88.2 | 54.5 | **66.8** | 69.8 | 73.5 | **1.27×** |
 | `TML-d24-varloop` (`@4`) | **Universal 4/3 KV-Only (`0% nosynth`, 1 wt)** | **11.0M§** | 83.2 | 74.9 | 90.8 | **54.6** | 65.8 | 70.4 | 73.8 | **1.27×** |
-| `TML-d24-varloop` (`@4`) | **LoopBridge 4/3 KV+AttnRes+JSD (18M, `r=0`)** | **6.56M** | 83.1 | 76.4 | 91.4 | 52.2 | 66.0 | 69.9 | 73.8 | **1.27×** |
-| `TML-d24-varloop` (`@4`) | **LoopBridge 4/3 KV-Only (`r=0`, 25 MiB)** | **6.55M** | 82.5 | 76.4 | 91.7 | 54.5 | 65.6 | 70.6 | 74.1 | **1.27× (296 tok/s)** |
-| `TML-d24-varloop` (`@4`) | Original 2/2 | 0 | 81.1 | 68.3 | 72.6 | 50.6 | 61.7 | 61.6 | 66.9 | 1.74× (404 tok/s) |
+| `TML-d24-varloop` (`@4`) | **LoopBridge 4/3 KV+AttnRes+JSD (18M, `r=0`)** | **6.76M** | 83.1 | 76.4 | 91.4 | 52.2 | 66.0 | 69.9 | 73.8 | **1.27×** |
+| `TML-d24-varloop` (`@4`) | **LoopBridge 4/3 KV-Only (`r=0`, 25 MiB)** | **6.55M** | 82.4 | 76.4 | 91.7 | 54.5 | 65.6 | 70.6 | 74.1 | **1.27× (296 tok/s)** |
+| `TML-d24-varloop` (`@4`) | Original 2/2 | 0 | 81.1 | 68.3 | 72.6 | 50.5 | 61.7 | 61.6 | 66.9 | 1.74× (404 tok/s) |
 | `TML-d24-varloop` (`@4`) | KV-Only 2/2 (`m=2`, matched `v5_t4`, 100% synth) | 2.36M‡ | 80.7 | 66.7 | 76.7 | 48.6 | 62.2 | 62.5 | 67.0 | 1.74× |
 | `TML-d24-varloop` (`@4`) | KV-Only 2/2 (`m=2`, `0% nosynth`, `r=0`) | 2.36M‡ | 79.8 | 70.6 | 76.3 | 49.6 | 63.7 | 63.2 | 68.0 | 1.74× |
 | `TML-d24-varloop` (`@4`) | Distilled 2/2 (`m=2`, matched `v5_t4`, `r=64`, 5.8h) | 46.9M | 79.8 | **71.4** | 77.4 | **53.7** | 62.0 | 64.4 | 68.9 | 1.74× |
@@ -93,7 +93,7 @@ Evaluated in Thinking Machines' Day-0 vLLM Blackwell engine under their exact un
 | `TML-d24-varloop` (`@4`) | **Universal 4/2 KV-Only (`0% nosynth`, 1 wt)** | **11.0M§** | **81.7** | 68.9 | 77.3 | 51.4 | 62.6 | 63.8 | 68.4 | **1.75×** |
 | `TML-d24-varloop` (`@4`) | **LoopBridge 4/2 KV-Only (`0% nosynth`, `r=0`)** | **4.46M** | 79.4 | 68.7 | 80.0 | 50.7 | 64.6 | 65.1 | 68.7 | **1.75×** |
 | `TML-d24-varloop` (`@4`) | **LoopBridge 4/2 Full-LoRA (`r=64`, 12M twin)** | **40.6M** | 80.2 | 69.1 | 81.8 | 52.2 | 64.7 | 66.2 | 69.6 | **1.75×** |
-| `TML-d24-varloop` (`@4`) | **LoopBridge 4/2 Full-LoRA (`r=128`, 24M twin)** | **66.8M** | **81.7** | 68.7 | **82.2** | 52.7 | 63.8 | 66.2 | **69.8** | **1.75×** |
+| `TML-d24-varloop` (`@4`) | **LoopBridge 4/2 Full-LoRA (`r=128`, 24M twin)** | **66.8M** | **81.7** | 68.7 | **82.2** | 52.6 | 63.8 | 66.2 | **69.8** | **1.75×** |
 | `TML-d24-varloop` (`@4`) | **LoopBridge 4/2 KV-Only (`r=0`, 17 MiB)** | **4.46M** | 80.9 | 69.4 | **82.2†** | 51.9 | 63.7 | 65.9† | 69.6† | **1.75× (406 tok/s)** |
 | `TML-d24-varloop` (`@4`) | **Universal 3/2 KV-Only (`0% nosynth`, 1 wt)** | **11.0M§** | 81.1 | 69.0 | 81.8 | 52.7 | 64.4 | **66.3\*** | **69.8\*** | **1.75× (25% less prefill)** |
 | `TML-d24-varloop` (`@1`) | Orig 1/1 / TF 3/1 | 0 | 74.7 / 72.7 | 39.4 / 40.6 | 20.7 / 19.5 | 20.0 / 14.4 | 48.9 / 56.7 | 29.9 / 30.2 | 40.8 / 40.8 | 2.76× (642 tok/s) |
@@ -130,7 +130,7 @@ In multi-turn chat and tool-use agents, turn *t*−1's shallow-decoded answer *A
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | Original (Ouro) | 1/1 | 44.2 | — | 27.8% | 28.3 tok/s | 4.2× |
 | Training-free | 4/1 | 28.7 | — | — | — | — |
-| Distilled r16 / r80 (KD) | 1/1 | 49.5 / 49.3 | 49.6 / 49.2 | 34.2% | 26.6 tok/s | 4.0× |
+| Distilled r16 / r80 (KD) | 1/1 | 49.5 / 49.3 | 49.6 / 49.2 | 34.2% | 26.6 tok/s | 3.9× |
 | **LoopBridge (ours)** | **4/1** | **58.2** | **58.3 ± 0.1** | **45.0%** | **27.7 tok/s** | **4.1×** |
 | Original (Ouro) | 2/2 | 63.7 | — | 57.1% | 13.6 tok/s | 2.0× |
 | Distilled r16 / r80 (KD) | 2/2 | 66.2 / 65.5 | 66.1 / 65.6 | 59.2% | 13.6 tok/s | 2.0× |
@@ -197,7 +197,7 @@ def decode_step(token, Kp, Vp, kv_ans, n):
 </p>
 
 <p align="center">
-  <img src="paper/figs/fig_depth_main.png" alt="Prefill depth sweep up to m=8" width="96%">
+  <img src="paper/figs/fig_depth.png" alt="Prefill depth sweep up to m=16" width="96%">
   <br/>
   <sub><b>A few prefill loops suffice.</b> Across tasks, seeds, and even trainable prefill, gains saturate within 2–5 prefill loops (around pretrained depth <i>m</i> = 4) before drifting off-manifold.</sub>
 </p>
@@ -239,13 +239,13 @@ def decode_step(token, Kp, Vp, kv_ans, n):
 
 ## Quick Start
 
-### 1. Code-only clone (`< 5 MB`)
+### 1. Code-only clone (`< 6 MB`)
 
 The full repository (~1.0 GB) bundles per-item scores and provenance logs so every paper number can be verified offline. If you only want the code and paper:
 
 ```bash
 git clone --filter=blob:none --no-checkout https://github.com/yanghu819/loopbridge
-cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' && git checkout main
+cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' '!inkling/results' && git checkout main
 ```
 
 ### 2. Verify every paper number & figure on a CPU (~30s, no GPU needed)
@@ -253,7 +253,7 @@ cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' && git c
 ```bash
 git clone https://github.com/yanghu819/loopbridge && cd loopbridge
 
-# Single-command zero-tolerance check of EVERY table cell & LaTeX provenance across the entire 40-page paper
+# Single-command zero-tolerance check of EVERY table cell & LaTeX provenance across the entire 41-page paper
 uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro
 # Expected final line: ALL PAPER-TO-REPO PROVENANCE & NUMBER CHECKS PASSED (0 DISCREPANCIES)!
 
@@ -316,17 +316,19 @@ loopbridge/
 │   ├── eval_browsecomp_plus.py # Official BrowseComp-Plus avg@2 (N=830x2, 100K-doc BM25 + external Qwen3-32B-FP8 blind judge)
 │   ├── eval_tau2_bench.py      # Official tau2-bench avg@4 (N=278x4, external Qwen3-235B user simulator & judge)
 │   ├── scoring.py              # Exact official benchmark scorers (+ test_scorers.py, test_model.py, test_vllm_parity.py)
-│   ├── verify_paper_numbers.py # Automated zero-tolerance paper-to-repo provenance & table cell verifier (961+ checks)
+│   ├── verify_paper_numbers.py # Automated zero-tolerance paper-to-repo provenance & table cell verifier (999 checks)
 │   ├── make_figs.py            # Recomputes 26.4B & multi-turn paired bootstrap CIs & draws Figures 3, 4, 15, 16
 │   ├── scripts/                # Portable Round-12 launchers (train_flagship_arms, run_official_topp1, browsecomp, tau2, hero)
 │   ├── licenses/               # Third-party attribution notices for vLLM, BrowseComp-Plus, tau2-bench, MRCR/GW, LCB
 │   └── results/                # Official top_p=1.0 align, BrowseComp avg@2, Qwen3-235B tau2 avg@4, 1xB300 hero, provenance.json
 ├── paper/
-│   ├── loopbridge.pdf          # Compiled 40-page arXiv preprint (<=8-page ACL main body + Appendices A-P)
+│   ├── loopbridge.pdf          # Compiled 41-page arXiv preprint (<=8-page ACL main body + Appendices A-P)
 │   ├── latex/                  # Single-source ACL LaTeX & bibliography
 │   ├── figs/                   # All 15 plotted paper figures (16 total w/ Fig 10 pseudocode) & generated LaTeX tables
 │   └── build_arxiv.py          # Reproducible arXiv tarball & PDF builder
-├── environments/ouro/          # Pinned uv environment (pyproject.toml, uv.lock)
+├── environments/
+│   ├── ouro/                   # Pinned uv environment (pyproject.toml, uv.lock)
+│   └── inkling/                # 26.4B Day-0 vLLM & agentic evaluation requirements.txt
 ├── third_party/ouro/           # Ouro modeling code (Apache-2.0)
 ├── docs/                       # Release archive notes (ARCHIVE.md), deprecated arms/scripts (DEPRECATED.md), README assets
 └── REPRODUCE.md                # End-to-end reproduction guide
@@ -349,4 +351,4 @@ loopbridge/
 
 ## License
 
-Code is released under the [MIT License](LICENSE). Third-party modeling and benchmark code under `third_party/ouro/` and `ouro/licenses/` retain their respective upstream licenses (Apache-2.0 / MIT).
+Code is released under the [MIT License](LICENSE). Third-party modeling and benchmark code under `third_party/ouro/`, `ouro/licenses/`, and `inkling/licenses/` retain their respective upstream licenses (Apache-2.0 / MIT).

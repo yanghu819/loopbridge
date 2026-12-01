@@ -12,14 +12,14 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export TOKENIZERS_PARALLELISM=false
 
 MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
-DATA_DIR="${DATA_DIR:?Set DATA_DIR to directory containing extracted train_varloop_v5_* folders}"
+DATA_DIR="${DATA_DIR:?Set DATA_DIR to directory containing extracted train_varloop_v5_* and train_inkling_v3 folders}"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/runs}"
 NPROC="${NPROC:-8}"
 ARM="${1:-all}"
 
 DATA_ONPOLICY="${DATA_DIR}/train_varloop_v5_onpolicy_t4/train.jsonl"
-DATA_V5="${DATA_DIR}/train_varloop_v5_t4/train.jsonl"
 DATA_NOSYNTH="${DATA_DIR}/train_varloop_v5_nosynth_t4/train.jsonl"
+DATA_V3="${DATA_DIR}/train_inkling_v3/train.jsonl"
 
 run_train() {
   local name="$1"; shift
@@ -34,40 +34,48 @@ run_train() {
 
 [[ "$ARM" == "all" || "$ARM" == "4_3_kv" ]] && run_train vl_lb_4_3_kvonly_12m \
   --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_V5}" --tokens 12000000 --lora-rank 0 --no-router --no-attnres --no-rel-sink --freeze-sink \
-  --lr 3e-4 --warmup-tokens 600000
+  --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
+  --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
+  --peak-lr 1e-4 --min-lr 1e-5
 
 [[ "$ARM" == "all" || "$ARM" == "4_2_kv" ]] && run_train vl_lb_4_2_kvonly_12m \
   --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_V5}" --tokens 12000000 --lora-rank 0 --no-router --no-attnres --no-rel-sink --freeze-sink \
-  --lr 3e-4 --warmup-tokens 600000
+  --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
+  --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
+  --peak-lr 1e-4 --min-lr 1e-5
 
 [[ "$ARM" == "all" || "$ARM" == "4_2_onpolicy" ]] && run_train vl_lb_4_2_onpolicy_24m \
   --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_ONPOLICY}" --tokens 24000000 --lora-rank 64 --jsd-beta 0.5 \
-  --lr 1e-4 --kv-map-lr-mult 3.0 --warmup-tokens 1200000
+  --data "${DATA_ONPOLICY}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,24 \
+  --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.0 \
+  --peak-lr 1.5e-4 --min-lr 1.5e-5
 
 [[ "$ARM" == "all" || "$ARM" == "4_1" ]] && run_train vl_lb_4_1_24m \
-  --mode loopbridge --cells 4x1 --teacher-passes 4 --pass-pairing tail \
-  --data "${DATA_ONPOLICY}" --tokens 24000000 --lora-rank 64 --jsd-beta 0.5 \
-  --lr 1e-4 --kv-map-lr-mult 3.0 --warmup-tokens 1200000
+  --mode loopbridge --cells 4x1 --teacher-passes 3 --pass-pairing tail \
+  --data "${DATA_V3}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 8,16,24 \
+  --lora-rank 64 --kv-map-layers global --jsd-beta 0.0 \
+  --peak-lr 1.5e-4 --min-lr 1.5e-5
 
 [[ "$ARM" == "all" || "$ARM" == "5_3_kv" ]] && run_train vl_lb_5_3_kvonly_12m \
-  --mode loopbridge --cells 5x3 --teacher-passes 5 --pass-pairing anchored \
-  --data "${DATA_V5}" --tokens 12000000 --lora-rank 0 --no-router --no-attnres --no-rel-sink --freeze-sink \
-  --lr 3e-4 --warmup-tokens 600000
+  --mode loopbridge --cells 5x3 --teacher-passes 4 --pass-pairing anchored \
+  --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
+  --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
+  --peak-lr 1e-4 --min-lr 1e-5
 
 [[ "$ARM" == "all" || "$ARM" == "4_3_onpolicy" ]] && run_train vl_lb_4_3_onpolicy_12m \
   --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_ONPOLICY}" --tokens 12000000 --lora-rank 64 --jsd-beta 0.5 \
-  --lr 1e-4 --kv-map-lr-mult 3.0 --warmup-tokens 600000
+  --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
+  --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.0 \
+  --peak-lr 1.5e-4 --min-lr 1.5e-5
 
 [[ "$ARM" == "all" || "$ARM" == "univ_nosynth" ]] && run_train vl_lb_universal_kvonly_nosynth_18m \
-  --mode loopbridge --cells 3x2,4x2,4x3 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_NOSYNTH}" --tokens 18000000 --lora-rank 0 --no-router --no-attnres --no-rel-sink --freeze-sink \
-  --lr 3e-4 --warmup-tokens 900000
+  --mode loopbridge --cells 4x3,4x2,3x2 --teacher-passes 4 --pass-pairing anchored \
+  --data "${DATA_NOSYNTH}" --planned-tokens 18000000 --stop-tokens 18000000 --save-every-m 6,12,18 \
+  --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
+  --peak-lr 1e-4 --min-lr 1e-5
 
 [[ "$ARM" == "all" || "$ARM" == "3_1" ]] && run_train vl_lb_3_1_24m \
   --mode loopbridge --cells 3x1 --teacher-passes 3 --pass-pairing tail \
-  --data "${DATA_V5}" --tokens 24000000 --lora-rank 64 \
-  --lr 1e-4 --kv-map-lr-mult 3.0 --warmup-tokens 1200000
+  --data "${DATA_V3}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 8,16,24 \
+  --lora-rank 64 --kv-map-layers global --jsd-beta 0.0 \
+  --peak-lr 1.5e-4 --min-lr 1.5e-5

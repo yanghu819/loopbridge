@@ -52,13 +52,17 @@ def items():
             ids = chat_ids(msg)
             yield i, ids, r["answer"], 8192
     elif task == "helmet":
-        for line in list(open("/dev/shm/big-small-ouro/bench-mini/helmet.jsonl"))[start:start + n]:
-            r = json.loads(line)
-            yield r["id"], r["prompt_ids"], r, r["max_new_tokens"]
+        data_root = os.environ.get("OURO_DATA_DIR", "/dev/shm/big-small-ouro")
+        with open(f"{data_root}/bench-mini/helmet.jsonl") as fh:
+            for line in fh.readlines()[start:start + n]:
+                r = json.loads(line)
+                yield r["id"], r["prompt_ids"], r, r["max_new_tokens"]
     else:
-        for line in list(open(f"/dev/shm/big-small-ouro/bench/{task}.jsonl"))[start:start + n]:
-            r = json.loads(line)
-            yield r["id"], r["prompt_ids"], None, 64
+        data_root = os.environ.get("OURO_DATA_DIR", "/dev/shm/big-small-ouro")
+        with open(f"{data_root}/bench/{task}.jsonl") as fh:
+            for line in fh.readlines()[start:start + n]:
+                r = json.loads(line)
+                yield r["id"], r["prompt_ids"], None, 64
 
 
 def score(gold, text):
@@ -107,9 +111,11 @@ with torch.inference_mode(), open(out, "w") as f:
                 break
             if bench_row:
                 started = started or bool(tok.decode([nxt], skip_special_tokens=True).strip())
-                if started and any(u in tok.decode(out_ids, skip_special_tokens=True).lstrip() for u in gold.get("until", [])):
-                    reason = "stop"
-                    break
+                if started:
+                    cur_txt = tok.decode(out_ids, skip_special_tokens=True).lstrip()
+                    if any(u in cur_txt for u in gold.get("until", [])):
+                        reason = "stop"
+                        break
             logits, cache = runner.decode(torch.tensor([[nxt]], device="cuda"), cache)
             nxt = pick(logits)
         torch.cuda.synchronize(); gen = time.perf_counter() - t0

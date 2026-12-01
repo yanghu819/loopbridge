@@ -250,11 +250,12 @@ def cmd_prompts(args) -> None:
         rng.shuffle(ultralong)
         ul_path.write_text("".join(json.dumps(r) + "\n" for r in ultralong))
         ul_lens = sorted(len(r["prefix_ids"]) for r in ultralong)
-        print(
-            f"[v4 prompts] Wrote {len(ultralong)} ultra-long prompts -> {ul_path} "
-            f"(min={ul_lens[0]}, med={ul_lens[len(ul_lens)//2]}, max={ul_lens[-1]})",
-            flush=True,
-        )
+        if ul_lens:
+            print(
+                f"[v4 prompts] Wrote {len(ultralong)} ultra-long prompts -> {ul_path} "
+                f"(min={ul_lens[0]}, med={ul_lens[len(ul_lens)//2]}, max={ul_lens[-1]})",
+                flush=True,
+            )
 
     # 3. Slice prompts_v3.jsonl for (a) On-Policy Student OPD/GKD and (b) Native VarLoop 3/3 Teacher Rollouts
     v3_rows = [json.loads(l) for l in args.prompts_v3.open() if l.strip()]
@@ -624,11 +625,12 @@ def cmd_targeted_v5_prompts(args) -> None:
     rng.shuffle(ultralong)
     ul_path.write_text("".join(json.dumps(r) + "\n" for r in ultralong))
     ul_lens = sorted(len(r["prefix_ids"]) for r in ultralong)
-    print(
-        f"[v5 prompts] Ultra-long: {len(ultralong)} rows ({len(ultralong)-n_graph} recall + {n_graph} graph, "
-        f"min={ul_lens[0]}, med={ul_lens[len(ul_lens)//2]}, max={ul_lens[-1]}) -> {ul_path}",
-        flush=True,
-    )
+    if ul_lens:
+        print(
+            f"[v5 prompts] Ultra-long: {len(ultralong)} rows ({len(ultralong)-n_graph} recall + {n_graph} graph, "
+            f"min={ul_lens[0]}, med={ul_lens[len(ul_lens)//2]}, max={ul_lens[-1]}) -> {ul_path}",
+            flush=True,
+        )
 
     # 2. Hardness-Curated Competitive Coding Prompts (OpenCodeReasoning -> Orig 4/4 on-policy rollouts)
     coding_path = args.output / "prompts_v5_coding.jsonl"

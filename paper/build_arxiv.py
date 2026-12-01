@@ -26,7 +26,7 @@ SUBS = [
 
 
 def main():
-    tex = (SRC / "main.tex").read_text()
+    tex = "\\ifx\\XeTeXrevision\\undefined\\pdfoutput=1\\fi\n" + (SRC / "main.tex").read_text()
     for a, b in SUBS:
         assert a in tex, f"pattern not found in latex/main.tex: {a[:60]}"
         tex = tex.replace(a, b)

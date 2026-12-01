@@ -4,7 +4,7 @@ Parses `paper/latex/main.tex` directly and asserts EVERY SINGLE printed cell acr
 26.4B Inkling-2 tables (Tables 1, 11, 20, 21, 22, 23, 24, 25), Table 17 caption, provenance
 manifest (`inkling/results/provenance.json`), LaTeX figure/table citations, and file provenance
 against committed JSON records. Run with `--with-ouro` to also invoke
-`ouro/scripts/paper_numbers.py compute` for complete 40-page single-command verification.
+`ouro/scripts/paper_numbers.py compute` for complete 41-page single-command verification.
 
 Usage:
   python3 inkling/verify_paper_numbers.py
@@ -156,6 +156,21 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
     ouro_nums = json.loads((REPO_ROOT / "ouro" / "results" / "paper_numbers.json").read_text())
     r80_22 = round(ouro_nums["main"]["D2r80"]["avg"], 1) if "D2r80" in ouro_nums.get("main", {}) else 65.5
     v.check_true("tab17_caption_distilled_r80_22", f"66.2/{r80_22:.1f}" in t17, f"Expected 66.2/{r80_22:.1f} in Table 17 caption")
+
+    # 7. Zero uncited BibTeX entries in references.bib
+    bib_path = TEX_PATH.parent / "references.bib"
+    if bib_path.exists():
+        bib_keys = set(re.findall(r"@\w+\{([^,\s]+)\s*,", bib_path.read_text()))
+        cited_keys: set[str] = set()
+        for m in re.finditer(r"\\cite\w*(?:\[[^\]]*\])*\{([^}]+)\}", tex):
+            for k in m.group(1).split(","):
+                k = k.strip()
+                if k:
+                    cited_keys.add(k)
+        uncited = sorted(bib_keys - cited_keys)
+        v.check_true("bib_no_uncited_entries", len(uncited) == 0, f"Uncited BibTeX entries: {uncited}")
+        missing_bib = sorted(cited_keys - bib_keys)
+        v.check_true("bib_no_missing_entries", len(missing_bib) == 0, f"Cited keys missing from references.bib: {missing_bib}")
 
 
 def verify_table1_and_11(tex: str, v: Verifier) -> None:
@@ -386,6 +401,47 @@ def verify_table_22(tex: str, v: Verifier) -> None:
             nums = _floats(row[1 + ci])
             v.eq(f"tab22:e2e:{spec}:{cname}:tps", nums[0], round(r["agg_e2e_tok_s"], prec))
             v.eq(f"tab22:e2e:{spec}:{cname}:ttft", nums[1], round(r["ttft_mean_ms"]))
+
+    # Moderate Poisson, Saturated Poisson, and KV peak rows (columns 2,3,4,5,7,9 in 0-indexed row)
+    pois_col_map = [
+        (2, "orig_4_4"),
+        (3, "orig_3_3"),
+        (4, "lb_4_3_kvonly_12m"),
+        (5, "orig_2_2"),
+        (7, "lb_4_2_kvonly_12m"),
+        (9, "lb_3_1_24m"),
+    ]
+    sat_data = json.loads((RES_DIR / "poisson_saturated_rebuttal.json").read_text())
+    mod_data = {
+        ak: json.loads((RES_DIR / "systems_rebuttal" / f"poisson_{ak}.json").read_text())["results"]
+        for _, ak in pois_col_map
+    }
+    p_rows = {r[0]: r for r in t22_rows if r[0].startswith(("Poisson ", "Sat.", "KV peak"))}
+    v.eq("tab22_poisson_kv_row_count", len(p_rows), 5)
+    for row_lbl, row in p_rows.items():
+        for col_i, ak in pois_col_map:
+            nums = _floats(row[col_i])
+            if row_lbl.startswith("Poisson 4K"):
+                rec = next(x for x in mod_data[ak] if x["kind"] == "poisson" and x["L"] == 4096)
+                v.eq(f"tab22:pois4k:{ak}:p50", nums[0], r_hu(rec["itl_p50_ms"], 2))
+                v.eq(f"tab22:pois4k:{ak}:p99", nums[1], r_hu(rec["itl_p99_ms"], 1))
+            elif row_lbl.startswith("Poisson 64K"):
+                rec = next(x for x in mod_data[ak] if x["kind"] == "poisson" and x["L"] == 65536)
+                v.eq(f"tab22:pois64k:{ak}:p50", nums[0], r_hu(rec["itl_p50_ms"], 2))
+                v.eq(f"tab22:pois64k:{ak}:p99", nums[1], r_hu(rec["itl_p99_ms"], 2))
+            elif row_lbl.startswith("Sat. 4K"):
+                rec = next(x for x in sat_data[ak]["results"] if x["L"] == 4096)
+                v.eq(f"tab22:sat4k:{ak}:e2e", nums[0], r_hu(rec["agg_e2e_tok_s"], 0))
+                v.eq(f"tab22:sat4k:{ak}:p50", nums[1], r_hu(rec["itl_p50_ms"], 1))
+            elif row_lbl.startswith("Sat. 64K"):
+                rec = next(x for x in sat_data[ak]["results"] if x["L"] == 65536)
+                v.eq(f"tab22:sat64k:{ak}:e2e", nums[0], r_hu(rec["agg_e2e_tok_s"], 0))
+                v.eq(f"tab22:sat64k:{ak}:p50", nums[1], r_hu(rec["itl_p50_ms"], 1))
+            elif row_lbl.startswith("KV peak"):
+                r64 = next(x for x in mod_data[ak] if x["kind"] == "kv_capacity" and x["L"] == 65536)
+                r256 = next(x for x in mod_data[ak] if x["kind"] == "kv_capacity" and x["L"] == 262144)
+                v.eq(f"tab22:kvpeak:{ak}:64k", nums[0], r_hu(r64["peak_kv_usage_frac"] * 100.0, 1))
+                v.eq(f"tab22:kvpeak:{ak}:256k", nums[1], r_hu(r256["peak_kv_usage_frac"] * 100.0, 1))
 
 
 def verify_tables_23_24_25(tex: str, v: Verifier) -> None:

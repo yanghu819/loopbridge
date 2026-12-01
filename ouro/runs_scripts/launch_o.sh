@@ -4,8 +4,7 @@
 # for the answer at any (p, d): KV of a one-loop model). Trains 48M tokens on GPUS (reserved), then queues
 # RULER 4K/8K/16K (O42/O22/O43/O33/O44) and MATH-500 + GSM8K + MMLU (O42/O43) on the dispatcher.
 # NEED GPUs are claimed one by one as they become idle (each is reserved from the dispatcher the moment it is claimed).
-NEED=${1:-4}; M=/dev/shm/big-small-ouro; R=$M/runs; cd $R; N=X26-O-universal
-until [ -f $M/adapter-distill-200m/data/fineweb_train.bin ]; do sleep 60; done
+NEED=${1:-4}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=X26-O-universal
 got=""
 while [ $(echo $got | wc -w) -lt $NEED ]; do
   for g in 0 1 2 3 4 5 6 7; do

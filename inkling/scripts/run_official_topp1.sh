@@ -17,18 +17,37 @@ VLLM_PY="${VLLM_PY:-python3}"
 VLLM_BIN="${VLLM_BIN:-vllm}"
 NGPUS="${NGPUS:-8}"
 SEED="${SEED:-42}"
-MAX_TOKENS_MAP="gpqa_diamond_high:65536,livecodebench_v6_high:65536,mrcr_8n_256k_512k:8192,graphwalks_bfs_256k:65536,longbench_v2_1m:65536"
-BENCHES="gpqa_diamond_high livecodebench_v6_high mrcr_8n_256k_512k graphwalks_bfs_256k longbench_v2_1m"
+MAX_TOKENS_MAP="gpqa_diamond_high=131072,graphwalks_bfs_256k=196608,mrcr_8n_256k_512k=131072"
+BENCHES="gpqa_diamond_high graphwalks_bfs_256k mrcr_8n_256k_512k"
 
 URLS=""
 for ((g=0; g<NGPUS; g++)); do URLS="${URLS} http://127.0.0.1:$((8000+g))"; done
 
-cleanup_servers() { pkill -f "vllm serve" 2>/dev/null || true; sleep 3; }
+SERVER_PIDS=()
+cleanup_servers() {
+  for pid in "${SERVER_PIDS[@]}"; do
+    kill "${pid}" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+  SERVER_PIDS=()
+  sleep 2
+}
 trap cleanup_servers EXIT
 
 wait_ports() {
+  local deadline=$((SECONDS + 600))
   for ((g=0; g<NGPUS; g++)); do
-    until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do sleep 2; done
+    until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do
+      if ! kill -0 "${SERVER_PIDS[$g]}" 2>/dev/null; then
+        echo "ERROR: vLLM server on GPU ${g} exited prematurely; inspect /tmp/vllm_*_${g}.log" >&2
+        exit 1
+      fi
+      if (( SECONDS >= deadline )); then
+        echo "ERROR: timed out waiting for http://127.0.0.1:$((8000+g))/health" >&2
+        exit 1
+      fi
+      sleep 2
+    done
   done
 }
 
@@ -49,6 +68,7 @@ eval_arm() {
         --port $((8000+g)) --max-model-len 1048576 --gpu-memory-utilization 0.94 \
         >/tmp/vllm_${label}_${g}.log 2>&1 &
     fi
+    SERVER_PIDS+=($!)
   done
   wait_ports
   "${VLLM_PY}" -m inkling.eval_vllm \
