@@ -5,7 +5,7 @@
 #   for f in ./data_ms/*.tar.gz; do tar -xzf "$f" -C ./data_ms; done
 # Usage:
 #   MODEL_VL=/path/to/tml-d24-varloop DATA_DIR=./data_ms OUT_DIR=./runs bash inkling/scripts/train_flagship_arms.sh [arm]
-#   arm in: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1
+#   arm in: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 4_1_v8 | 4_2_v7_vonly | 4_3_v8_vonly | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -23,6 +23,7 @@ ARM="${1:-all}"
 for spec in \
   "train-varloop-v5-onpolicy-t4.tar.gz:train_varloop_v5_onpolicy_t4" \
   "train-varloop-v5-nosynth-t4.tar.gz:train_varloop_v5_nosynth_t4" \
+  "train-varloop-v8-hybrid-t4.tar.gz:train_varloop_v8_hybrid_t4" \
   "train-inkling-v3.tar.gz:train_inkling_v3"; do
   arc="${DATA_DIR}/${spec%%:*}"
   dir="${DATA_DIR}/${spec##*:}"
@@ -34,6 +35,7 @@ done
 
 DATA_ONPOLICY="${DATA_DIR}/train_varloop_v5_onpolicy_t4/train.jsonl"
 DATA_NOSYNTH="${DATA_DIR}/train_varloop_v5_nosynth_t4/train.jsonl"
+DATA_HYBRID_V8="${DATA_DIR}/train_varloop_v8_hybrid_t4/train.jsonl"
 DATA_V3="${DATA_DIR}/train_inkling_v3/train.jsonl"
 
 run_train() {
@@ -93,4 +95,22 @@ run_train() {
   --mode loopbridge --cells 3x1 --teacher-passes 3 --pass-pairing tail \
   --data "${DATA_V3}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 8,16,24 \
   --lora-rank 64 --kv-map-layers global --jsd-beta 0.0 \
+  --peak-lr 1.5e-4 --min-lr 1.5e-5
+
+[[ "$ARM" == "all" || "$ARM" == "4_1_v8" ]] && run_train vl_lb_4_1_v8_hybrid_jsd03 \
+  --mode loopbridge --cells 4x1 --teacher-passes 4 --pass-pairing tail \
+  --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 16,24 \
+  --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.30 \
+  --peak-lr 1.5e-4 --min-lr 1.5e-5
+
+[[ "$ARM" == "all" || "$ARM" == "4_2_v7_vonly" ]] && run_train vl_lb_4_2_v7_vonly_fkl \
+  --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
+  --data "${DATA_ONPOLICY}" --planned-tokens 32000000 --stop-tokens 32000000 --save-every-m 24,32 \
+  --lora-rank 128 --kv-map-layers global --freeze-key-maps --freeze-sink --jsd-beta 0.0 \
+  --peak-lr 1.5e-4 --min-lr 1.5e-5
+
+[[ "$ARM" == "all" || "$ARM" == "4_3_v8_vonly" ]] && run_train vl_lb_4_3_v8_vonly_fkl \
+  --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
+  --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,16,24 \
+  --lora-rank 128 --kv-map-layers global --freeze-key-maps --freeze-sink --jsd-beta 0.0 \
   --peak-lr 1.5e-4 --min-lr 1.5e-5

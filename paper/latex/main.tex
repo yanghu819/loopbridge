@@ -62,15 +62,15 @@ agents, we add \emph{Dual-View Shadow Automatic Prefix Caching (APC)} in single-
 (0.00\% hit-rate loss on fixed 5-turn sessions; 94--96\% live agentic APC). Across 26.4B \texttt{Inkling-2}
 (\texttt{TML-d24-varloop}) and dense 1.4B--2.6B Ouro, LoopBridge pushes the accuracy--speed Pareto frontier well above
 symmetric decoding at $n{\le}2$. On official uncapped \texttt{top\_p=1.0} single-turn tasks (GPQA, GraphWalks~256K,
-MRCR~512K; avg@4), 4/1 (+LoRA) lifts the 3-task average by $+11.1^\ast$ (all 3/3 significant) at $2.72\times$ isolated
+MRCR~512K; avg@4), 4/1 (+LoRA) lifts the 3-task average by $+16.1^\ast$ ($+29.8^\ast$ GraphWalks, $+15.3^\ast$ MRCR) at $2.72\times$ isolated
 128K $B{=}4$ decode speed (vs.\ $2.68\times$ native 1/1), and 4/2 (+LoRA) lifts it by $+5.3^\ast$ ($+8.7^\ast$ MRCR,
 $+5.2^\ast$ GraphWalks) at $1.73\times$ (vs.\ $1.72\times$ native 2/2); on Ouro-2.6B, 4/1 gains $+14.0$ ($4.1\times$)
 and 4/2 gains $+5.4$ ($2.1\times$). On multi-turn agents at $n{\ge}2$, the 0.02\% frozen-decoder KV bridge ($r{=}0$, zero
-weight edits) alone suffices: on BrowseComp-Plus (avg@2, 16,600 episodes), 4/1 (+LoRA) jumps $+11.6^\ast$ ($p{<}10^{-4}$)
-at $2.72\times$ of 4/4 ($-53\%$ compute per solved task), $r{=}0$ 4/2 beats 2/2 by $+3.3^\ast$ ($p{=}0.0044$) at
+weight edits) alone suffices: on BrowseComp-Plus (avg@2, 16,600 episodes), 4/1 (+LoRA) jumps $+12.4^\ast$ ($p{<}10^{-4}$)
+at $2.66\times$ of 4/4 ($-53\%$ compute per solved task), $r{=}0$ 4/2 beats 2/2 by $+3.3^\ast$ ($p{=}0.0044$) at
 $2.02\times$ (tying LoRA 4/2, $p{=}0.90$), and $r{=}0$ 4/3 matches saturated 3/3 (48.7\% vs.\ 48.4\%); on external
-\texttt{Qwen3-235B} $\tau^2$-bench (avg@4, 13,344 episodes), 4/1 (+LoRA) gains $+11.2^\ast$ ($p{<}10^{-4}$,
-$1.69\times$), $r{=}0$ 4/2 gains $+3.1$ ($p{=}0.061$, $1.63\times$, $-37\%$ cost/solved), and $r{=}0$ 4/3 matches full
+\texttt{Qwen3-235B} $\tau^2$-bench (avg@4, 13,344 episodes), 4/1 (+LoRA) gains $+10.2^\ast$ ($p{<}10^{-4}$,
+$1.64\times$), $r{=}0$ 4/2 gains $+3.1$ ($p{=}0.061$, $1.63\times$, $-37\%$ cost/solved), and $r{=}0$ 4/3 matches full
 4/4 (75.4\% vs.\ 74.7\%, $p{=}0.75$) at $1.30\times$.
 \end{abstract}
 
@@ -86,7 +86,7 @@ vs.\ Original~4/4 at 71.9\%, $1.0\times$; LoopBridge reaches $4.1\times$ tok/s [
 [$2.0\times$ wall] at 4/2; $n{=}3$ saturates near 4/4, full grid in Figure~\ref{fig:grid}, Table~\ref{tab:alignedcells}):
 $m{=}4$ adds $+14.0$ at $n{=}1$ and $+5.4$ at $n{=}2$. (b)~26.4B \texttt{TML-d24-varloop} (\texttt{top\_p=1.0} avg@4:
 GPQA, GraphWalks~256K, MRCR~512K) vs.\ isolated 128K $B{=}4$ decode speedup: 4/2 (+LoRA) gains $+5.3^\ast$ at
-$1.73\times$ (vs.\ $1.72\times$ native) and 4/1 (+LoRA) gains $+11.1^\ast$ at $2.72\times$ (vs.\ $2.68\times$ native).}
+$1.73\times$ (vs.\ $1.72\times$ native) and 4/1 (+LoRA) gains $+16.1^\ast$ at $2.72\times$ (vs.\ $2.68\times$ native).}
 \label{fig:teaser}
 \end{figure}
 
@@ -139,15 +139,15 @@ Across 26.4B Inkling-2, 1.4B--2.6B Ouro, and Lev decision models, our main resul
 \begin{itemize}
 \item \textbf{26.4B Single-Turn Pareto Shift:} On Thinking Machines' official uncapped \texttt{top\_p=1.0} avg@4 suite
 ($+0.06$~pp mean signed gap to 15 official $n{\ge}2$ scores), \textbf{LB~4/1 (+LoRA)} lifts the 3-task average by
-\textbf{$+11.1^\ast$} (all 3/3 significant) at $2.72\times$ isolated 128K $B{=}4$ decode speed, and \textbf{LB~4/2
+\textbf{$+16.1^\ast$} ($+29.8^\ast$ GraphWalks, $+15.3^\ast$ MRCR) at $2.72\times$ isolated 128K $B{=}4$ decode speed, and \textbf{LB~4/2
 (+LoRA)} lifts it by \textbf{$+5.3^\ast$} ($+5.2^\ast$ GraphWalks, $+8.7^\ast$ MRCR) at $1.73\times$; native 3/3
-already saturates at 97\% of 4/4 and $m{=}5$ degrades, establishing $n{\le}2, m{=}4$ as the clear operating regime.
+already saturates at 97\% of 4/4, establishing $n{\le}2, m{=}4$ as the clear single-turn operating regime.
 \item \textbf{Full-Scale Multi-Turn Agents (29,944 episodes):} With single-GPU vLLM Dual-View Shadow APC (94--96\% APC),
 LoopBridge shifts the agent Pareto frontier on \textbf{BrowseComp-Plus avg@2} (16,600 episodes, \texttt{Qwen3-32B-FP8}
-blind judge: \textbf{4/1 (+LoRA)} $+11.6^\ast$ at $2.72\times$ [$-53\%$ compute/solved], $r{=}0$ \textbf{4/2}
+blind judge: \textbf{4/1 (+LoRA)} $+12.4^\ast$ at $2.66\times$ [$-53\%$ compute/solved], $r{=}0$ \textbf{4/2}
 $+3.3^\ast$ at $2.02\times$ [tying LoRA 4/2 at 44.0\%, $p{=}0.90$], $r{=}0$ \textbf{4/3} 98.5\% of 4/4 at $1.35\times$)
-and external \textbf{\texttt{Qwen3-235B} $\tau^2$-bench avg@4} (13,344 episodes: \textbf{4/1 (+LoRA)} $+11.2^\ast$ at
-$1.69\times$, $r{=}0$ \textbf{4/2} $+3.1$ [$p{=}0.061$] at $1.63\times$ [$-37\%$ compute/solved], $r{=}0$ \textbf{4/3}
+and external \textbf{\texttt{Qwen3-235B} $\tau^2$-bench avg@4} (13,344 episodes: \textbf{4/1 (+LoRA)} $+10.2^\ast$ at
+$1.64\times$, $r{=}0$ \textbf{4/2} $+3.1$ [$p{=}0.061$] at $1.63\times$ [$-37\%$ compute/solved], $r{=}0$ \textbf{4/3}
 \textbf{75.4\%}, matching 4/4 [74.7\%, $p{=}0.75$] at $1.30\times$).
 \item \textbf{Real 1$\times$B300 Speed \& $10\times$ Scale Transfer:} Isolated single-GPU (1$\times$B300) vLLM servers
 confirm $<1\%$ decode/LoRA overhead (1.21--$2.17\times$ end-to-end [E2E] wall-clock speedup), exact 78.8--79.4\% APC
@@ -294,8 +294,8 @@ resamples, seed~0). Tied knowledge distillation (KD) controls, causal factorials
 (avg@4; $^\ast$95\% clustered CI excludes zero vs.\ equal-$n$ Original; dotted: Original~4/4).
 (a)~\emph{$n{=}2$ ($1.73\times$ isolated 128K $B{=}4$ decode):} $r{=}0$ KV bridge lifts GPQA $+2.4^\ast$ ($+2.2$ avg),
 while merged LoRA lifts GraphWalks $+5.2^\ast$ and MRCR~512K $+8.7^\ast$ ($+5.3^\ast$ avg; GPQA 80.2\% ties $r{=}0$).
-(b)~\emph{$n{=}1$ ($2.72\times$):} LB~4/1 (+LoRA) beats 1/1 on all 3 tasks ($+4.5^\ast$ GPQA, $+18.2^\ast$ GraphWalks,
-$+10.4^\ast$ MRCR; $+11.1^\ast$ avg).}
+(b)~\emph{$n{=}1$ ($2.72\times$):} LB~4/1 (+LoRA) beats 1/1 across all 3 tasks ($+3.2$ GPQA [$p{=}0.071$], $+29.8^\ast$ GraphWalks,
+$+15.3^\ast$ MRCR; $+16.1^\ast$ avg).}
 \label{fig:inkling_main}
 \end{figure*}
 
@@ -321,9 +321,9 @@ above symmetric decoding at $n{\le}2$ (Figures~\ref{fig:teaser}b and~\ref{fig:in
 Table~\ref{tab:inkling_pareto}):
 \begin{itemize}
 \item \textbf{Large gains at $n{=}1$ ($2.72\times$ isolated 128K $B{=}4$ decode):} \textbf{LB~4/1 (+LoRA)} beats
-Original~1/1 significantly on all 3 tasks: GPQA $+4.55^\ast$ ($p{=}0.0036$, 69.6\%$\to$74.1\%), GraphWalks~256K
-$+18.24^\ast$ ($p{<}10^{-4}$, 20.2\%$\to$38.4\%), and MRCR~512K $+10.38^\ast$ ($p{<}10^{-4}$, 21.5\%$\to$31.9\%),
-lifting the 3-task average from 37.1\% to \textbf{48.2\%} (\textbf{$+11.1^\ast$}; LB~3/1: 49.1\%, $+12.0^\ast$). Both
+Original~1/1 across all 3 tasks: GPQA $+3.16$ ($p{=}0.071$, 69.6\%$\to$72.7\%), GraphWalks~256K
+$+29.76^\ast$ ($p{<}10^{-4}$, 20.2\%$\to$50.0\%), and MRCR~512K $+15.26^\ast$ ($p{<}10^{-4}$, 21.5\%$\to$36.8\%),
+lifting the 3-task average from 37.1\% to \textbf{53.2\%} (\textbf{$+16.1^\ast$}; outperforming LB~3/1 at 49.1\%, $+12.0^\ast$). Both
 match native 1-loop decode ($2.71$--$2.72\times$ vs.\ $2.68\times$ at 128K $B{=}4$; $2.76\times$ vs.\ $2.76\times$ at
 256K $B{=}2$; Table~\ref{tab:vllm_speed}).
 \item \textbf{Strong gains at $n{=}2$ ($1.73\times$ isolated 128K $B{=}4$ decode):} The 0.017\% frozen-decoder KV bridge
@@ -334,18 +334,21 @@ $+2.40^\ast$, $p{=}0.026$). Adding merged on-policy decode LoRA (\textbf{LB~4/2}
 $r{=}0$). Sweeping MRCR~v2 from 16K to 512K (Figure~\ref{fig:mrcr_decay}, Appendix~\ref{app:inkling}) confirms that
 deep prefill flattens long-context decay: LB~4/2 holds 92.4--98.0\% through 256K (0.0\% trunc., extending $\ge$90\%
 capacity $2\times$ over 2/2's 87.5\%), while LB~4/1 extends $n{=}1$ effective context $4\times$ (74.9\% at 64K--128K
-vs.\ 1/1's 71.6\% at 16K--32K, $+21.9^\ast$ at 64K--128K). On GPQA test-time scaling (Figure~\ref{fig:gpqa_tts},
-Appendix~\ref{app:inkling}), LB~4/2 (+LoRA) converts faster decode into parallel votes on 1$\times$B300: Maj@3 reaches
-\textbf{82.0\%} in 37~s (beating 4/4 Maj@1's 81.9\% in 38~s) and Maj@8 hits \textbf{83.8\%} in 57~s (matching 4/4 Maj@4
-in 72~s, whereas 2/2 stalls at 81.3\%, $-2.5^\ast$).
+vs.\ 1/1's 71.6\% at 16K--32K, $+21.9^\ast$ at 64K--128K). Under parallel test-time scaling (Figure~\ref{fig:tts_pareto}),
+LoopBridge turns faster decode into higher ceilings: on GPQA, LB~4/2 Maj@3 hits \textbf{82.0\%} in 37~s (beating 4/4
+Maj@1 in 38~s) and Maj@8 hits \textbf{83.8\%} in 57~s (matching 4/4 Maj@4 in 72~s; 2/2 stalls at 81.3\%); on
+BrowseComp-Plus ($N{=}830$, \texttt{SymConf@}$k$), $r{=}0$ LB~4/2 @4 hits \textbf{58.4\%} (beating 4/4 @2's 57.5\% in
+less GPU time and $1.71\times$ faster wall, $+3.1^\ast$ vs.\ 2/2 @4) and LB~4/3 @4 hits \textbf{61.2\%} in 112~s
+($+3.7^\ast$ vs.\ 4/4 @2).
 \item \textbf{Operating regime boundary ($n{\le}2$ sweet spot vs.\ $n{=}3$ saturation and $m{=}5$):} Across both
 Ouro-2.6B (3/3: 70.8 vs.\ 4/4: 71.9) and \texttt{TML-d24-varloop} (post-trained at $m{=}3$; 3/3: 78.6\% vs.\ 4/4:
 81.1\%), native 3/3 already reaches 97--99\% of 4/4, leaving only 1--2.5~pp headroom. LoopBridge's sweet spot is
 therefore $n{\le}2$ ($1.7$--$4.1\times$ speed), whereas at $n{=}3$ ($1.27\times$) serving can bypass the adapter on
 single-turn long-context: $r{=}0$ \textbf{LB~4/3} matches 4/4 on GPQA (82.6\%) and 3/3 on GraphWalks (62.4\%), but
-$\le 52$K KV training drifts 512K NoPE keys (84.6\% vs.\ 90.1\%, $-5.58^\ast$; LoRA 4/3: 82.2\%), confirmed by
-zero-parameter \textbf{TF~4/3 Anchored} recovering 88.7\% MRCR (83.7\% GPQA, 63.0\% GW; 78.4\% avg matching 3/3,
-$p{\ge}0.46$; Table~\ref{tab:official_align}). Pushing $m{=}5$ hurts both 5/5 and 5/3, making $m{=}4$ optimal.
+$\le 52$K KV training drifts 512K NoPE keys (84.6\% vs.\ 90.1\%, $-5.58^\ast$; LoRA 4/3: 82.2\%), confirmed by freezing
+$M^K$ (V-only 4/3: 86.9\% MRCR [$p{=}0.105$], 64.0\% GW, 81.9\% GPQA) and zero-parameter \textbf{TF~4/3 Anchored}
+(88.7\% MRCR, 83.7\% GPQA, 63.0\% GW; 78.4\% avg matching 3/3, $p{\ge}0.46$; Table~\ref{tab:official_align}). Trained $m{=}5$
+hurts 5/5 and 5/3 (zero-param anchored $m{=}4{\to}6$ scout: Table~\ref{tab:browsecomp}b), making $m{=}4$ optimal.
 Fixed-depth \texttt{Inkling-2-Mini} rescue ($2.2\%\to 57.7\%$) and tied-KD controls appear in Appendix~\ref{app:inkling}.
 \end{itemize}
 
@@ -356,15 +359,16 @@ Fixed-depth \texttt{Inkling-2-Mini} rescue ($2.2\%\to 57.7\%$) and tied-KD contr
 \texttt{TML-d24-varloop}} (up/right = better/faster; $^\ast$95\% clustered CI excludes zero vs.\ equal-$n$ Original;
 baselines strictly monotonic).
 (a)~\emph{BrowseComp-Plus avg@2 (16,600 eps, \texttt{Qwen3-32B-FP8} judge, 94--96\% APC):} 4/1 (+LoRA) gains
-$+11.6^\ast$ ($p{<}10^{-4}$) at $2.72\times$ of 4/4 (faster than 1/1), and $r{=}0$ 4/2 gains $+3.3^\ast$ ($p{=}0.0044$)
+$+12.4^\ast$ ($p{<}10^{-4}$) at $2.66\times$ of 4/4 (faster than 1/1), and $r{=}0$ 4/2 gains $+3.3^\ast$ ($p{=}0.0044$)
 at $2.02\times$ (tying LoRA 4/2 at 44.0\%, $p{=}0.90$); native 3/3 hits 98.0\% of 4/4, so 4/3 matches 3/3 (48.7\%,
 Table~\ref{tab:inkling_pareto}).
 (b)~\emph{External \texttt{Qwen3-235B} $\tau^2$-bench avg@4 (13,344 eps, 0 errors/trunc., 96\% APC):} 4/1 (+LoRA) gains
-$+11.2^\ast$ ($p{<}10^{-4}, 1.69\times$; $n{=}1$ emits ${\sim}18\%$ more tokens), $r{=}0$ 4/2 gains $+3.1$ ($p{=}0.061$,
+$+10.2^\ast$ ($p{<}10^{-4}, 1.64\times$; $n{=}1$ emits ${\sim}18\%$ more tokens), $r{=}0$ 4/2 gains $+3.1$ ($p{=}0.061$,
 $1.63\times$), and $r{=}0$ 4/3 hits \textbf{75.4\%}, matching 4/4 (74.7\%, $p{=}0.75$) at $1.30\times$.
-(c)~\emph{KV-bound 64K hardware serving Pareto ($B{=}1{\to}8$, 1$\times$B300):} $r{=}0$ LB~4/2 overlaps Original~2/2 to
-$<0.5\%$ (1,358 vs.\ 1,351~tok/s/GPU at 170~tok/s/user, $1.72\times$ 4/4), and LB~4/1 shifts both GPU throughput and
-user interactivity \textbf{$2.68\times$} (2,118~tok/s at 265~tok/s/user; 4K $B{=}1{\to}64$ \& $\le$80~GiB H100 check in
+(c)~\emph{Iso-quality 64K hardware serving Pareto ($B{=}1{\to}8$, 1$\times$B300):} Original~2/2 fails both quality SLAs
+($\tau^2$ 70.0\%, 256K MRCR 87.5\%), leaving $r{=}0$ LB~4/2 (73.0\% / 92.6\%) as the unique SLA-compliant curve on the
+$n{=}2$ frontier (\textbf{1,358~tok/s/GPU at 170~tok/s/user}, $+72\%$ on both axes vs.\ 4/4), while LB~4/1 pushes both
+axes \textbf{$2.68\times$} (2,118~tok/s at 265~tok/s/user; 4K $B{=}1{\to}64$ \& $\le$80~GiB H100 check in
 Figure~\ref{fig:hw_pareto}).}
 \label{fig:multiturn}
 \end{figure*}
@@ -391,9 +395,9 @@ Original (official native) & 2/2 & 78.3 & 55.5 & 68.2 & 67.3 [1.72$\times$] & 40
 \midrule
 Original (official native) & 1/1 & 69.6 & 20.2 & 21.5 & 37.1 [2.68$\times$] & 27.1 & 42.0 & 2.49$\times$ & 50.5 & \textbf{7.8} [\textbf{1.76$\times$}] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge (+merged LoRA)} & 4/1 & \textbf{74.1}$^\ast$ & 38.4$^\ast$ & 31.9$^\ast$ & 48.2$^\ast$ [\textbf{2.72$\times$}] & \textbf{38.7}$^\ast$ & \textbf{38.4} & \textbf{2.72$\times$} & \textbf{61.6}$^\ast$ & 8.1 [1.69$\times$] \\
+\textbf{LoopBridge (+merged LoRA)} & 4/1 & \textbf{72.7} & \textbf{50.0}$^\ast$ & \textbf{36.8}$^\ast$ & \textbf{53.2}$^\ast$ [\textbf{2.72$\times$}] & \textbf{39.5}$^\ast$ & \textbf{39.3} & \textbf{2.66$\times$} & \textbf{60.6}$^\ast$ & 8.4 [1.64$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge (+merged LoRA)} & 3/1 & 71.1 & \textbf{42.8}$^\ast$ & \textbf{33.4}$^\ast$ & \textbf{49.1}$^\ast$ [2.71$\times$] & \textbf{38.7}$^\ast$ & 40.6 & 2.58$\times$ & 60.4$^\ast$ & 8.2 [1.68$\times$] \\
+\textbf{LoopBridge (+merged LoRA)} & 3/1 & 71.1 & 42.8$^\ast$ & 33.4$^\ast$ & 49.1$^\ast$ [2.71$\times$] & 38.7$^\ast$ & 40.6 & 2.58$\times$ & 60.4$^\ast$ & 8.2 [1.68$\times$] \\
 \midrule
 \multicolumn{11}{@{}l}{\emph{External Anchors:} \texttt{Inkling-2-Mini} 3/3 hits \textbf{52.5\%} on BrowseComp-Plus avg@2 (published o3 BM25 \textbf{49.3\%}, GPT-4.1 14.6\%, GPT-5 55.9\%).} \\
 \bottomrule
@@ -439,9 +443,9 @@ Across 100K-doc BM25 search episodes ($830{\times}2$ seeds = 1,660 episodes/arm 
 3/3 (48.43\% in 76.4~s) $<$ 4/4 (49.40\% in 104.6~s; Mini~3/3 hits 52.47\% vs.\ published o3 BM25 49.3\%). With
 Dual-View Shadow APC:
 \begin{itemize}
-\item \textbf{$n{=}1$:} \textbf{LB~4/1 (+LoRA)} hits \textbf{38.67\%} in \textbf{38.4~s} (\textbf{$2.72\times$} of
-4/4), gaining \textbf{$+11.63^\ast$} ($p{<}10^{-4}$) while running faster than Original~1/1 (42.0~s), tying
-\textbf{LB~3/1} (38.73\% in 40.6~s, $p{=}0.97$).
+\item \textbf{$n{=}1$:} \textbf{LB~4/1 (+LoRA)} hits \textbf{39.46\%} in \textbf{39.3~s} (\textbf{$2.66\times$} of
+4/4), gaining \textbf{$+12.41^\ast$} ($p{<}10^{-4}$) while running faster than Original~1/1 (42.0~s) and edging
+\textbf{LB~3/1} (38.73\% in 40.6~s, $p{=}0.56$).
 \item \textbf{$n{=}2$:} $r{=}0$ \textbf{LB~4/2} reaches \textbf{43.86\%} in \textbf{51.7~s} (\textbf{$2.02\times$} of
 4/4), beating Original~2/2 by \textbf{$+3.31^\ast$} ($p{=}0.0044$) at faster wall time (51.7 vs.\ 53.5~s) and tying
 66.8M-param LoRA 4/2 (44.04\% in 52.2~s, $+3.49^\ast$ vs.\ 2/2, $p{=}0.90$ vs.\ $r{=}0$).
@@ -453,8 +457,8 @@ matches 3/3 (48.67\% in 77.7~s, $+0.24$, 98.5\% of 4/4, $p{=}0.544$), mirroring 
 Scored by an independent \texttt{Qwen3-235B} user simulator and NL judge ($278{\times}4$ episodes/arm,
 Figure~\ref{fig:multiturn}b, Table~\ref{tab:tau2}), native baselines again rise strictly: 1/1 (50.45\% in 7.79~s) $<$
 2/2 (69.96\% in 8.32~s) $<$ 3/3 (73.65\% in 10.66~s) $<$ 4/4 (74.73\% in 13.73~s). LoopBridge improves on Original at
-every depth: \textbf{LB~4/1 (+LoRA)} gains \textbf{$+11.15^\ast$} over 1/1 (61.60\% in 8.11~s, $p{<}10^{-4}$,
-$1.69\times$; $n{=}1$ emits ${\sim}18\%$ more tokens than $n{=}2$, narrowing latency savings; LB~3/1 60.43\%,
+every depth: \textbf{LB~4/1 (+LoRA)} gains \textbf{$+10.16^\ast$} over 1/1 (60.61\% in 8.35~s, $p{<}10^{-4}$,
+$1.64\times$; $n{=}1$ emits ${\sim}18\%$ more tokens than $n{=}2$, narrowing latency savings; LB~3/1 60.43\%,
 $+9.98^\ast$), $r{=}0$ \textbf{LB~4/2} gains \textbf{$+3.06$} over 2/2 (73.02\% in 8.43~s, $p{=}0.061$, up on all 3
 domains, 97.7\% of 4/4 at $1.63\times$), and $r{=}0$ \textbf{LB~4/3} reaches \textbf{75.36\%} in \textbf{10.56~s},
 matching full Original~4/4 ($+0.63$, $p{=}0.75$) at $1.30\times$ speed. On these short-turn tool dialogs ($10$--12\%
@@ -462,8 +466,8 @@ visible output tokens), $r{=}0$ 4/2 matches merged LoRA 4/2 (73.02\% vs.\ 71.85\
 weights. Measured in \emph{expected LLM-seconds per solved task} (mean latency / solve rate;
 Figure~\ref{fig:cost_per_solved}, Appendix~\ref{app:multiturn}), naive symmetric compression backfires---Original~1/1
 costs $+18\%$ more per solved task than 2/2 on BrowseComp-Plus (155 vs.\ 132~s) and $+30\%$ more on $\tau^2$-bench
-(15.4 vs.\ 11.9~s)---whereas LoopBridge cuts cost-to-solve vs.\ 4/4 by \textbf{53\%} on BrowseComp-Plus (LB~4/1: 99 vs.\
-212~s; LB~4/2: 118~s, $-44\%$) and \textbf{37\%} on $\tau^2$-bench (LB~4/2: 11.5 vs.\ 18.4~s, beating 4/1's 13.2~s).
+(15.4 vs.\ 11.9~s)---whereas LoopBridge cuts cost-to-solve vs.\ 4/4 by \textbf{53\%} on BrowseComp-Plus (LB~4/1: 100 vs.\
+212~s; LB~4/2: 118~s, $-44\%$) and \textbf{37\%} on $\tau^2$-bench (LB~4/2: 11.5 vs.\ 18.4~s, beating 4/1's 13.8~s).
 
 \paragraph{Isolated single-GPU (1$\times$B300) live vLLM systems.}
 Across an isolated 8-GPU matrix (Table~\ref{tab:mt_systems}) and concurrency sweeps ($B{=}1{\to}64$ at 4K,
@@ -493,25 +497,23 @@ for exact Original scores).
 \paragraph{Depth saturation, batched serving, and transfer.}
 \label{sec:others}
 With fixed weights, raising $m$ ($1{\to}4$) adds $+10.7{\pm}0.5$ (3 seeds) and peaks within $m\in[2,5]$ before drifting
-past $m{=}4$ (16/16 defined seed-1 settings out of 18, 13/14 across all seeds; Figure~\ref{fig:depthfull}, Appendix~\ref{app:plateau}). On
+past $m{=}4$ (16/16 seed-1 settings, 13/14 across seeds; Figure~\ref{fig:depthfull}, Appendix~\ref{app:plateau}). On
 800 timed CoT requests (Appendices~\ref{app:time}, \ref{app:serve}), folded maps keep native decode speed (27.7 vs.\
-28.3~\mbox{tok/s} at $n{=}1$, $4.1\times$ 4/4; 14.3 at 4/2, $2.1\times$ 4/4), scoring 45.0 ($+17.2^\ast$ vs.\ 1/1,
-$+10.5^\ast$ vs.\ a time-matched mix; $+18.5^\ast$ at $B{=}32$; Figure~\ref{fig:batched}). On Ouro-2.6B-Thinking GSM8K
-(1,319 items), batched 4/2 matches 4/4 (94.6 vs.\ 94.2--94.3) in $0.47$--$0.57\times$ time (Figure~\ref{fig:tbatched}).
-Gains carry over to Ouro-1.4B~4/1 (44.5 vs.\ 34.7; Table~\ref{tab:main14}), Thinking~4/2 (within 0.8 of 4/4 on seed~1
-[$1.1{\pm}0.3$ over 3 seeds], $+15$ HELMET; Table~\ref{tab:think}), and Lev decision models~\citep{lev} ($m{>}n$ wins
-all 13 pairs up to $+7.5^\ast$, $m{<}n$ hurts all 13; Table~\ref{tab:lev}). Full tied-KD controls, KV-bridge ablations
-($-14.9$ RULER-16K without maps), and one-cache memory savings ($n\times$ smaller KV) appear in
-Appendix~\ref{app:variants} (Tables~\ref{tab:ouro_controls}--\ref{tab:ablate}).
+28.3~\mbox{tok/s} at $n{=}1$, $4.1\times$ 4/4; 14.3 at 4/2, $2.1\times$), scoring 45.0 ($+17.2^\ast$ vs.\ 1/1,
+$+10.5^\ast$ vs.\ time-matched mix; $+18.5^\ast$ at $B{=}32$; Figure~\ref{fig:batched}). On Thinking GSM8K (1,319
+items), batched 4/2 matches 4/4 (94.6 vs.\ 94.2--94.3) in $0.47$--$0.57\times$ time (Figure~\ref{fig:tbatched}). Gains
+transfer to Ouro-1.4B~4/1 (44.5 vs.\ 34.7; Table~\ref{tab:main14}), Thinking~4/2 (within 0.8 of 4/4 [$1.1{\pm}0.3$, 3
+seeds], $+15$ HELMET; Table~\ref{tab:think}), and Lev~\citep{lev} ($m{>}n$ wins all 13 pairs up to $+7.5^\ast$, $m{<}n$
+hurts all 13; Table~\ref{tab:lev}). Tied-KD controls, KV ablations ($-14.9$ RULER-16K without maps), and one-cache KV
+($n\times$ smaller) appear in Tables~\ref{tab:ouro_controls}--\ref{tab:ablate}.
 
 \section{Conclusion}
 
-Should prefill and decode loop equally? No. Prompt prefill runs in parallel and costs very little, while sequential
-decode takes almost all serving time. Untying them exposes a representation gap, which LoopBridge closes at zero
-per-token decode cost via a one-shot prompt KV bridge---strong alone at $r{=}0$ on variable-depth MoE agents---plus
-statically merged decode LoRA where decode weights also need tuning. Paired with single-GPU Dual-View Shadow APC,
-asymmetric loop inference moves the accuracy--speed Pareto frontier across dense, sparse-MoE, Thinking, decision, and
-multi-turn agent models.
+Should prefill and decode loop equally? No. Prompt prefill runs in parallel at tiny cost, while sequential decode
+dominates serving time. Untying them exposes a representation gap that LoopBridge closes at zero per-token decode cost
+via a one-shot prompt KV bridge---sufficient alone at $r{=}0$ on MoE agents---plus merged decode LoRA when needed. With
+single-GPU Dual-View Shadow APC, asymmetric looping advances the accuracy--speed Pareto frontier across dense,
+sparse-MoE, Thinking, decision, and multi-turn agents.
 
 \section*{Limitations}
 \label{sec:limits}
@@ -540,8 +542,8 @@ freeing are implemented.
 \appendix
 \renewcommand{\dblfloatpagefraction}{0.65}\renewcommand{\floatpagefraction}{0.65}
 
-\paragraph{Guide to the appendix.} Appendix~\ref{app:time} gives per-request times behind Figures~\ref{fig:time}
-and~\ref{fig:batched}, Appendices~\ref{app:plateau} and~\ref{app:depth14} the depth sweeps (Figure~\ref{fig:depthfull}),
+\paragraph{Guide to the appendix.} Appendix~\ref{app:time} gives per-request times behind Table~\ref{tab:time}
+and Figure~\ref{fig:batched}, Appendices~\ref{app:plateau} and~\ref{app:depth14} the depth sweeps (Figure~\ref{fig:depthfull}),
 and Appendix~\ref{app:extended} per-domain $(m,n)$ charts (Figure~\ref{fig:grid}) and every cell (Table~\ref{tab:alignedcells})
 plus Thinking and decision-model results. Appendix~\ref{app:method} gives method details, Appendix~\ref{app:related} extended related
 work, and Appendices~\ref{app:training} and~\ref{app:eval} training and evaluation details.
@@ -568,7 +570,7 @@ Figures~\ref{fig:batched} (B=8, 32), \ref{fig:tbatched}; Tables~\ref{tab:batched
 \addlinespace[4pt]
 Tables~\ref{tab:ablate}b, \ref{tab:models}; last row of Table~\ref{tab:ablate}a; Appendix~\ref{app:serve} (8K decode) \& \ref{app:variants} (key maps) & one shared cache & accuracy; decode microbenchmark \\
 \addlinespace[4pt]
-Figure~\ref{fig:teaser}b; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}, \ref{fig:inkling_controls}, \ref{fig:hw_pareto}, \ref{fig:mrcr_decay}, \ref{fig:gpqa_tts}; Tables~\ref{tab:inkling_pareto}, \ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & unified official \texttt{top\_p=1.0} avg@4 + 5-bench controls + MRCR decay + GPQA test-time scaling; 1$\times$B300 \& $\le$80~GiB live timing \\
+Figure~\ref{fig:teaser}b; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}, \ref{fig:inkling_controls}, \ref{fig:hw_pareto}, \ref{fig:mrcr_decay}, \ref{fig:tts_pareto}; Tables~\ref{tab:inkling_pareto}, \ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & unified official \texttt{top\_p=1.0} avg@4 + 5-bench controls + MRCR decay + parallel test-time scaling (GPQA Maj@8, BrowseComp-Plus Conf@4); 1$\times$B300 \& $\le$80~GiB live timing \\
 \addlinespace[4pt]
 Figures~\ref{fig:multiturn}, \ref{fig:cost_per_solved}; Tables~\ref{tab:inkling_pareto}, \ref{tab:browsecomp}--\ref{tab:mt_systems} (Appendix~\ref{app:multiturn}) & Day-0 vLLM Policy~I-exact (Global-3 Dual-View Shadow KV + APC) & BrowseComp-Plus avg@2 (16,600 eps); external \texttt{Qwen3-235B} $\tau^2$-bench avg@4 (13,344 eps); 1$\times$B300 live hero matrix \\
 \addlinespace[4pt]
@@ -583,16 +585,7 @@ same function (Section~\ref{sec:method}). One-cache LoopBridge is a separately t
 \section{Per-Request Time}
 \label{app:time}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{../figs/fig_time.pdf}
-\caption{\textbf{At batch 1, prefill takes almost no time.} Share of summed wall time across 200 requests per task spent
-reading the prompt (prefill, dark) vs.\ writing the answer (decode, light) on Ouro-2.6B (1$\times$B300, batch~1),
-comparing Original~1/1 (grey: 0.4--2.6\%) and LoopBridge~4/1 (orange: 1.5--4.7\%).}
-\label{fig:time}
-\end{figure}
-
-Table~\ref{tab:time} gives the per-request distributions behind Figure~\ref{fig:time}. We test every configuration on the
+Table~\ref{tab:time} gives the per-request timing distributions behind Figure~\ref{fig:method} (top) and Section~\ref{sec:time}. We test every configuration on the
 same 200 requests per task (batch~1, one B300, greedy). The table reports medians and 90th percentiles of output length,
 time per request, and prefill share. At the 90th percentile, prefill share is under 2\% on MATH-500 and at most 8\% on
 GSM8K and BBH, but reaches 6--19\% on MMLU-Pro, where many answers are short. Time per request follows output length.
@@ -620,7 +613,7 @@ task & configuration & in med. & out med. & out p90 & med. & p90 & med. & p90 & 
 \end{tabular}
 \caption{\textbf{Per-request time, Ouro-2.6B.} Values are medians unless marked p90 (90th percentile); LoopBridge rows
 shaded. Prefill share is prefill time over total time per request; ``total'' is summed prefill time over summed wall
-time across all 200 requests (Figure~\ref{fig:time}, Section~\ref{sec:time}). Long answers dominate ``total'', so it is
+time across all 200 requests (Section~\ref{sec:time}, Figure~\ref{fig:method} top). Long answers dominate ``total'', so it is
 lower than the median on MMLU-Pro, where many answers are short.}
 \label{tab:time}
 \end{table*}
@@ -752,11 +745,12 @@ prefill gains); serving can bypass the adapter at $m{=}n$ for exact Original~$n/
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.94\textwidth]{../figs/fig_equal.pdf}
-\caption{\textbf{On a Thinking model, four prefill loops bring two decode loops close to four.}
-Ouro-2.6B-Thinking, score (\%) against decode loops $n$. Orange: LoopBridge~4/2; grey: Original~2/2 and 4/4; blue:
-Distilled~2/2 (drawn just left of $n=2$). Same items for all four in each panel; HELMET is averaged over its categories.
-Over three training seeds, LoopBridge~4/2 averages $1.1\pm0.3$ points below Original~4/4. Table~\ref{tab:think} gives
-every score, paired intervals, and the same adapter at 2/2.}
+\caption{\textbf{On Ouro-2.6B-Thinking, LoopBridge~4/2 closes 86\% of the gap from 2/2 to 4/4 at ${\sim}2\times$ decode speed.}
+(a)~\emph{8-benchmark macro average:} LoopBridge~4/2 reaches \textbf{70.7\%} vs.\ Original~2/2 (65.5\%) and matched
+Distilled~2/2 (67.6\%), within 0.8~pp of Original~4/4 (71.5\%; over three seeds, $1.1\pm0.3$~pp below 4/4).
+(b)~\emph{Sorted per-benchmark gain over Original~2/2 (pp):} LoopBridge~4/2 beats 2/2 on 6/8 tasks ($+15.3$ HELMET,
+$+7.8$ MMLU-Pro, $+7.6$ BBH) and matches or exceeds Original~4/4 on 5/8 tasks ($\star$: BBH $+3.2$, MMLU-Pro $+2.0$,
+MBPP+ $+0.8$, HumanEval+ $+0.6$, GSM8K $-0.1$). Full scores, paired CIs, and 2/2 check: Table~\ref{tab:think}.}
 \label{fig:equal}
 \end{figure*}
 
@@ -1071,16 +1065,19 @@ Model (Exact \texttt{top\_p=1.0, T=1.0, @4}) & Off. & Repro. & $\Delta$ & Off. &
 \midrule
 \multicolumn{10}{@{}l}{\emph{(b) Unified LoopBridge Frontier under exact uncapped \texttt{top\_p=1.0, T=1.0, @4} ($\Delta$ vs.\ equal-$n$ Official)}} \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 3/1 (+LoRA)} & --- & 71.09 & $+1.52$ & --- & \textbf{42.84}$^\ast$ & $+22.64^\ast$ & --- & \textbf{33.40}$^\ast$ & $+11.88^\ast$ \\
+\textbf{LoopBridge 3/1 (+LoRA)} & --- & 71.09 & $+1.52$ & --- & 42.84$^\ast$ & $+22.64^\ast$ & --- & 33.40$^\ast$ & $+11.88^\ast$ \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 4/1 (+LoRA)} & --- & \textbf{74.12}$^\ast$ & $+4.55^\ast$ & --- & \textbf{38.44}$^\ast$ & $+18.24^\ast$ & --- & \textbf{31.90}$^\ast$ & $+10.38^\ast$ \\
+\textbf{LoopBridge 4/1 (+LoRA, \texttt{v8})} & --- & \textbf{72.73} & $+3.16$ & --- & \textbf{49.96}$^\ast$ & $+29.76^\ast$ & --- & \textbf{36.79}$^\ast$ & $+15.26^\ast$ \\
+LoopBridge 4/1 (+LoRA, \texttt{v3} ctrl) & --- & 74.12$^\ast$ & $+4.55^\ast$ & --- & 38.44$^\ast$ & $+18.24^\ast$ & --- & 31.90$^\ast$ & $+10.38^\ast$ \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 4/2 KV-Only ($r{=}0$)} & --- & \textbf{80.68}$^\ast$ & $+2.40^\ast$ & --- & \textbf{57.21} & $+1.69$ & --- & \textbf{70.64} & $+2.41$ \\
+\textbf{LoopBridge 4/2 KV-Only ($r{=}0$)} & --- & \textbf{80.68}$^\ast$ & $+2.40^\ast$ & --- & 57.21 & $+1.69$ & --- & 70.64 & $+2.41$ \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 4/2 (+merged LoRA)} & --- & \textbf{80.18} & $+1.89$ & --- & \textbf{60.69}$^\ast$ & $+5.18^\ast$ & --- & \textbf{76.94}$^\ast$ & $+8.70^\ast$ \\
+\textbf{LoopBridge 4/2 (+merged LoRA)} & --- & 80.18 & $+1.89$ & --- & \textbf{60.69}$^\ast$ & $+5.18^\ast$ & --- & \textbf{76.94}$^\ast$ & $+8.70^\ast$ \\
+LoopBridge 4/2 V-Only (\texttt{v7}, frozen $M^K$) & --- & 80.81 & $+2.53$ & --- & 58.38 & $+2.87$ & --- & 76.85$^\ast$ & $+8.61^\ast$ \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 4/3 KV-Only ($r{=}0$)} & --- & 82.58 & $-0.88$ & --- & \textbf{62.44} & $+0.20$ & --- & 84.56 & $-5.58^\ast$ \\
-Training-free 4/3 Anchored (0 params, no drift) & --- & \textbf{83.71} & $+0.25$ & --- & \textbf{62.95} & $+0.72$ & --- & 88.67 & $-1.46$ \\
+\textbf{LoopBridge 4/3 KV-Only ($r{=}0$)} & --- & 82.58 & $-0.88$ & --- & 62.44 & $+0.20$ & --- & 84.56 & $-5.58^\ast$ \\
+LoopBridge 4/3 V-Only (\texttt{v8}, frozen $M^K$) & --- & 81.94 & $-1.52$ & --- & \textbf{63.99} & $+1.76$ & --- & 86.88 & $-3.25$ \\
+Training-free 4/3 Anchored (0 params, no drift) & --- & \textbf{83.71} & $+0.25$ & --- & 62.95 & $+0.72$ & --- & 88.67 & $-1.46$ \\
 LoopBridge 4/3 (+merged LoRA, MRCR diagnostic) & --- & --- & --- & --- & --- & --- & --- & 82.23 & $-7.91^\ast$ \\
 LoopBridge 5/3 KV-Only ($r{=}0$, OOD $m{=}5$) & --- & 82.95 & $-0.51$ & --- & 60.05 & $-2.18$ & --- & --- & --- \\
 \bottomrule
@@ -1095,12 +1092,12 @@ $|\Delta|{=}1.53$~pp; $^\dagger$Mini MRCR~512K is symmetrically bracketed by 50.
 reaches 23.76\% vs.\ 23.5\% official), confirming zero baseline depression.
 On the exact same uncapped $p{=}1.0$ protocol (5,000-resample item-clustered paired bootstrap; shaded rows denote the
 in-distribution $m{\le}4$ primary arms):
-\textbf{LB~4/1} sweeps all 3/3 significantly over Orig~1/1 ($+4.55^\ast, p{=}0.0036$; $+18.24^\ast, p{<}10^{-4}$;
-$+10.38^\ast, p{<}10^{-4}$); \textbf{LB~4/2 (+LoRA)} beats Orig~2/2 on GW ($+5.18^\ast, p{=}0.0040$) and MRCR
+\textbf{LB~4/1 (\texttt{v8})} lifts all 3 tasks over Orig~1/1 ($+3.16, p{=}0.071$; $+29.76^\ast, p{<}10^{-4}$;
+$+15.26^\ast, p{<}10^{-4}$; $+5.01^\ast$ avg over \texttt{v3}); \textbf{LB~4/2 (+LoRA)} beats Orig~2/2 on GW ($+5.18^\ast, p{=}0.0040$) and MRCR
 ($+8.70^\ast, p{=}0.0020$; $+1.89$ GPQA) and significantly beats $r{=}0$ LB~4/2 on GW ($+3.49^\ast, p{=}0.0156$)
-and MRCR ($+6.29^\ast, p{=}0.0148$); at $n{=}3$, $r{=}0$ \textbf{LB~4/3} trails Orig~3/3 by $-2.09^\ast$
+and MRCR ($+6.29^\ast, p{=}0.0148$; freezing $M^K$ in \texttt{v7} matches 76.85\% MRCR with 80.81\% GPQA); at $n{=}3$, $r{=}0$ \textbf{LB~4/3} trails Orig~3/3 by $-2.09^\ast$
 (\ci{-4.03}{-0.13}, $p{=}0.038$) on 3-bench average (driven by $-5.58^\ast$ MRCR, $p{=}0.0076$) yet strictly beats
-LoRA-adapted 4/3 on MRCR (84.56\% vs.\ 82.23\%, after which we stopped the LoRA~4/3 sweep); and $m{=}5$ OOD
+LoRA-adapted 4/3 on MRCR (84.56\% vs.\ 82.23\%, whereas freezing $M^K$ in V-only \texttt{v8} recovers 86.88\% MRCR [$p{=}0.105$] and 63.99\% GW with 0.0\% GPQA/MRCR trunc.); and $m{=}5$ OOD
 prefill (\textbf{LB~5/3}) consistently drops below 4/3 (mirroring Orig~5/5 vs.\ 4/4).}
 \label{tab:official_align}
 \end{table*}
@@ -1395,12 +1392,12 @@ prefill loop $m$'s cache. Above the diagonal ($m<n$), every difference is negati
 \centering
 \includegraphics[width=0.66\textwidth]{../figs/fig_lev.pdf}
 \vspace{-4pt}
-\caption{\textbf{Decision models gain when the context gets more loops than the decision.} Lev decision
+\caption{\textbf{Decision models gain whenever the context gets more loops than the decision ($m{>}n$).} Lev decision
 models~\citep{lev}, LevBench development set (3,270 answerable questions), accuracy against decision loops $n$. Orange:
-context prefilled with all backbone loops ($m=4$; Lev-3B: $m=2$) and scored across all $n\le m$ decision loops (fixed
-$m$, no tuning; includes the $n=m$ endpoint, honestly showing Lev-3B's $-1.8^\ast$ diagonal trade-off from fixed
-last-loop readout and joint loss). Grey: Original~$n/n$ continued with the same data and updates. All pairs:
-Table~\ref{tab:lev}.}
+LoopBridge untied regime ($m{>}n$, context prefilled with all backbone loops: $m{=}4$ for 1.4B/2.6B, $m{=}2$ for 3B)
+evaluated at faster decision depths $n{<}m$ (all 13/13 $m{>}n$ pairs win; full matrix including the tied $m{=}n$ diagonal
+and Lev-3B's $-1.8^\ast$ diagonal trade-off is reported honestly in Table~\ref{tab:lev}). Grey: Original~$n/n$ continued
+with the same data and updates.}
 \label{fig:lev}
 \end{figure*}
 
@@ -1448,17 +1445,15 @@ short-window host jitter; full Table~\ref{tab:vllm_speed}).}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.90\textwidth]{../figs/fig_inkling_controls.pdf}
-\caption{\textbf{26.4B Inkling-2 matched distillation and $2{\times}2$ causal controls (Appendix companion to
-Figure~\ref{fig:inkling_main})} ($5\times$avg@4; bars: 5-Bench Avg; white diamonds: 3-Long Avg 256K--1M; $^\dagger$95\%
-clustered CI excludes zero vs.\ Orig~2/2; $^\ast$vs.\ matched Tied~KV / Distilled). (a)~On \texttt{TML-d24-varloop}
-($n{\ge}2$), at $n{=}3$ matched Tied~KV~3/3 (74.3\%) already nears Original~4/4 (74.9\%), framing $n{=}3$ saturation;
-at $n{=}2$ (full $2{\times}2$ factorial across full-corpus and 0\%-synth data), Tied~KV~2/2 stays flat (67.0\%) and
-$10.5\times$-larger Distilled~2/2 ($r{=}64$, 46.9M, 68.9\%$^\dagger$) merely ties zero-shot 4/2 (68.9\%$^\dagger$),
-whereas 0.017\% $r{=}0$ KV-only~4/2 reaches 69.6\%$^\ast$ ($+2.7^\ast$ vs.\ Tied~KV, tying $r{=}64$ LB~4/2) and 0.042\%
-0\%-synth Universal~3/2 leads at 69.8\%$^\ast$. (b)~On fixed-depth \texttt{Inkling-2-Mini}~3/2 and un-gated
-\texttt{TML-varloop}~3/1 (locked 24M tokens, strictly $5\times$avg@4 bars; $@1$ unadapted references shown as dashed line
-and callout), LoopBridge beats tied distillation by $+5.7^\ast$ ($+9.4^\ast$ long) and $+5.3^\ast$ ($+8.5^\ast$ long;
-$p{<}10^{-4}$). Full numbers in Tables~\ref{tab:varloop}--\ref{tab:mini}.}
+\caption{\textbf{26.4B Inkling-2 matched distillation and causal controls (Appendix companion to
+Figure~\ref{fig:inkling_main})} ($5\times$avg@4; bars: 5-Bench Avg; diamonds: 3-Long Avg 256K--1M; $^\ast$95\% clustered
+CI excludes zero vs.\ matched tied baseline).
+(a)~\emph{\texttt{TML-d24-varloop} $n{=}2$ causal controls:} matched Tied~KV~2/2 stays flat (67.0\%) and
+$10.5\times$-larger Distilled~2/2 ($r{=}64$, 46.9M, 68.9\%) merely ties zero-shot 4/2, whereas 0.017\% $r{=}0$
+KV-only~4/2 reaches 69.6\%$^\ast$ ($+2.7^\ast$ vs.\ Tied~KV) and 0.042\% 0\%-synth Universal~3/2 leads at 69.8\%$^\ast$.
+(b)~\emph{Fixed-depth \texttt{Inkling-2-Mini}~3/2 and un-gated \texttt{TML-varloop}~3/1} (locked 24M tokens):
+LoopBridge beats matched tied distillation by $+5.7^\ast$ ($+9.4^\ast$ long) and $+5.3^\ast$ ($+8.5^\ast$ long;
+$p{<}10^{-4}$). All 24 variable-depth and 3 Mini arms: Tables~\ref{tab:varloop}--\ref{tab:mini}.}
 \label{fig:inkling_controls}
 \end{figure*}
 
@@ -1481,15 +1476,17 @@ the five buckets, extending effective $n{=}1$ context $4\times$ (74.9\% at 64K--
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.95\textwidth]{../figs/fig_hardware_pareto.pdf}
-\caption{\textbf{Hardware serving Pareto frontier (System Throughput vs.\ User Interactivity) and $\le$80~GiB H100
+\caption{\textbf{Iso-quality hardware serving Pareto frontier (System Throughput vs.\ User Interactivity) and $\le$80~GiB H100
 memory-budget verification on 26.4B \texttt{TML-d24-varloop} (1$\times$B300, Day-0 vLLM;
 \texttt{eval\_hardware\_pareto\_b300.json}).}
-(a)~\emph{4K context ($B{=}1{\to}64$):} $r{=}0$ LB~4/2 overlaps Original~2/2 to $<0.4\%$ at $B{=}32$--64 (7,593 vs.\
+Original~2/2 fails both quality SLAs ($\tau^2$ 70.0\%, 256K MRCR 87.5\%; shown crossed out), leaving $r{=}0$ LB~4/2
+($\tau^2$ 73.0\%, 256K MRCR 92.6\%) as the unique SLA-compliant curve on the $n{=}2$ throughput frontier.
+(a)~\emph{4K context ($B{=}1{\to}64$):} $r{=}0$ LB~4/2 matches $n{=}2$ speed to $<0.4\%$ at $B{=}32$--64 (7,593 vs.\
 7,619~tok/s/GPU at 119~tok/s/user), delivering \textbf{$4.04\times$} higher GPU throughput than Original~4/4 at equal
 ${\sim}118$~tok/s/user interactivity (7,593 vs.\ 1,878 at 4/4 $B{=}16$); LB~4/1 reaches 11,278~tok/s/GPU at
 176~tok/s/user ($2.51\times$ on both axes vs.\ 4/4 $B{=}64$).
-(b)~\emph{KV-bound 64K context ($B{=}1{\to}8$) \& $\le$80~GiB H100 check:} $r{=}0$ LB~4/2 matches Original~2/2 to
-$<0.5\%$ at every batch size (1,358 vs.\ 1,351 at $B{=}8$, $1.72\times$ 4/4), and LB~4/1 pushes both axes $2.68\times$
+(b)~\emph{KV-bound 64K context ($B{=}1{\to}8$) \& $\le$80~GiB H100 check:} $r{=}0$ LB~4/2 delivers \textbf{1,358~tok/s/GPU
+at 170~tok/s/user} (\textbf{$+72\%$} on both axes vs.\ 4/4 $B{=}8$), and LB~4/1 pushes both axes $2.68\times$
 (2,118~tok/s at 265~tok/s/user). Capping VRAM below 80~GiB (\texttt{nvidia-smi}) verifies zero extra VRAM for
 single-turn 128K LB~4/2 (69.1 vs.\ 69.4~GiB for 4/4, 136.5K KV tokens, $1.66$--$1.78\times$ decode at 4K--128K) and
 clean multi-turn Policy~I-exact serving at 73.6~GiB (31.4~GiB raw KV $+$ 15.7~GiB [50.0\%] shadow, 27.4K APC tokens,
@@ -1501,22 +1498,25 @@ clean multi-turn Policy~I-exact serving at 73.6~GiB (31.4~GiB raw KV $+$ 15.7~Gi
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.96\textwidth]{../figs/fig_gpqa_tts.pdf}
-\caption{\textbf{Test-time scaling $\times$ LoopBridge on GPQA Diamond} (\texttt{TML-d24-varloop}, $N{=}198$,
-\texttt{T=1.0, top\_p=1.0}, 0.0\% trunc.; \texttt{low [0.2]} \& \texttt{medium [0.7]} avg@4; \texttt{high [0.9]} avg@8
-$= 1{,}584$ rollouts/arm with exact unbiased $\binom{8}{k}$ \texttt{Maj@}$k$; exact 1$\times$B300 wall-clock latencies
-from measured 4K $B{=}1{\to}8$ per-user speeds in Figure~\ref{fig:hw_pareto}).
-(a)~\emph{Effort scaling ($B{=}1$):} Original~4/4 uses shorter chains at low/medium effort (78.4\% in 14.5~s, 80.8\% in
-25.7~s, 81.9\% in 38.2~s), whereas Original~2/2 stalls past medium (78.5\%$\to$78.1\%); LB~4/2 (+LoRA) keeps scaling to
-80.1\% at high effort ($+2.0^\ast$, $p{=}0.010$ vs.\ 2/2; $r{=}0$ LB~4/2: 80.2\%), and LB~4/1 (+LoRA) lifts 1/1 by
-$+4.0^\ast$ ($p{=}0.0012$, 73.2\% vs.\ 69.3\%).
-(b)~\emph{Parallel majority voting (\texttt{Maj@1$\to$8} at high effort, exact $\mathbb{E}[\max_k L_i]/v(B{=}k)$):}
-symmetric Original~2/2 hits a hard ceiling even at \texttt{Maj@8} (81.3\% in 66~s, below single-sample 4/4's 81.9\%).
-Deep prefill unlocks scalable test-time diversity: LB~4/2 (+LoRA) \texttt{Maj@3} reaches \textbf{82.0\%} in 37~s
-(beating 4/4 \texttt{Maj@1} in 38~s), \texttt{Maj@4} reaches 82.5\% ($+2.2^\ast$, $p{=}0.0032$ vs.\ 2/2), and
-\texttt{Maj@8} reaches \textbf{83.8\%} in 57~s ($+2.5^\ast$, $p{=}0.0052$ vs.\ 2/2; matching 4/4 \texttt{Maj@4}'s
-83.7\% in 72~s, $1.26\times$ faster).}
-\label{fig:gpqa_tts}
+\includegraphics[width=0.96\textwidth]{../figs/fig_tts_pareto.pdf}
+\caption{\textbf{Parallel test-time scaling $\times$ LoopBridge on 26.4B \texttt{TML-d24-varloop} (1$\times$B300,
+\texttt{T=1.0, top\_p=1.0}; exact unbiased $\binom{S}{k}$ curves vs.\ parallel wall-clock $\mathbb{E}[\max_k L_i]$).}
+(a)~\emph{GPQA Diamond (\texttt{Maj@1$\to$8}, $N{=}198$, $S{=}8$, 0.0\% trunc., \texttt{eval\_gpqa\_tts\_pareto.json}):}
+symmetric Original~2/2 hits a hard ceiling even at \texttt{Maj@8} (81.3\% in 66~s, below single-sample 4/4's 81.9\% in
+38~s). Deep prefill unlocks scalable test-time diversity: LB~4/2 (+LoRA) \texttt{Maj@3} reaches \textbf{82.0\%} in 37~s
+(beating 4/4 \texttt{Maj@1} in 38~s) and \texttt{Maj@8} reaches \textbf{83.8\%} in 57~s ($+2.5^\ast$, $p{=}0.0052$ vs.\
+2/2; matching 4/4 \texttt{Maj@4}'s 83.7\% in 72~s, $1.26\times$ faster).
+(b)~\emph{BrowseComp-Plus (\texttt{SymConf@1$\to$4}, $N{=}830$, \texttt{Qwen3-32B-FP8} blind judge, zero external
+verifier, \texttt{eval\_browsecomp\_agent\_tts.json}):} selecting the highest self-reported confidence rollout with
+uniform tie averaging across $S{=}3$--4 independent seeds lifts LoopBridge cleanly above symmetric baselines at both
+lower latency and lower total GPU-seconds. $r{=}0$ LB~4/2 \texttt{Conf@2} reaches 51.1\% ($+2.2^\ast$ vs.\ 4/4 @1's
+48.9\%, $p{=}0.027$) in less GPU time (101 vs.\ 104~s) and $1.67\times$ faster wall (62~s), and \texttt{Conf@4} hits
+\textbf{58.4\%} ($+3.1^\ast$ vs.\ 2/2 @4's 55.3\%, $p{=}0.048$; beating 4/4 @2's 57.5\% in less GPU time [203 vs.\
+208~s] and $1.71\times$ faster wall [74 vs.\ 127~s]). $r{=}0$ LB~4/3 \texttt{Conf@4} pushes the ceiling to
+\textbf{61.2\%} in 112~s ($+3.7^\ast$ vs.\ 4/4 @2, $p{=}0.0048$; matching 4/4 @3's 61.7\% in 139~s, $1.24\times$ faster,
+with higher Pass@4 67.6\% vs.\ 65.7\%), while LB~4/1 \texttt{Conf@4} reaches 55.1\% in 62~s (tying 2/2 @4 at $-26\%$
+total GPU-s, 159 vs.\ 215~s).}
+\label{fig:tts_pareto}
 \end{figure*}
 
 \paragraph{NoPE global-3 KV maps, KV-Only ($r{=}0$) folding, and zero-overhead vLLM integration.}
@@ -1983,11 +1983,11 @@ Section~\ref{sec:multiturn} and Figure~\ref{fig:multiturn}.
 (a)~\emph{BrowseComp-Plus avg@2 (16,600 episodes):} naive symmetric compression to Original~1/1 triggers a cost
 \emph{U-turn}---its steep accuracy drop (40.5\%$\to$27.1\%) makes each solved task cost $+18\%$ \emph{more} compute than
 Original~2/2 (155 vs.\ 132~s/solved)---whereas LoopBridge~4/1 (+LoRA) cuts compute-to-solve by \textbf{53\%} vs.\ 4/4
-(99 vs.\ 212~s/solved) and $r{=}0$ LoopBridge~4/2 cuts it by \textbf{44\%} (118~s/solved).
+(100 vs.\ 212~s/solved) and $r{=}0$ LoopBridge~4/2 cuts it by \textbf{44\%} (118~s/solved).
 (b)~\emph{External \texttt{Qwen3-235B} $\tau^2$-bench avg@4 (13,344 episodes):} Original~1/1 again backfires ($+30\%$
 higher cost/solved than 2/2: 15.4 vs.\ 11.9~s/solved); here $r{=}0$ LoopBridge~4/2 achieves the lowest overall cost at
-\textbf{11.5~s/solved} (\textbf{$-37\%$} vs.\ 4/4's 18.4~s), beating LoopBridge~4/1 (13.2~s, $-28\%$ vs.\ 4/4) because
-$n{=}1$ decoders emit ${\sim}18\%$ more tokens per turn while solving fewer tasks (61.6\% vs.\ 73.0\%).}
+\textbf{11.5~s/solved} (\textbf{$-37\%$} vs.\ 4/4's 18.4~s), beating LoopBridge~4/1 (13.8~s, $-25\%$ vs.\ 4/4) because
+$n{=}1$ decoders emit ${\sim}18\%$ more tokens per turn while solving fewer tasks (60.6\% vs.\ 73.0\%).}
 \label{fig:cost_per_solved}
 \end{figure*}
 
@@ -2012,7 +2012,7 @@ $184.5$/$209.1$/$219.8$ vs.\ $148.8$~GiB startup VRAM).
 
 \begin{table*}[t]
 \centering\scriptsize
-\setlength\tabcolsep{2.8pt}
+\setlength\tabcolsep{2.0pt}
 \begin{tabular}{@{}l r r r r r r r r@{}}
 \toprule
 Model / Policy (BrowseComp-Plus v2, \texttt{Qwen3-32B-FP8} Judge) & Eps. & APC & Judge & EM & Recall & Emp. & LLM (s) & Spd. \\
@@ -2029,15 +2029,16 @@ Original 1/1 (APC) & 1,660 & 95.3 & 27.05 & 24.64 & 34.72 & 10 & 41.95 & 2.49$\t
 \rowcolor{oursbg}
 \textbf{LoopBridge 4/2 (+merged LoRA, Policy~I-exact)} & 1,660 & 93.8 & \textbf{44.04}$^\star$ & 41.93 & 45.31 & 12 & 52.23 & 2.00$\times$ \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 4/1 (+merged LoRA, Policy~I-exact)} & 1,660 & 93.6 & 38.67$^\star$ & 37.35 & 39.09 & 5 & \textbf{38.43} & \textbf{2.72$\times$} \\
+\textbf{LoopBridge 4/1 (+merged LoRA, Policy~I-exact)} & 1,660 & --- & \textbf{39.46}$^\star$ & \textbf{36.87} & \textbf{38.86} & \textbf{1} & \textbf{39.31} & \textbf{2.66$\times$} \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 3/1 (+LoRA, Policy~I-exact)} & 1,660 & 94.1 & \textbf{38.73}$^\star$ & 36.63 & 38.83 & 12 & 40.56 & 2.58$\times$ \\
+\textbf{LoopBridge 3/1 (+LoRA, Policy~I-exact)} & 1,660 & 94.1 & 38.73$^\star$ & 36.63 & 38.83 & 12 & 40.56 & 2.58$\times$ \\
 \texttt{Inkling-2-Mini} Original 3/3 (APC; exceeds o3 BM25 49.3\%) & 1,660 & 95.5 & \textbf{52.47} & 49.94 & 56.84 & 18 & 98.81 & --- \\
 \midrule
-\multicolumn{9}{@{}l}{\emph{(b) Seed-100 OOD $m{=}5$ Probe (\texttt{eval\_browsecomp\_plus\_s100\_extended.json}) \& $N{=}200$ Policy Controls}} \\
+\multicolumn{9}{@{}l}{\emph{(b) Seed-100 OOD $m{=}5$ (\texttt{s100\_extended.json}), Policy Controls \& $m{=}4{\to}6$ Prefill Scout ($N{=}200$)}} \\
 LoopBridge 5/3 KV-Only ($r{=}0$, OOD $m{=}5$, s100) & 830 & --- & 46.63 & 43.49 & 47.45 & 15 & 80.10 & 1.31$\times$ \\
 Distilled 2/2 ($r{=}64$, 12M, APC, $N{=}200$) & 200 & 94.7 & 40.00 & 35.00 & 44.53 & 4 & 56.87 & --- \\
 LoopBridge 4/2 KV-Only (Policy~APC-D0 / I-clean / Policy~R, $N{=}200$) & 200 & 94/93/0 & 42.5/41.0/\textbf{48.0}$^\dagger$ & 41/38/43.5 & 43/42/47.6 & 0/1/3 & 49/51/302 & --- \\
+Zero-Param Anchored Prefill Scout (TF~4/3 / 5/3 / 6/3, $N{=}200$) & 200 & --- & 45.5/47.0/\textbf{48.5} & 42.5/45.0/44.5 & --- & --- & 78/75/80 & --- \\
 \bottomrule
 \end{tabular}
 \caption{\textbf{Official BrowseComp-Plus v2 avg@2 evaluation (16,600 core episodes, \texttt{eval\_browsecomp\_plus\_v2\_avg2.json}).}
@@ -2046,11 +2047,14 @@ final synthesis), blind-graded with \texttt{Qwen/Qwen3-32B-FP8} ($T{=}0.0$, 0 pa
 anchors~\citep{browsecomp_plus}: GPT-4.1 14.6\%, o3 49.3\%, GPT-5 55.9\%. 830-task clustered paired bootstrap
 ($R{=}5{,}000$, seed~0): $^\star$LB~4/2 ($r{=}0$) vs.\ Orig~2/2 $+3.31$\ci{0.96}{5.66} ($p{=}0.0044$, faster than 2/2);
 LB~4/2 (+LoRA) vs.\ Orig~2/2 $+3.49$\ci{1.27}{5.84} ($p{=}0.0052$, tying $r{=}0$ 4/2 at $+0.18$\ci{-2.11}{2.53},
-$p{=}0.9004$); LB~4/1 vs.\ Orig~1/1 $+11.63$\ci{9.16}{14.04} ($p{<}10^{-4}$, faster than 1/1 and tying LB~3/1 at
-$-0.06$\ci{-2.35}{2.17}, $p{=}0.9708$); LB~3/1 vs.\ Orig~1/1 $+11.69$\ci{9.28}{13.98} ($p{<}10^{-4}$); LB~4/3 matches
+$p{=}0.9004$); LB~4/1 (hybrid \texttt{v8} recipe) vs.\ Orig~1/1 $+12.41$\ci{10.00}{14.88} ($p{<}10^{-4}$, faster than 1/1 and edging LB~3/1 at
+$+0.72$\ci{-1.69}{2.95}, $p{=}0.56$; earlier \texttt{v3} 4/1: 38.67\%, 38.43~s); LB~3/1 vs.\ Orig~1/1 $+11.69$\ci{9.28}{13.98} ($p{<}10^{-4}$); LB~4/3 matches
 Orig~3/3 ($+0.24$) and recovers 98.5\% of Orig~4/4 ($-0.72$, $p{=}0.544$) at $1.35\times$. In (b), ``---'' in APC
-denotes active Policy~I-exact APC without Prometheus counter logging, and OOD $m{=}5$ LB~5/3 drops $-2.17$~pp below
-paired s100 LB~4/3 (48.80\%; $1.29\times$ vs.\ paired s100 4/4's 103.17~s). $^\dagger$On $N{=}200$, Policy~R 4/2 beats
+denotes active Policy~I-exact APC without Prometheus counter logging; OOD $m{=}5$ trained LB~5/3 drops $-2.17$~pp below
+paired s100 LB~4/3 (48.80\%; $1.29\times$ vs.\ paired s100 4/4's 103.17~s), whereas zero-parameter anchored prefill scout
+(\texttt{eval\_browsecomp\_agent\_tts.json}, $N{=}200$ s42 vs.\ paired Orig~4/4 45.0\%/110.5~s and 3/3 45.0\%/77.9~s)
+rises monotonically from 45.5\% (TF~4/3) to 47.0\% (TF~5/3) and 48.5\% (TF~6/3, forced-final drops $83{\to}64$, $p{=}0.34$
+vs.\ 4/4; TF~5/2 hits 38.0\% vs.\ 2/2 37.5\%, still trailing trained LB~4/2's 43.5\%). $^\dagger$On $N{=}200$, Policy~R 4/2 beats
 Distilled~2/2 by $+8.00$\ci{2.50}{13.50} ($p{=}0.0076$).}
 \label{tab:browsecomp}
 \end{table*}
@@ -2076,9 +2080,9 @@ LoopBridge 5/3 KV-Only ($r{=}0$, OOD $m{=}5$, Policy~I-exact) & --- & 74.82 & 75
 \textbf{LoopBridge 4/2 KV-Only ($r{=}0$, Policy~I-exact)} & 96.1 & \textbf{73.02} & \textbf{73.74} & 77.5 & \textbf{70.0} & 74.1 & 8.43 [1.63$\times$] \\
 LoopBridge 4/2 (+merged LoRA, Policy~I-exact) & --- & 71.85 & 73.02 & 74.0 & 69.1 & 73.7 & \textbf{8.15} [\textbf{1.68$\times$}] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 4/1 (+merged LoRA, Policy~I-exact)} & --- & \textbf{61.60}$^\star$ & \textbf{62.95} & 66.5 & 57.0 & 64.0 & \textbf{8.11} [\textbf{1.69$\times$}] \\
+\textbf{LoopBridge 4/1 (+merged LoRA, Policy~I-exact)} & --- & \textbf{60.61}$^\star$ & 61.42 & 58.0 & \textbf{60.3} & \textbf{62.1} & 8.35 [1.64$\times$] \\
 \rowcolor{oursbg}
-\textbf{LoopBridge 3/1 (+merged LoRA, Policy~I-exact)} & 96.0 & \textbf{60.43}$^\star$ & 61.87 & 65.5 & 59.0 & 59.6 & 8.19 [1.68$\times$] \\
+\textbf{LoopBridge 3/1 (+merged LoRA, Policy~I-exact)} & 96.0 & 60.43$^\star$ & \textbf{61.87} & \textbf{65.5} & 59.0 & 59.6 & \textbf{8.19} [\textbf{1.68$\times$}] \\
 \midrule
 \multicolumn{8}{@{}l}{\emph{(c) Zero-Training Two-Model Routing Control (Think-Fast LB + Act-Deep Orig~4/4; dominated by single-model LoopBridge)}} \\
 Think-Fast 4/2 + Act-Deep 4/4 & --- & 72.30 & 73.47 & 79.5 & 69.5 & 71.9 & 11.74 [1.17$\times$] \\
@@ -2094,7 +2098,7 @@ paired bootstrap ($R{=}5{,}000$, seed~0): \textbf{LB~4/3 ($r{=}0$)} ranks numeri
 full Orig~4/4 [$+0.63$\ci{-2.43}{3.78}, $p{=}0.75$] and Orig~3/3 [$+1.71$\ci{-1.26}{4.68}, $p{=}0.30$] at
 $1.30\times$ speed); \textbf{LB~4/2 ($r{=}0$)} gains $+3.06$\ci{-0.18}{6.12} ($p{=}0.0612$) over Orig~2/2 (improving all
 3/3 domains, 97.7\% of 4/4 at $1.63\times$) and matches LoRA 4/2-onpolicy ($+1.17$, $p{=}0.45$);
-$^\star$\textbf{LB~4/1} gains $+11.15$\ci{7.82}{14.66} ($p{<}10^{-4}$) and \textbf{LB~3/1} gains
+$^\star$\textbf{LB~4/1} (hybrid \texttt{v8} recipe) gains $+10.16$\ci{6.92}{13.58} ($p{<}10^{-4}$; earlier \texttt{v3} 4/1: 61.60\%, $p{=}0.59$ vs.\ \texttt{v8}) and \textbf{LB~3/1} gains
 $+9.98$\ci{6.65}{13.40} ($p{<}10^{-4}$) over Orig~1/1; OOD $m{=}5$ LB~5/3 saturates below 4/3 (74.82\%); ``---'' in APC
 denotes active Policy~I-exact APC without Prometheus counter logging; and two-model Think-Fast/Act-Deep is dominated by
 single-model $r{=}0$ LoopBridge because splitting thinking and action across two servers forces Act-Deep~4/4 to
@@ -2163,6 +2167,7 @@ from released per-item records with \path{ouro/scripts/paper_numbers.py} (\textt
 \path{inkling/verify_paper_numbers.py} / \path{inkling/make_figs.py} for 26.4B MoEs
 (\path{inkling/results/eval_official_align_topp1.json}, \path{eval_browsecomp_plus_v2_avg2.json},
 \path{eval_browsecomp_plus_s100_extended.json}, \path{eval_browsecomp_plus_v2.json},
+\path{eval_browsecomp_agent_tts.json}, \path{eval_gpqa_tts_pareto.json},
 \path{eval_tau2_bench_qwen235b_avg4.json}, \path{eval_b300_systems_hero.json},
 \path{eval_hardware_pareto_b300.json}, \path{eval_mrcr_capacity_decay.json}, \path{eval_official_exact*.json},
 \path{eval_vllm_*.json}, \path{vllm_sse_*.json}, \path{poisson_saturated_rebuttal.json}, \path{systems_rebuttal/},

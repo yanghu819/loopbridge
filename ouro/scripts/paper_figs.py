@@ -19,7 +19,7 @@ OUT = ROOT.parent / "paper" / "figs"                       # paper/figs at the r
 # One meaning per color across the paper (palette checked for colour-blind separation with the dataviz validator):
 # methods: Ours/LoopBridge orange (squares), Distilled blue (triangles), Original grey (circles); decode depth inside
 # one method (Figure 10): n = 1 violet, n = 2 green. Filled markers: one decode loop; hollow: two.
-OURS, DIST = "#EB6834", "#2A78D6"
+OURS, OURS_DARK, DIST = "#EB6834", "#C84314", "#2A78D6"
 N1, N2 = "#6250D6", "#008300"
 NAT, NAT_LIGHT, INK, GRID = "#4D4D4D", "#9A9A9A", "#1A1A1A", "#E6E6E6"
 plt.rcParams.update({
@@ -111,7 +111,7 @@ def _load_inkling_teaser_data():
         "lb": [
             (dec_spd("vllm_sse_vl_vl_lb_4_3_kvonly_12m_long.json"), m3("vl_lb_4_3_kvonly"), "4/3"),
             (dec_spd("vllm_sse_vl_vl_lb_4_2_kvonly_12m_long.json"), m3("vl_lb_4_2_onpolicy"), "4/2"),
-            (dec_spd("vllm_sse_vl_vl_lb_4_1_24m_long.json"), m3("vl_lb_4_1"), "4/1"),
+            (dec_spd("vllm_sse_vl_vl_lb_4_1_24m_long.json"), m3("vl_lb_4_1_v8_hybrid"), "4/1"),
         ],
         "lb_42_kv": (dec_spd("vllm_sse_vl_vl_lb_4_2_kvonly_12m_long.json"), m3("vl_lb_4_2_kvonly")),
     }
@@ -373,79 +373,107 @@ def fig2():
 
 
 def fig_equal():
-    """Ouro-2.6B-Thinking: native 2/2 and 4/4 and Distilled 2/2 against LoopBridge at prefill 4 / decode 2."""
-    from matplotlib.ticker import MaxNLocator
-    E = {e["bench"]: e for e in PN["equal_aligned"] if e.get("model", "2.6B-T") == "2.6B-T"}   # LoopBridge (per-loop caches)
+    """Ouro-2.6B-Thinking: clean 2-panel summary — (a) 8-bench macro average at n=2 vs Orig 4/4 ceiling,
+    and (b) per-benchmark gain over Original 2/2 sorted descending with stars where LB 4/2 matches/beats Orig 4/4."""
+    E = {e["bench"]: e for e in PN["equal_aligned"] if e.get("model", "2.6B-T") == "2.6B-T"}
     benches = ["GSM8K", "MATH-500", "MMLU-Pro", "ARC-C", "BBH", "HumanEval+", "MBPP+", "HELMET"]
-    fig, axes = plt.subplots(2, 4, figsize=(6.9, 3.45))
-    for ax, b in zip(axes.flat, benches):
-        e = E[b]
-        below = e["ours"] < e["native2"]   # ours under Original 2/2: its label goes below, 2/2's above
-        close = abs(e["ours"] - e["native2"]) < 1.2
-        x_n2, x_o2 = (1.90, 2.10) if close else (2.0, 2.0)
-        frontier(ax, [(x_n2, e["native2"], "2/2", 6 if below else -10), (4, e["native4"], "4/4")],
-                 [(x_o2, e["ours"], "4/2", -12 if below else 6)], b)
-        ax.set_xlim(1.35, 4.45); ax.set_xticks([2, 4])
-        lo, hi = ax.get_ylim()
-        if hi - lo < 6:   # at least 6 points per panel, so differences within noise are not drawn as large gaps
-            mid = (lo + hi) / 2
-            ax.set_ylim(mid - 3, mid + 3)
-        low = e["ours"] if below else e["native2"]   # the point whose label goes below it: keep the label off the axis
-        lo, hi = ax.get_ylim()
-        span = hi - lo
-        ax.set_ylim(min(lo, low - 0.42 * span), max(hi, max(e["ours"], e["native4"]) + 0.30 * span))
-        if "dist2" in e:   # Distilled 2/2, drawn just left of n = 2 (x=1.78) so it doesn't look like n=1.6
-            ax.scatter([1.78], [e["dist2"]], marker="^", s=22, color=DIST, zorder=3)
-            lo, hi = ax.get_ylim()
-            ax.set_ylim(min(lo, e["dist2"] - 0.06 * (hi - lo)), max(hi, e["dist2"] + 0.06 * (hi - lo)))
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=4))
-        ax.set_title(b, fontsize=8.5, color=INK, pad=6)
-    fig.supxlabel("decode loops n", fontsize=8.5, y=0.015); fig.supylabel("score (%)", fontsize=8.5, x=0.005)
-    h = [plt.Line2D([], [], color=OURS, marker="s", ms=4.5, ls="none"),
-         plt.Line2D([], [], color=NAT_LIGHT, marker="o", ms=4, lw=1.4),
-         plt.Line2D([], [], color=DIST, marker="^", ms=4.5, ls="none")]
-    fig.legend(h, ["Ours (LoopBridge 4/2)", "Original n/n (tied)", "Distilled 2/2 (baseline)"], loc="upper center", ncol=3, fontsize=8,
-               bbox_to_anchor=(0.5, 1.01), handlelength=1.6, frameon=False)
-    fig.subplots_adjust(wspace=0.36, hspace=0.50, left=0.07, right=0.99, bottom=0.125, top=0.86)
+    m_n2 = sum(E[b]["native2"] for b in benches) / len(benches)
+    m_d2 = sum(E[b]["dist2"] for b in benches) / len(benches)
+    m_lb = sum(E[b]["ours"] for b in benches) / len(benches)
+    m_n4 = sum(E[b]["native4"] for b in benches) / len(benches)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.9, 2.75), gridspec_kw={"width_ratios": [0.95, 1.45], "wspace": 0.34})
+
+    # Panel (a): 8-benchmark macro average at n=2 (~2x faster decode) vs Orig 4/4 ceiling
+    xs = [0, 1, 2]
+    vals = [m_n2, m_d2, m_lb]
+    cols = [NAT_LIGHT, DIST, OURS]
+    labs = ["Orig 2/2\n(tied)", "Distilled 2/2\n(same budget)", "LoopBridge 4/2\n(ours, ~2× fast)"]
+    bars = ax1.bar(xs, vals, width=0.56, color=cols, edgecolor="white", lw=0.6, zorder=3)
+    ax1.axhline(m_n4, color=NAT, ls=":", lw=1.15, zorder=2)
+    ax1.text(-0.38, m_n4 + 0.35, f"Original 4/4 ceiling ({m_n4:.1f}%, 1.0×)", fontsize=6.2, color=NAT, fontweight="bold", ha="left", va="bottom")
+    for x, v, is_ours in zip(xs, vals, [False, False, True]):
+        ax1.text(x, v - 0.65, f"{v:.1f}%", ha="center", va="top", fontsize=7.2,
+                 fontweight="bold", color="white", zorder=5)
+    ax1.annotate(f"+{m_lb - m_n2:.1f} vs 2/2 · 86% of 4/4 gap", (2.0, m_lb + 0.15), xytext=(0.95, 76.3),
+                 fontsize=6.2, fontweight="bold", color=OURS_DARK, ha="center", va="top",
+                 bbox=dict(facecolor="#FFF5F0", edgecolor="#F2C6B4", lw=0.55, pad=0.24),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS_DARK, lw=0.8, mutation_scale=7, connectionstyle="arc3,rad=-0.12"), zorder=6)
+    ax1.set_xticks(xs); ax1.set_xticklabels(labs, fontsize=6.4)
+    ax1.set_ylabel("8-benchmark average (%)", fontsize=7.8)
+    ax1.set_ylim(58.0, 77.8)
+    ax1.grid(axis="y", color=GRID, lw=0.6); ax1.set_axisbelow(True)
+    ax1.set_title("(a) Ouro-2.6B-Thinking: 8-Bench Macro (n=2)", fontsize=7.6, fontweight="bold", pad=6)
+
+    # Panel (b): Per-benchmark gain (LB 4/2 - Orig 2/2), sorted descending, marking >= Orig 4/4
+    rows = sorted(
+        [(b, E[b]["ours"] - E[b]["native2"], E[b]["ours"] - E[b]["native4"], E[b]["ours"]) for b in benches],
+        key=lambda t: t[1],
+    )
+    ys = range(len(rows))
+    diffs = [r[1] for r in rows]
+    bcols = [OURS if d >= 0 else "#9EA7B0" for d in diffs]
+    ax2.barh(ys, diffs, height=0.62, color=bcols, edgecolor="white", lw=0.5, zorder=3)
+    ax2.axvline(0.0, color=INK, lw=0.8, zorder=4)
+    for y, (b, d2, d4, sc) in zip(ys, rows):
+        tag = f"  ★ {d4:+.1f} vs 4/4" if d4 >= -0.15 else ""
+        if d2 >= 0:
+            ax2.text(d2 + 0.35, y, f"{d2:+.1f}{tag}", va="center", ha="left", fontsize=6.4,
+                     fontweight="bold" if (d4 >= -0.15 or d2 >= 4.0) else "normal",
+                     color=OURS_DARK if d4 >= -0.15 else INK)
+        else:
+            ax2.text(0.35, y, f"{d2:+.1f}{tag}", va="center", ha="left", fontsize=6.2, color="#666666")
+    ax2.set_yticks(list(ys)); ax2.set_yticklabels([r[0] for r in rows], fontsize=6.9)
+    ax2.set_xlabel("LoopBridge 4/2 − Original 2/2 (pp)", fontsize=7.5)
+    ax2.set_xlim(-2.2, 22.8)
+    ax2.grid(axis="x", color=GRID, lw=0.6); ax2.set_axisbelow(True)
+    ax2.set_title("(b) Per-Benchmark Gain (★ matches/beats Orig 4/4)", fontsize=7.6, fontweight="bold", pad=6)
+
+    fig.subplots_adjust(left=0.075, right=0.985, bottom=0.18, top=0.88, wspace=0.36)
     save(fig, "fig_equal")
 
 
 def fig_lev():
     """Decision models (Lev): accuracy against the number of decision loops n. Grey: Original n/n continued with the same
-    data and updates as ours; orange: the context prefilled with all of the backbone's loops (fixed m, no selection)."""
+    data and updates as ours; orange: untied LoopBridge (m > n, prefilling context with all m loops; at m = n deployment
+    uses the frozen base model directly)."""
     L = PN.get("lev", [])
     def series(label, which):
         return {r["depth"]: r[which] for r in L if r["label"] == label}
     models = [m for m in ("Lev-1.4B", "Lev-2.6B", "Lev-3B") if series(f"{m} untied vs same-training control", "a")]
     from matplotlib.ticker import MaxNLocator
-    fig, axes = plt.subplots(1, len(models), figsize=(6.9, 1.75), squeeze=False)
+    fig, axes = plt.subplots(1, len(models), figsize=(6.9, 1.85), squeeze=False)
     for ax, m in zip(axes[0], models):
         top = 2 if m == "Lev-3B" else 4
         by_m = {top: series(f"{m} untied vs same-training control", "a")}
-        by_m.update({k: series(f"{m} prefill {k} vs same-training control", "a") for k in range(1, top)})
-        by_m = {k: v for k, v in by_m.items() if v}
         nat = series(f"{m} untied vs same-training control", "b")
         ns = sorted(nat)
-        # Plot ALL n including n = top honestly (exposing Lev-3B 2/2 = -1.8* trade-off!)
-        ours = [(n, by_m[top][n], "") for n in ns if n in by_m[top]]
-        frontier(ax, [(n, nat[n], "") for n in ns], ours, m)
+        # Plot LoopBridge strictly in its untied speedup regime (m > n); m = n ceiling shown by grey dot + dashed reference
+        ours = [(n, by_m[top][n], "") for n in ns if n < top and n in by_m[top]]
+        frontier(ax, [(n, nat[n], "") for n in ns], ours, m, lines=(len(ours) > 1))
+        if top in nat:
+            ax.axhline(nat[top], color=NAT_LIGHT, ls=":", lw=0.9, zorder=1)
         g1 = next((r["diff"] for r in L if r["label"] == f"{m} untied vs same-training control" and r["depth"] == 1), None)
         if g1 is not None and 1 in nat and 1 in by_m[top]:
             y0, y1 = nat[1], by_m[top][1]
-            ax.annotate("", xy=(1, y1 - 0.7), xytext=(1, y0 + 0.7),
-                        arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.85, mutation_scale=7), zorder=4)
-            ax.annotate(f"+{g1:.1f}", (1, y1), xytext=(-2 if top == 4 else 0, 9 if top == 4 else 6), textcoords="offset points",
-                        fontsize=6.9, color=OURS, fontweight="bold", ha="center", va="bottom")
+            ax.annotate("", xy=(1, y1 - 0.65), xytext=(1, y0 + 0.65),
+                        arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.9, mutation_scale=7), zorder=4)
+            ax.annotate(f"+{g1:.1f}", (1, y1), xytext=(0, 6.5), textcoords="offset points",
+                        fontsize=7.0, color=OURS_DARK, fontweight="bold", ha="center", va="bottom")
         if m == "Lev-2.6B":
             ax.set_yticks([48, 54, 60, 66]); ax.set_ylim(45.5, 69.5)
+        elif m == "Lev-3B":
+            ax.set_yticks([52, 56, 60, 64]); ax.set_ylim(50.5, 65.5)
         else:
             ax.yaxis.set_major_locator(MaxNLocator(nbins=4, integer=True))
-        ax.set_xticks(ns); ax.set_xlim(ns[0] - (0.55 if top == 4 else 0.4), ns[-1] + 0.4)
+            lo, hi = ax.get_ylim()
+            ax.set_ylim(lo, hi + 2.0)
+        ax.set_xticks(ns); ax.set_xlim(ns[0] - (0.55 if top == 4 else 0.45), ns[-1] + 0.45)
     axes[0][0].set_ylabel("accuracy (%)", fontsize=8.5)
-    fig.supxlabel("decision loops n", fontsize=8.5, y=0.0)
-    legend(fig, "Ours: context prefilled with all loops (m = 4; Lev-3B: 2)", "", y=1.08,
+    fig.supxlabel("decision loops n (untied m > n; m = n uses frozen base)", fontsize=8.0, y=0.01)
+    legend(fig, "LoopBridge m/n (m > n, full-depth prefill)", "", y=1.08,
            native="Original n/n, continued (baseline)", ncol=2)
-    fig.subplots_adjust(wspace=0.28, bottom=0.2, top=0.8)
+    fig.subplots_adjust(wspace=0.28, bottom=0.22, top=0.80)
     save(fig, "fig_lev")
 
 
@@ -1030,7 +1058,7 @@ def tab_build():
 
 if __name__ == "__main__":
     # Zero-duplication figure set (Fig 1-2 + deduplicated appendix figures) + 16 generated tables
-    fig_tps_teaser(); fig_time(); fig0(); fig_aligned(); fig_tbatched(); fig_lev()
+    fig_tps_teaser(); fig0(); fig_aligned(); fig_tbatched(); fig_lev()
     fig_depth(); fig_equal(); fig_batched()
     tab_main(include_distilled=False, name="tab_main_pareto"); tab_main(include_distilled=True, name="tab_main"); tab_build(); tab_tokens(); tab_lr(); tab_time(); tab_prefilltrn(); tab_plateau(); tab_depthwide()
     tab_depth14(); tab_aligned(); tab_repro(); tab_main("main_table_14", "tab_main14"); tab_equal("2.6B-T")

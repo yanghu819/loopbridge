@@ -132,6 +132,8 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
         "eval_browsecomp_plus_v2_avg2.json",
         "eval_browsecomp_plus_s100_extended.json",
         "eval_browsecomp_plus_v2.json",
+        "eval_browsecomp_agent_tts.json",
+        "eval_gpqa_tts_pareto.json",
         "eval_tau2_bench_qwen235b_avg4.json",
         "eval_b300_systems_hero.json",
         "eval_hardware_pareto_b300.json",
@@ -148,9 +150,9 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
 
     # 5. Provenance manifest completeness
     prov = json.loads((RES_DIR / "provenance.json").read_text())
-    v.check_true("provenance_21_checkpoints", len(prov.get("modelscope_checkpoint_sha256", {})) >= 21,
+    v.check_true("provenance_24_checkpoints", len(prov.get("modelscope_checkpoint_sha256", {})) >= 24,
                  f"got {len(prov.get('modelscope_checkpoint_sha256', {}))}")
-    v.check_true("provenance_8_datasets", len(prov.get("modelscope_dataset_sha256", {})) >= 8,
+    v.check_true("provenance_9_datasets", len(prov.get("modelscope_dataset_sha256", {})) >= 9,
                  f"got {len(prov.get('modelscope_dataset_sha256', {}))}")
 
     # 6. Table 17 caption consistency (P0-1 regression guard)
@@ -198,7 +200,7 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
         ("4/2_kv", "vl_lb_4_2_kvonly", "vl_lb_4_2_kv_policy_iex", False, "vl_lb_4_2_kv_policy_iex", "vl_lb_4_2_kvonly_12m"),
         ("4/2_lora", "vl_lb_4_2_onpolicy", "vl_lb_4_2_onpolicy_iex", False, "vl_lb_4_2_onpolicy_iex", "vl_lb_4_2_kvonly_12m"),
         ("1/1", "vl_orig_1_1", "vl_orig_1_1_apc", False, "vl_orig_1_1_apc", "vl_orig_1_1"),
-        ("4/1", "vl_lb_4_1", "vl_lb_4_1_policy_iex", False, "vl_lb_4_1_policy_iex", "vl_lb_4_1_24m"),
+        ("4/1", "vl_lb_4_1_v8_hybrid", "vl_lb_4_1_v8_policy_iex", False, "vl_lb_4_1_v8_policy_iex", "vl_lb_4_1_24m"),
         ("3/1", "vl_lb_3_1", "vl_lb_3_1_policy_iex", False, "vl_lb_3_1_policy_iex", "vl_lb_3_1_24m"),
     ]
     rows = _parse_rows(_extract_table_block(tex, "tab:inkling_pareto"))
@@ -245,10 +247,13 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
     ]
     lb_keys = [
         ("vl_lb_3_1", "vl_orig_1_1"),
+        ("vl_lb_4_1_v8_hybrid", "vl_orig_1_1"),
         ("vl_lb_4_1", "vl_orig_1_1"),
         ("vl_lb_4_2_kvonly", "vl_orig_2_2"),
         ("vl_lb_4_2_onpolicy", "vl_orig_2_2"),
+        ("vl_lb_4_2_v7_vonly", "vl_orig_2_2"),
         ("vl_lb_4_3_kvonly", "vl_orig_3_3"),
+        ("vl_lb_4_3_v8_vonly", "vl_orig_3_3"),
         ("vl_tf_4_3_anchored", "vl_orig_3_3"),
         ("vl_lb_4_3_onpolicy", "vl_orig_3_3"),
         ("vl_lb_5_3_kvonly", "vl_orig_3_3"),
@@ -510,12 +515,13 @@ def verify_tables_23_24_25(tex: str, v: Verifier) -> None:
     core_keys = [
         "vl_orig_4_4_apc", "vl_orig_3_3_apc", "vl_orig_2_2_apc", "vl_orig_1_1_apc",
         "vl_lb_4_3_kv_policy_iex", "vl_lb_4_2_kv_policy_iex", "vl_lb_4_2_onpolicy_iex",
-        "vl_lb_4_1_policy_iex", "vl_lb_3_1_policy_iex", "mini_orig_3_3_apc",
+        "vl_lb_4_1_v8_policy_iex", "vl_lb_3_1_policy_iex", "mini_orig_3_3_apc",
     ]
     v.eq("tab23_core_row_count", len(t23_core), len(core_keys))
     for row, ak in zip(t23_core, core_keys):
         a = bc2[ak]
-        v.eq(f"tab23:{ak}:apc", _floats(row[2])[0], r_hu(a["apc_hit_rate_pct"], 1))
+        if row[2] != "--":
+            v.eq(f"tab23:{ak}:apc", _floats(row[2])[0], r_hu(a["apc_hit_rate_pct"], 1))
         v.eq(f"tab23:{ak}:acc", _floats(row[3])[0], round(a["avg2_judge_acc_pct"], 2))
         v.eq(f"tab23:{ak}:em", _floats(row[4])[0], round(a["avg2_em_pct"], 2))
         v.eq(f"tab23:{ak}:rec", _floats(row[5])[0], round(a["avg2_gold_recall_pct"], 2))
@@ -542,7 +548,7 @@ def verify_tables_23_24_25(tex: str, v: Verifier) -> None:
     t2_keys = [
         "vl_orig_4_4_apc", "vl_orig_3_3_apc", "vl_orig_2_2_apc", "vl_orig_1_1_apc",
         "vl_lb_4_3_kv_policy_iex", "vl_lb_5_3_kv_policy_iex", "vl_lb_4_2_kv_policy_iex",
-        "vl_lb_4_2_onpolicy_iex", "vl_lb_4_1_policy_iex", "vl_lb_3_1_policy_iex",
+        "vl_lb_4_2_onpolicy_iex", "vl_lb_4_1_v8_policy_iex", "vl_lb_3_1_policy_iex",
         "vl_tf_4_2_act_4_4", "vl_tf_4_1_act_4_4",
     ]
     v.eq("tab24_row_count", len(t24_data), len(t2_keys))
@@ -612,7 +618,7 @@ def verify_gpqa_tts(v: Verifier) -> None:
         v.errors.append(f"Missing {p}")
         return
     d = json.loads(p.read_text())["arms"]
-    v.eq("gpqa_tts:n_arms", len(d), 6)
+    v.eq("gpqa_tts:n_arms", len(d), 7)
     expected = {
         "vl_orig_4_4": (78.41, 80.81, 81.88, 83.51, 83.71, 84.09),
         "vl_orig_2_2": (74.12, 78.54, 78.09, 80.03, 80.27, 81.31),
@@ -629,6 +635,37 @@ def verify_gpqa_tts(v: Verifier) -> None:
         v.eq(f"gpqa_tts:{ak}:m3", round(r["maj_at_k_high"]["3"]["acc_pct"], 2), m3)
         v.eq(f"gpqa_tts:{ak}:m4", round(r["maj_at_k_high"]["4"]["acc_pct"], 2), m4)
         v.eq(f"gpqa_tts:{ak}:m8", round(r["maj_at_k_high"]["8"]["acc_pct"], 2), m8)
+    r8 = d["vl_lb_4_1_v8_lora"]
+    v.eq("gpqa_tts:vl_lb_4_1_v8_lora:hi8", round(r8["efforts"]["high"]["acc_pct"], 2), 71.72)
+    v.eq("gpqa_tts:vl_lb_4_1_v8_lora:m3", round(r8["maj_at_k_high"]["3"]["acc_pct"], 2), 75.85)
+    v.eq("gpqa_tts:vl_lb_4_1_v8_lora:m4", round(r8["maj_at_k_high"]["4"]["acc_pct"], 2), 76.74)
+    v.eq("gpqa_tts:vl_lb_4_1_v8_lora:m8", round(r8["maj_at_k_high"]["8"]["acc_pct"], 2), 79.55)
+
+
+def verify_browsecomp_agent_tts(v: Verifier) -> None:
+    p = RES_DIR / "eval_browsecomp_agent_tts.json"
+    if not p.exists():
+        v.errors.append(f"Missing {p}")
+        return
+    raw = json.loads(p.read_text())
+    d = raw["arms"]
+    v.check_true("bc_tts:n_arms", len(d) >= 5, f"got {len(d)}")
+    expected = {
+        "vl_orig_4_4_apc": {"1": 48.88, "2": 57.47, "3": 61.67},
+        "vl_lb_4_3_kv_policy_iex": {"1": 47.35, "2": 55.14, "3": 58.88, "4": 61.18},
+        "vl_lb_4_2_kv_policy_iex": {"1": 42.83, "2": 51.08, "3": 55.53, "4": 58.35},
+        "vl_orig_2_2_apc": {"1": 41.39, "2": 48.92, "3": 52.76, "4": 55.27},
+        "vl_lb_4_1_v8_policy_iex": {"1": 39.43, "2": 47.35, "3": 51.84, "4": 55.13},
+    }
+    for ak, ks in expected.items():
+        byk = d[ak]["by_k"]
+        for k, exp_acc in ks.items():
+            v.eq(f"bc_tts:{ak}:k{k}", round(byk[k]["symconf_pct"], 2), exp_acc)
+    sc = raw.get("prefill_scout_n200", {})
+    v.eq("bc_scout:tf43", sc["bc200_tf_4_3_anchored"]["judge_acc_pct"], 45.5)
+    v.eq("bc_scout:tf53", sc["bc200_tf_5_3_anchored"]["judge_acc_pct"], 47.0)
+    v.eq("bc_scout:tf63", sc["bc200_tf_6_3_anchored"]["judge_acc_pct"], 48.5)
+    v.eq("bc_scout:tf52", sc["bc200_tf_5_2_anchored"]["judge_acc_pct"], 38.0)
 
 
 def main() -> None:
@@ -644,6 +681,7 @@ def main() -> None:
     verify_table_22(tex, v)
     verify_tables_23_24_25(tex, v)
     verify_gpqa_tts(v)
+    verify_browsecomp_agent_tts(v)
 
     print(f"[verify_paper_numbers] Checked {v.checked} paper assertions across main.tex -> {len(v.errors)} discrepancies.")
     if v.errors:

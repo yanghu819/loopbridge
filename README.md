@@ -32,7 +32,7 @@ Looped (recurrent-depth) language models reuse one block of layers for the same 
     <img src="docs/assets/teaser_horizontal.png" alt="LoopBridge: Ouro-2.6B 11-Benchmark Average with Overall TPS and 26.4B Inkling-2 Sparse-MoE Pareto frontier" width="98%">
   </picture>
   <br/>
-  <sub><b>Asymmetric loop inference (<i>m</i>/<i>n</i>: <i>m</i> prefill / <i>n</i> decode loops, <i>m</i> &gt; <i>n</i>) shifts the accuracy–speed Pareto frontier across 2.6B dense and 26.4B sparse-MoE models (1×B300).</b> (a) <b>Ouro-2.6B 11-Benchmark Average</b> comparing Original <i>n/n</i> with LoopBridge 4/<i>n</i> at <code>n=1,2</code> against the Original 4/4 ceiling (71.9%, 1.0×; x-axis shows Original batch-1 end-to-end tok/s; <code>n=3</code> saturates near 4/4): deep prefill (<i>m</i>=4) adds <b>+14.0</b> at <code>n=1</code> (<b>4.1×</b> tok/s · <b>3.1×</b> wall) and <b>+5.4</b> at <code>n=2</code> (<b>2.1×</b> tok/s · <b>2.0×</b> wall). (b) <b>26.4B Inkling-2</b> (<code>TML-d24-varloop</code> in Day-0 vLLM, unified official uncapped <code>top_p=1.0</code> avg@4 on GPQA, GraphWalks 256K, MRCR 512K vs. isolated 1×B300 128K B=4 decode speedup): LoopBridge 4/2 (+LoRA) gains <b>+5.3*</b> over 2/2 at <b>1.73×</b> (vs. 1.72× native), and 4/1 (+LoRA) gains <b>+11.1*</b> over 1/1 at <b>2.72×</b> (vs. 2.68× native).</sub>
+  <sub><b>Asymmetric loop inference (<i>m</i>/<i>n</i>: <i>m</i> prefill / <i>n</i> decode loops, <i>m</i> &gt; <i>n</i>) shifts the accuracy–speed Pareto frontier across 2.6B dense and 26.4B sparse-MoE models (1×B300).</b> (a) <b>Ouro-2.6B 11-Benchmark Average</b> comparing Original <i>n/n</i> with LoopBridge 4/<i>n</i> at <code>n=1,2</code> against the Original 4/4 ceiling (71.9%, 1.0×; x-axis shows Original batch-1 end-to-end tok/s; <code>n=3</code> saturates near 4/4): deep prefill (<i>m</i>=4) adds <b>+14.0</b> at <code>n=1</code> (<b>4.1×</b> tok/s · <b>3.1×</b> wall) and <b>+5.4</b> at <code>n=2</code> (<b>2.1×</b> tok/s · <b>2.0×</b> wall). (b) <b>26.4B Inkling-2</b> (<code>TML-d24-varloop</code> in Day-0 vLLM, unified official uncapped <code>top_p=1.0</code> avg@4 on GPQA, GraphWalks 256K, MRCR 512K vs. isolated 1×B300 128K B=4 decode speedup): LoopBridge 4/2 (+LoRA) gains <b>+5.3*</b> over 2/2 at <b>1.73×</b> (vs. 1.72× native), and 4/1 (+LoRA) gains <b>+16.1*</b> over 1/1 at <b>2.72×</b> (vs. 2.68× native).</sub>
 </p>
 
 ---
@@ -48,7 +48,7 @@ Evaluated in Thinking Machines' Day-0 vLLM Blackwell engine under their exact un
 <p align="center">
   <img src="paper/figs/fig_inkling_main.png" alt="26.4B Inkling-2 unified official top_p=1.0 single-turn Pareto frontier in Day-0 vLLM" width="98%">
   <br/>
-  <sub><b>26.4B Inkling-2 per-benchmark breakdown on unified official <code>top_p=1.0</code> avg@4 (1×B300; *95% clustered paired CI excludes zero vs. equal-<i>n</i> Original).</b> (a) <b><code>n=2</code> (1.73× isolated 128K B=4 decode):</b> <code>r=0</code> KV-only lifts GPQA by <b>+2.4*</b>, while statically merged decode LoRA boosts GraphWalks 256K by <b>+5.2*</b> and MRCR 512K by <b>+8.7*</b> (<b>+5.3*</b> 3-bench avg). (b) <b><code>n=1</code> (2.72× isolated 128K B=4 decode):</b> LoopBridge 4/1 (+LoRA) sweeps all 3/3 benchmarks significantly (<b>+4.5*</b> GPQA, <b>+18.2*</b> GW 256K, <b>+10.4*</b> MRCR 512K; <b>+11.1*</b> avg).</sub>
+  <sub><b>26.4B Inkling-2 per-benchmark breakdown on unified official <code>top_p=1.0</code> avg@4 (1×B300; *95% clustered paired CI excludes zero vs. equal-<i>n</i> Original).</b> (a) <b><code>n=2</code> (1.73× isolated 128K B=4 decode):</b> <code>r=0</code> KV-only lifts GPQA by <b>+2.4*</b>, while statically merged decode LoRA boosts GraphWalks 256K by <b>+5.2*</b> and MRCR 512K by <b>+8.7*</b> (<b>+5.3*</b> 3-bench avg). (b) <b><code>n=1</code> (2.72× isolated 128K B=4 decode):</b> LoopBridge 4/1 (+LoRA) lifts all 3 tasks (<b>+3.2</b> GPQA, <b>+29.8*</b> GW 256K, <b>+15.3*</b> MRCR 512K; <b>+16.1*</b> avg).</sub>
 </p>
 
 | Model (`TML-d24-varloop`) | *m*/*n* | GPQA | GW 256K | MRCR 512K | 3-Bench Avg [128K Dec.] | BrowseComp-Plus avg@2 (Judge / Lat / Spd) | τ²-bench 235B avg@4 (Pass / Lat / Spd) |
@@ -60,8 +60,8 @@ Evaluated in Thinking Machines' Day-0 vLLM Blackwell engine under their exact un
 | **LoopBridge KV-Only (`r=0`)** | **4/2** | **80.7\*** | 57.2 | 70.6 | 69.5 [**1.73×**] | 43.9%\* / **51.7 s / 2.02×** | **73.0%** / 8.4 s [1.63×] |
 | **LoopBridge (+merged LoRA)** | **4/2** | 80.2 | **60.7\*** | **76.9\*** | **72.6\*** [**1.73×**] | **44.0%\*** / 52.2 s / 2.00× | 71.9% / **8.2 s [1.68×]** |
 | Original (official native) | 1/1 | 69.6 | 20.2 | 21.5 | 37.1 [2.68×] | 27.1% / 42.0 s / 2.49× | 50.5% / **7.8 s [1.76×]** |
-| **LoopBridge (+merged LoRA)** | **4/1** | **74.1\*** | 38.4\* | 31.9\* | 48.2\* [**2.72×**] | **38.7%\*** / **38.4 s / 2.72×** | **61.6%\*** / 8.1 s [1.69×] |
-| **LoopBridge (+merged LoRA)** | **3/1** | 71.1 | **42.8\*** | **33.4\*** | **49.1\*** [2.71×] | **38.7%\*** / 40.6 s / 2.58× | 60.4%\* / 8.2 s [1.68×] |
+| **LoopBridge (+merged LoRA)** | **4/1** | **72.7** | **50.0\*** | **36.8\*** | **53.2\*** [**2.72×**] | **39.5%\*** / **39.3 s / 2.66×** | **60.6%\*** / 8.4 s [1.64×] |
+| **LoopBridge (+merged LoRA)** | **3/1** | 71.1 | 42.8\* | 33.4\* | 49.1\* [2.71×] | 38.7%\* / 40.6 s / 2.58× | 60.4%\* / 8.2 s [1.68×] |
 
 <sub><i>*95% task-clustered paired bootstrap CI excludes zero vs. equal-<i>n</i> Original. Zero missing cells or single-seed footnotes: [128K Dec.] reports strictly isolated 3-repeat 1×B300 128K B=4 decode speedup vs. 4/4 (merged LoRA matches <code>r=0</code> to &lt;0.3%). Every BrowseComp-Plus row is full N=830×2 avg@2 = 1,660 episodes (10 core arms = 16,600 episodes, 0 parse errors; <code>Inkling-2-Mini 3/3</code> hits <b>52.5%</b> vs. published o3 BM25 <b>49.3%</b>). All agentic LoopBridge rows use live single-GPU vLLM <b>Dual-View Shadow APC (Policy I-exact)</b> (94–96% APC).</i></sub>
 
@@ -72,9 +72,9 @@ Evaluated in Thinking Machines' Day-0 vLLM Blackwell engine under their exact un
 </p>
 
 <p align="center">
-  <img src="paper/figs/fig_gpqa_tts.png" alt="Test-time scaling x LoopBridge on GPQA Diamond: effort scaling (low/medium/high) and parallel Maj@1..8" width="94%">
+  <img src="paper/figs/fig_tts_pareto.png" alt="Parallel test-time scaling x LoopBridge on GPQA Diamond (Maj@1..8) and BrowseComp-Plus (SymConf@1..4)" width="96%">
   <br/>
-  <sub><b>Test-time scaling × LoopBridge on GPQA Diamond (N=198, <code>T=1.0, top_p=1.0</code>, 0.0% trunc., 1×B300 exact wall-clock latency).</b> (a) <b>Effort scaling (<code>low 0.2 → med 0.7 → high 0.9</code>, B=1):</b> Original 2/2 stalls past medium (78.5% → 78.1%), whereas <code>LB 4/2 (+LoRA)</code> keeps scaling to 80.1% (<b>+2.0*</b>, <code>p=0.010</code>) and <code>LB 4/1</code> gains <b>+4.0*</b> (<code>p=0.0012</code>). (b) <b>Parallel majority voting (<code>Maj@1→8</code> at high effort, exact <code>E[max L]/v(B=k)</code>):</b> symmetric Original 2/2 hits a hard ceiling even at <code>Maj@8</code> (81.3%, below single-sample 4/4's 81.9%), whereas deep prefill unlocks scalable test-time diversity—<code>LB 4/2 Maj@3</code> reaches <b>82.0%</b> in 37 s (beating 4/4 <code>Maj@1</code> in 38 s) and <code>Maj@8</code> hits <b>83.8%</b> in 57 s (<b>+2.5*</b> vs. 2/2, <code>p=0.0052</code>; matching 4/4 <code>Maj@4</code> in 72 s, 1.26× faster).</sub>
+  <sub><b>Parallel test-time scaling × LoopBridge on 26.4B <code>TML-d24-varloop</code> (1×B300, <code>T=1.0, top_p=1.0</code>; exact unbiased C(S,k) curves vs. parallel wall-clock <code>E[max L]</code>).</b> (a) <b>GPQA Diamond (<code>Maj@1→8</code>, N=198, S=8, 0.0% trunc.):</b> symmetric Original 2/2 hits a ceiling at <code>Maj@8</code> (81.3%, below 4/4 <code>Maj@1</code> 81.9%), whereas deep prefill unlocks scalable test-time diversity—<code>LB 4/2 (+LoRA) Maj@3</code> hits <b>82.0%</b> in 37 s (beating 4/4 <code>Maj@1</code> in 38 s) and <code>Maj@8</code> hits <b>83.8%</b> in 57 s (<b>+2.5*</b> vs. 2/2, matching 4/4 <code>Maj@4</code> in 72 s). (b) <b>BrowseComp-Plus (<code>SymConf@1→4</code>, N=830, zero external verifier):</b> <code>r=0 LB 4/2 @4</code> hits <b>58.4%</b> (beating 4/4 @2's 57.5% in less GPU time [203 vs. 208 s] and <b>1.71×</b> faster wall [74 vs. 127 s], <b>+3.1*</b> vs. 2/2 @4), and <code>r=0 LB 4/3 @4</code> pushes the ceiling to <b>61.2%</b> in 112 s (<b>+3.7*</b> vs. 4/4 @2, <code>p=0.0048</code>; matching 4/4 @3's 61.7% in 139 s, <b>1.24×</b> faster).</sub>
 </p>
 
 - **Clean Specialization (`r=0` KV Bridge vs. Statically Merged LoRA) & Operating Regime (`n ≤ 2`):** On **multi-turn agents at `n ≥ 2`**, the ultra-compact **`0.017–0.025%` (`4.46–6.55M` params) frozen-decoder KV bridge (`r=0`, zero base-weight edits)** alone suffices—preserving post-trained tool-use behavior without weight drift (e.g., `r=0` LB 4/2 edges LoRA 4/2 on `τ²-bench` 73.0% vs. 71.9% and ties it on BrowseComp-Plus avg@2 43.9% vs. 44.0%, `p=0.90`). Across both Ouro-2.6B and `TML-d24-varloop`, native `3/3` already reaches `97–99%` of `4/4` (leaving `~1–2.5 pp` headroom), making **`n ≤ 2` (`m = 4`)** LoopBridge's high-ROI sweet spot (`+5.3` to `+14.0 pp` at `1.7–4.1×` speed), while `n = 3` can bypass the adapter on single-turn long-context (zero-parameter `TF 4/3 Anchored` recovers `88.7%` MRCR / `78.4%` avg matching `3/3`, confirming `<=52K` NoPE key drift in trained `4/3`; on `τ²-bench`, `r=0` LB 4/3 matches full 4/4 at `1.30×`). On **single-turn long-context `n=2`, un-gated `n=1`, and fixed-depth backbones** (Ouro-2.6B, `Inkling-2-Mini`), adding statically merged decode LoRA boosts accuracy with **`<0.3%` E2E latency difference** (verified on 1×B300: 11.37 vs. 11.40 s at 128K 5-turn).
@@ -133,7 +133,7 @@ In multi-turn chat and tool-use agents, turn *t*−1's shallow-decoded answer *A
 <p align="center">
   <img src="paper/figs/fig_multiturn_agentic.png" alt="Multi-turn and agentic Pareto frontier on BrowseComp-Plus avg@2, external Qwen3-235B tau2-bench avg@4, and 64K KV-bound hardware serving Pareto" width="98%">
   <br/>
-  <sub><b>Full-scale agentic and live 1×B300 hardware Pareto frontiers on 26.4B <code>TML-d24-varloop</code> (up &amp; right = higher accuracy &amp; faster speed; all official baselines strictly monotonic).</b> (a) <b>BrowseComp-Plus avg@2 (16,600 core episodes, external <code>Qwen3-32B-FP8</code> blind judge, 94–96% APC):</b> <code>Policy I-exact</code> strictly dominates Original <i>n/n</i> at <code>n ≤ 2</code>—<code>LB 4/1 (+LoRA)</code> gains <b>+11.6*</b> (<code>p&lt;1e-4</code>) at <b>2.72×</b> of 4/4 (faster than 1/1), and <code>r=0 LB 4/2</code> gains <b>+3.3*</b> (<code>p=0.0044</code>) at <b>2.02×</b> (tying LoRA 4/2 at 44.0%, <code>p=0.90</code>); at <code>n=3</code>, native 3/3 already reaches 98.0% of 4/4, so 4/3 matches 3/3 (48.7%). (b) <b>External <code>Qwen3-235B</code> τ²-bench avg@4 (13,344 episodes, 0 errors/truncations, 96% APC):</b> <code>Policy I-exact</code> improves over Original at every depth—<code>LB 4/1 (+LoRA)</code> gains <b>+11.2*</b> (<code>p&lt;1e-4</code>, <b>1.69×</b>), <code>r=0 LB 4/2</code> gains <b>+3.1</b> (<code>p=0.061</code>, 97.7% of 4/4 at <b>1.63×</b>), and <code>r=0 LB 4/3</code> reaches <b>75.4%</b>, matching full Original 4/4 (74.7%, <code>p=0.75</code>) at <b>1.30×</b> speed. (c) <b>KV-bound 64K hardware serving Pareto (<code>B=1→8</code>, 1×B300):</b> <code>r=0 LB 4/2</code> overlaps Original 2/2 to &lt;0.5% (<b>1,358</b> vs. 1,351 tok/s/GPU at 170 tok/s/user, <b>1.72×</b> 4/4), while <code>LB 4/1</code> shifts both GPU throughput and user interactivity <b>2.68×</b> (<b>2,118</b> tok/s/GPU at <b>265</b> tok/s/user).</sub>
+  <sub><b>Full-scale agentic and live 1×B300 hardware Pareto frontiers on 26.4B <code>TML-d24-varloop</code> (up &amp; right = higher accuracy &amp; faster speed; all official baselines strictly monotonic).</b> (a) <b>BrowseComp-Plus avg@2 (16,600 core episodes, external <code>Qwen3-32B-FP8</code> blind judge, 94–96% APC):</b> <code>Policy I-exact</code> strictly dominates Original <i>n/n</i> at <code>n ≤ 2</code>—<code>LB 4/1 (+LoRA)</code> gains <b>+12.4*</b> (<code>p&lt;1e-4</code>) at <b>2.66×</b> of 4/4 (faster than 1/1), and <code>r=0 LB 4/2</code> gains <b>+3.3*</b> (<code>p=0.0044</code>) at <b>2.02×</b> (tying LoRA 4/2 at 44.0%, <code>p=0.90</code>); at <code>n=3</code>, native 3/3 already reaches 98.0% of 4/4, so 4/3 matches 3/3 (48.7%). (b) <b>External <code>Qwen3-235B</code> τ²-bench avg@4 (13,344 episodes, 0 errors/truncations, 96% APC):</b> <code>Policy I-exact</code> improves over Original at every depth—<code>LB 4/1 (+LoRA)</code> gains <b>+10.2*</b> (<code>p&lt;1e-4</code>, <b>1.64×</b>), <code>r=0 LB 4/2</code> gains <b>+3.1</b> (<code>p=0.061</code>, 97.7% of 4/4 at <b>1.63×</b>), and <code>r=0 LB 4/3</code> reaches <b>75.4%</b>, matching full Original 4/4 (74.7%, <code>p=0.75</code>) at <b>1.30×</b> speed. (c) <b>Iso-quality 64K hardware serving Pareto (<code>B=1→8</code>, 1×B300):</b> Original 2/2 fails both quality SLAs (τ² 70.0%, 256K MRCR 87.5%), leaving <code>r=0 LB 4/2</code> (73.0% / 92.6%) as the unique SLA-compliant curve on the <code>n=2</code> frontier (<b>1,358</b> tok/s/GPU at <b>170</b> tok/s/user, <b>+72%</b> on both axes vs. 4/4), while <code>LB 4/1</code> shifts both axes <b>2.68×</b> (<b>2,118</b> tok/s/GPU at <b>265</b> tok/s/user).</sub>
 </p>
 
 <p align="center">
@@ -145,7 +145,7 @@ In multi-turn chat and tool-use agents, turn *t*−1's shallow-decoded answer *A
 <p align="center">
   <img src="paper/figs/fig_cost_per_solved.png" alt="Total compute per solved agentic task on BrowseComp-Plus and tau2-bench" width="94%">
   <br/>
-  <sub><b>Total compute per solved task (expected LLM-s / solved = mean LLM latency / solve rate, log scale; up &amp; left = higher accuracy at lower total cost).</b> Naive symmetric compression to Original 1/1 triggers a cost <i>U-turn</i>—costing <b>+18%</b> more per solved task than 2/2 on BrowseComp-Plus (155 vs. 132 s) and <b>+30%</b> more on τ²-bench (15.4 vs. 11.9 s)—whereas LoopBridge cuts compute-to-solve vs. Original 4/4 by <b>53%</b> on BrowseComp-Plus (<code>LB 4/1</code>: 99 vs. 212 s; <code>LB 4/2</code>: 118 s, −44%) and <b>37%</b> on τ²-bench (<code>LB 4/2</code>: 11.5 vs. 18.4 s).</sub>
+  <sub><b>Total compute per solved task (expected LLM-s / solved = mean LLM latency / solve rate, log scale; up &amp; left = higher accuracy at lower total cost).</b> Naive symmetric compression to Original 1/1 triggers a cost <i>U-turn</i>—costing <b>+18%</b> more per solved task than 2/2 on BrowseComp-Plus (155 vs. 132 s) and <b>+30%</b> more on τ²-bench (15.4 vs. 11.9 s)—whereas LoopBridge cuts compute-to-solve vs. Original 4/4 by <b>53%</b> on BrowseComp-Plus (<code>LB 4/1</code>: 100 vs. 212 s; <code>LB 4/2</code>: 118 s, −44%) and <b>37%</b> on τ²-bench (<code>LB 4/2</code>: 11.5 vs. 18.4 s; <code>LB 4/1</code>: 13.8 s, −25%).</sub>
 </p>
 
 ### Ouro-2.6B (11-Benchmark Average & Batch-1 Serving)
@@ -227,13 +227,13 @@ def decode_step(token, Kp, Vp, kv_ans, n):
 </p>
 
 <details>
-<summary><b>More figures</b> (wall-time split, batch 1/8/32 frontiers, Ouro-2.6B-Thinking 4/2, and Lev decision models)</summary>
+<summary><b>More figures</b> (matched-budget causal controls, batch 1/8/32 frontiers, Ouro-2.6B-Thinking 4/2, and Lev decision models)</summary>
 <br/>
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="paper/figs/fig_time.png" alt="Prefill vs decode wall-time split" width="96%"><br/>
-      <sub><b>Prefill is &lt;3% of wall time</b> (batch 1 CoT)</sub>
+      <img src="paper/figs/fig_inkling_controls.png" alt="Matched-budget causal controls on 26.4B Inkling-2" width="96%"><br/>
+      <sub><b>26.4B matched-budget causal controls</b> (LoopBridge vs. Distilled &amp; 0-grad)</sub>
     </td>
     <td align="center" width="50%">
       <img src="paper/figs/fig_equal.png" alt="Ouro-2.6B-Thinking 4/2 per benchmark" width="98%"><br/>
@@ -275,17 +275,17 @@ git clone https://github.com/yanghu819/loopbridge && cd loopbridge
 uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro
 # Expected final line: ALL PAPER-TO-REPO PROVENANCE & NUMBER CHECKS PASSED (0 DISCREPANCIES)!
 
-# Redraw all 17 plotted paper figures (18 incl. Fig 9 pseudocode) & verify 26.4B sparse-MoE paired bootstrap 95% CIs
+# Redraw all 16 plotted paper figures (17 incl. Fig 8 pseudocode) & verify 26.4B sparse-MoE paired bootstrap 95% CIs
 uv run --with numpy --with matplotlib python ouro/scripts/paper_figs.py
 uv run --with numpy --with matplotlib python inkling/make_figs.py
 ```
 
 ### 3. Download released checkpoints & distillation data (ModelScope)
 
-All **21 core LoopBridge adapters** (8 Ouro + 13 26.4B sparse-MoE, including all Table 1 flagship checkpoints: `4/3 r=0`, `4/2 r=0`, `4/2 +LoRA`, `4/1 +LoRA`, `3/1 +LoRA`, `5/3 r=0`, `4/3 +LoRA`, and `Universal 0%-synth`, every file SHA256-verified) and all **8 dataset archives** (**5 GPQA-free, 13-gram-decontaminated 26.4B Inkling-2/VarLoop corpora** + **1 Ouro 48M training mix** [post-hoc 13-gram audited in Appendix G] + **2 Ouro evaluation sets** [`bench`, `bench-mini`]) are publicly hosted on ModelScope:
+All **24 core LoopBridge adapters** (8 Ouro + 16 26.4B sparse-MoE, including all Table 1 flagship checkpoints: `4/3 r=0`, `4/2 r=0`, `4/2 +LoRA`, `4/1 +LoRA (v8 hybrid & v3)`, `3/1 +LoRA`, `4/2 V-only`, `4/3 V-only`, `5/3 r=0`, `4/3 +LoRA`, and `Universal 0%-synth`, every file SHA256-verified) and all **9 dataset archives** (**6 GPQA-free, 13-gram-decontaminated 26.4B Inkling-2/VarLoop corpora** + **1 Ouro 48M training mix** [post-hoc 13-gram audited in Appendix G] + **2 Ouro evaluation sets** [`bench`, `bench-mini`]) are publicly hosted on ModelScope:
 
-- **Adapter Checkpoints (21):** [`torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge) (`ouro-2.6b`, `ouro-2.6b-thinking`, `ouro-1.4b`, `ouro-1.4b-thinking`, `tml-d24-varloop`, `inkling-2-mini`)
-- **Distillation & Eval Data (8):** [`torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data) (`mix-data-48m`, `bench`, `bench-mini`, `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-inkling-v3`, `train-mini-v4-gkd`)
+- **Adapter Checkpoints (24):** [`torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge) (`ouro-2.6b`, `ouro-2.6b-thinking`, `ouro-1.4b`, `ouro-1.4b-thinking`, `tml-d24-varloop`, `inkling-2-mini`)
+- **Distillation & Eval Data (9):** [`torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data) (`mix-data-48m`, `bench`, `bench-mini`, `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-varloop-v8-hybrid-t4`, `train-inkling-v3`, `train-mini-v4-gkd`)
 - **Base Models (ModelScope / HF):** [Ouro-2.6B](https://modelscope.cn/models/bytedance-community/Ouro-2.6B) · [Ouro-2.6B-Thinking](https://modelscope.cn/models/bytedance-community/Ouro-2.6B-Thinking) · [Ouro-1.4B](https://modelscope.cn/models/bytedance-community/Ouro-1.4B) · [Ouro-1.4B-Thinking](https://modelscope.cn/models/bytedance-community/Ouro-1.4B-Thinking) · [TML-d24-varloop-research](https://huggingface.co/thinkingmachines/TML-d24-varloop-research) · [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
 
 ```bash

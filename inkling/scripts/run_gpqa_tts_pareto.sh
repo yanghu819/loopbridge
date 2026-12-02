@@ -8,15 +8,19 @@
 #   M_VL=/path/to/TML-d24-varloop CKPT_ROOT=/path/to/checkpoints OUT_ROOT=./eval_gpqa_tts bash inkling/scripts/run_gpqa_tts_pareto.sh
 set -euo pipefail
 
-VLLM_PY="${VLLM_PY:-/dev/shm/vllm-venv/bin/python}"
-VLLM_BIN="${VLLM_BIN:-/dev/shm/vllm-venv/bin/vllm}"
-M_VL="${M_VL:-/dev/shm/inkling/model_varloop}"
-DATA_ORIG="${DATA_ORIG:-/dev/shm/inkling/data/eval_official_exact}"
-DATA_TTS="${DATA_TTS:-/dev/shm/inkling/data/eval_gpqa_tts}"
-OUT_ROOT="${OUT_ROOT:-/dev/shm/inkling/eval_gpqa_tts}"
-CKPT_ROOT="${CKPT_ROOT:-/dev/shm/inkling/modelscope_verify/tml-d24-varloop}"
-RUNS_ROOT="${RUNS_ROOT:-/dev/shm/inkling/runs}"
-LOG_DIR="${LOG_DIR:-/dev/shm/inkling/vllm_logs}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
+
+VLLM_PY="${VLLM_PY:-python3}"
+VLLM_BIN="${VLLM_BIN:-vllm}"
+M_VL="${M_VL:?Set M_VL to local ThinkingMachines/tml-d24-varloop directory}"
+DATA_ORIG="${DATA_ORIG:-${REPO_ROOT}/eval_official_exact}"
+DATA_TTS="${DATA_TTS:-${REPO_ROOT}/eval_gpqa_tts_data}"
+OUT_ROOT="${OUT_ROOT:-${REPO_ROOT}/eval_gpqa_tts}"
+CKPT_ROOT="${CKPT_ROOT:-${REPO_ROOT}/checkpoints/tml-d24-varloop}"
+[[ -d "${CKPT_ROOT}/tml-d24-varloop" ]] && CKPT_ROOT="${CKPT_ROOT}/tml-d24-varloop"
+RUNS_ROOT="${RUNS_ROOT:-${REPO_ROOT}/runs}"
+LOG_DIR="${LOG_DIR:-${OUT_ROOT}/vllm_logs}"
 URLS="http://127.0.0.1:8000 http://127.0.0.1:8001 http://127.0.0.1:8002 http://127.0.0.1:8003 http://127.0.0.1:8004 http://127.0.0.1:8005 http://127.0.0.1:8006 http://127.0.0.1:8007"
 
 resolve_ckpt() {

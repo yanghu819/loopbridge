@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Complete provenance for all 21 LoopBridge ModelScope checkpoints (SHA256), all 8 ModelScope dataset archives (5 GPQA-free 26.4B corpora + 3 Ouro training/eval archives, SHA256), 28 training run entries (18 with full setup/result manifests plus checkpoint hashes across all 28), Procrustes/Cross-Ridge fits, and tau2 visible-token split.",
+  "description": "Complete provenance for all 24 LoopBridge ModelScope checkpoints (SHA256), all 9 ModelScope dataset archives (6 GPQA-free 26.4B corpora + 3 Ouro training/eval archives, SHA256), 31 training run entries, Procrustes/Cross-Ridge fits, and tau2 visible-token split.",
   "modelscope_models_repo": "https://modelscope.cn/models/torushy/LoopBridge",
   "modelscope_datasets_repo": "https://modelscope.cn/datasets/torushy/LoopBridge-Data",
   "modelscope_checkpoint_sha256": {
@@ -24,7 +24,10 @@
     "tml-d24-varloop/loopbridge-4x1-24m/checkpoint-24m.pt": "0bf91107c1d9f2909e09ad3d4bdf83cb218963cd30c69b9fac89368bcf941899",
     "tml-d24-varloop/loopbridge-5x3-kvonly-12m/checkpoint-12m.pt": "962dc8cf2584ff417b48f20b1a0d61d317bc3cf4dcd25c0d517d90ffea1264ad",
     "tml-d24-varloop/loopbridge-4x3-onpolicy-12m/checkpoint-12m.pt": "887c8090bf410c5ba9c7c49d742b44df33c739e0d39b32ed595032a16b92cb83",
-    "tml-d24-varloop/loopbridge-univ-0synth-18m/checkpoint-18m.pt": "c97e2b9c98761b88bb7d015bc30a110583fa368c3df463e3a959d8813637f799"
+    "tml-d24-varloop/loopbridge-univ-0synth-18m/checkpoint-18m.pt": "c97e2b9c98761b88bb7d015bc30a110583fa368c3df463e3a959d8813637f799",
+    "tml-d24-varloop/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt": "e37b33c428a60b3b3b9bb69e232a49094d0c1e03645374285e335406ba4654c9",
+    "tml-d24-varloop/loopbridge-4x2-v7-vonly-32m/checkpoint-32m.pt": "473b789c7ce1665f3a656b7e0256aac4b384f965df8818ab37a015eed937ef3",
+    "tml-d24-varloop/loopbridge-4x3-v8-vonly-24m/checkpoint-24m.pt": "5fc1a1220d642ff822c0ea3c78ed1d842b324390fac4cf37ef54ac8cc25cae4c"
   },
   "modelscope_dataset_sha256": {
     "mix-data-48m.tar.gz": "7941c4392524f01ed362933860b3c83807bd2bc0e1050bab8e942371841f4e97",
@@ -34,7 +37,8 @@
     "train-varloop-v5-t4.tar.gz": "8a16e030df6ccd2f05d604aeecc17143c8562f8a4d50b72250501a5dfc3ac301",
     "train-varloop-v5-nosynth-t4.tar.gz": "170504e1096bd9fa556293f3af8f7f0172e10c84e3db0be53d279644ac196a94",
     "train-inkling-v3.tar.gz": "25890a55db271a9f135383ef3f3e2034439827c5c6df8af2b5d9eaab0b420f3e",
-    "train-mini-v4-gkd.tar.gz": "5f7f28663e94f1b57b5efc1ec1a853b9e0ad06edb89215579e37f4ca67d13d55"
+    "train-mini-v4-gkd.tar.gz": "5f7f28663e94f1b57b5efc1ec1a853b9e0ad06edb89215579e37f4ca67d13d55",
+    "train-varloop-v8-hybrid-t4.tar.gz": "ec9562f67283ea7ccd3bf4d582b1f8107dbf66fe8cad2032af7265f69ede93b5"
   },
   "data_manifests": {
     "eval_official_exact": {

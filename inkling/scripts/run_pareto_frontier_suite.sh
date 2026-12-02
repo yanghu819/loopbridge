@@ -7,15 +7,16 @@
 #      32K -> 64K -> 128K -> 256K, top_p=1.0 avg@2, anchored to existing 512K avg@4).
 set -euo pipefail
 
-REPO="${REPO:-/dev/shm/loopbridge_repro}"
-VLLM_PY="${VLLM_PY:-/dev/shm/vllm-venv/bin/python}"
-VLLM_BIN="${VLLM_BIN:-/dev/shm/vllm-venv/bin/vllm}"
-M_VL="${M_VL:-/dev/shm/inkling/model_varloop}"
-CKPT_ROOT="${CKPT_ROOT:-/dev/shm/loopbridge_repro/checkpoints/tml-d24-varloop}"
-OUT="${OUT:-/dev/shm/inkling/eval_pareto_suite}"
-MRCR_DATA="${MRCR_DATA:-/dev/shm/inkling/eval_mrcr_decay}"
-RAW_DIR="${RAW_DIR:-/dev/shm/inkling/data/official_sec5}"
-PROMPT_SRC="${PROMPT_SRC:-/dev/shm/inkling/data/eval_official_exact/mrcr_8n_256k_512k.jsonl}"
+REPO="${REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+VLLM_PY="${VLLM_PY:-python3}"
+VLLM_BIN="${VLLM_BIN:-vllm}"
+M_VL="${M_VL:?Set M_VL to local ThinkingMachines/tml-d24-varloop directory}"
+CKPT_ROOT="${CKPT_ROOT:-${REPO}/checkpoints/tml-d24-varloop}"
+[[ -d "${CKPT_ROOT}/tml-d24-varloop" ]] && CKPT_ROOT="${CKPT_ROOT}/tml-d24-varloop"
+OUT="${OUT:-${REPO}/eval_pareto_suite}"
+MRCR_DATA="${MRCR_DATA:-${REPO}/eval_mrcr_decay}"
+RAW_DIR="${RAW_DIR:-${REPO}/official_sec5}"
+PROMPT_SRC="${PROMPT_SRC:-${REPO}/eval_official_exact/mrcr_8n_256k_512k.jsonl}"
 
 export PYTHONPATH="$REPO"
 mkdir -p "$OUT/vllm_logs" "$OUT/hw_pareto" "$OUT/h100_80g" "$OUT/lb31_240k" "$OUT/mrcr_decay"
