@@ -1,8 +1,9 @@
 # Archive
 
 The Ouro phase finished on 2026-11-19 and the 26.4B sparse-MoE Day-0 vLLM phase (31-arm controlled `5×avg@4` sweep,
-unified official `top_p=1.0` single-turn frontier, full `BrowseComp-Plus avg@2`, external `Qwen3-235B` `τ²-bench avg@4`,
-and isolated `1×B300` live vLLM hero systems matrix) finished on 2026-12-01. The 8-GPU B300 boxes' tmpfs working
+unified official `top_p=1.0` single-turn frontier, 16K–512K MRCR capacity decay, 1×B300 hardware Pareto & `≤80 GiB` H100 check,
+parallel test-time scaling on GPQA `Maj@1..8` & BrowseComp-Plus `SymConf@1..4`, full `BrowseComp-Plus avg@2` [16,600 core eps],
+external `Qwen3-235B` `τ²-bench avg@4` [13,344 eps], and isolated `1×B300` live vLLM hero systems matrix) finished on 2026-12-02. The 8-GPU B300 boxes' tmpfs working
 directories (`/dev/shm`) are archived to ModelScope once all results and winning checkpoints are verified. This file
 says what survived, and where.
 
@@ -23,10 +24,10 @@ and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` redraw every figure. T
 
 ## Public release on ModelScope
 
-All **21 core LoopBridge adapter checkpoints** (8 Ouro adapters SHA256-matched to `ouro/results/provenance/training/` plus **13 26.4B sparse-MoE adapters** for `TML-d24-varloop-research` and `Inkling-2-Mini` — covering every Table 1 flagship arm including `loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, and `loopbridge-univ-0synth-18m`, every file SHA256-verified in `inkling/results/provenance.json` and in `SHA256SUMS.txt` on ModelScope) and all **8 SHA256-verified dataset archives** (**5 GPQA-free, 13-gram-decontaminated 26.4B corpora**: `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-inkling-v3`, `train-mini-v4-gkd`; **1 Ouro 48M training mix** `mix-data-48m` [post-hoc 13-gram audited in Appendix G]; and **2 Ouro eval sets** `bench`, `bench-mini`) are publicly available on ModelScope:
+All **24 core LoopBridge adapter checkpoints** (8 Ouro adapters SHA256-matched to `ouro/results/provenance/training/` plus **16 26.4B sparse-MoE adapters** for `TML-d24-varloop-research` and `Inkling-2-Mini` — covering every Table 1 flagship arm including `loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-v8-hybrid-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-4x2-v7-vonly-32m`, `loopbridge-4x3-v8-vonly-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, and `loopbridge-univ-0synth-18m`, every file SHA256-verified in `inkling/results/provenance.json` and in `SHA256SUMS.txt` on ModelScope) and all **9 SHA256-verified dataset archives** (**6 GPQA-free, 13-gram-decontaminated 26.4B corpora**: `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-varloop-v8-hybrid-t4`, `train-inkling-v3`, `train-mini-v4-gkd`; **1 Ouro 48M training mix** `mix-data-48m` [post-hoc 13-gram audited in Appendix G]; and **2 Ouro eval sets** `bench`, `bench-mini`) are publicly available on ModelScope:
 
-- **Checkpoints (21):** [`https://modelscope.cn/models/torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge)
-- **Data (8):** [`https://modelscope.cn/datasets/torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
+- **Checkpoints (24):** [`https://modelscope.cn/models/torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge)
+- **Data (9):** [`https://modelscope.cn/datasets/torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
 
 ## Private cold archive
 

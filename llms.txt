@@ -62,50 +62,60 @@ Main findings (95% paired bootstrap intervals in the paper):
   nvidia-smi startup VRAM on 1xB300):
   * Official uncapped top_p=1.0 single-turn frontier (eval_official_align_topp1.json, exact Thinking Machines T=1.0, top_p=1.0,
     avg@4 on GPQA Diamond 198x4, GraphWalks BFS 256K 100x4, MRCR v2 512K 100x4): ALL 6/6 native models (18/18 cells) align
-    tightly (mean signed delta = +0.06 pp on n>=2, -0.45 pp all 18, mean |delta|=1.53 pp). On n<=2: LB 4/1 (+LoRA) sweeps 3/3
-    significantly (+11.06* avg: GPQA 74.12% +4.55* p=0.0036, GW 38.44% +18.24* p<1e-4, MRCR 31.90% +10.38* p<1e-4; 2.53-2.87x
-    decode vs 4/4; LB 3/1 hits 49.11%, +12.01*); r=0 LB 4/2 sweeps 3/3 over 2/2 (69.51% vs 67.34%, GPQA 80.68% +2.40* p=0.026);
-    merged on-policy LoRA LB 4/2 boosts avg to 72.60% (+5.26* vs 2/2: GW 60.69% +5.18* p=0.0040, MRCR 76.94% +8.70* p=0.0020,
-    GPQA 80.18% +1.89) at 1.80-1.81x decode (0.0% LoRA merge overhead). Honest boundaries: r=0 LB 4/3 hits 76.53% (matches 4/4
-    on GPQA 82.58% and 3/3 on GW 62.44%, trails 3/3 on 512K MRCR 84.56% vs 90.14% [-5.58*, p=0.0076; 3-bench -2.09*, p=0.038];
-    LoRA 4/3 drops further to 82.23% MRCR); OOD m=5 saturates/degrades on both Orig 5/5 and LB 5/3 (m_opt = 4).
-  * BrowseComp-Plus v2 avg@2 (eval_browsecomp_plus_v2_avg2.json: 8 core arms x N=830x2 = 13,280 episodes, 100K-doc offline BM25,
-    external Qwen3-32B-FP8 blind judge, 0 parse errors, 93.7-95.5% APC): strictly monotonic official baselines (1/1 27.05% @
-    41.95s < 2/2 40.54% @ 53.50s < 3/3 48.43% @ 76.42s < 4/4 49.40% @ 104.59s; Mini 3/3 52.47% vs published o3 BM25 49.3%).
-    Under Policy I-exact: LB 3/1 hits 38.73% @ 40.56s (+11.69* p<1e-4, 2.58x vs 4/4, faster than 1/1; s100 LB 4/1 39.76% @
-    38.23s, 2.74x), r=0 LB 4/2 hits 43.86% @ 51.67s (+3.31* p=0.0044, 2.02x vs 4/4, faster than 2/2; ties LoRA 4/2 on s100
-    44.58% vs 44.70%), and r=0 LB 4/3 hits 48.67% @ 77.72s (98.5% of 4/4, 1.35x).
+    tightly (mean signed delta = +0.06 pp on n>=2, -0.45 pp all 18, mean |delta|=1.53 pp). On n<=2: flagship LB 4/1 (+LoRA,
+    v8 hybrid JSD) reaches 53.2% avg (+16.1* vs Orig 1/1's 37.1%: GPQA 72.7% +3.2, GW 256K 50.0% +29.8* p<1e-4, MRCR 512K
+    36.8% +15.3* p<1e-4; controlled v3 LB 4/1: 48.2% +11.1*; LB 3/1: 49.1% +12.0*) at 2.72x 128K B=4 decode vs 4/4; r=0 LB
+    4/2 sweeps 3/3 over 2/2 (69.5% vs 67.3%, GPQA 80.7% +2.4* p=0.026); merged on-policy LoRA LB 4/2 boosts avg to 72.6%
+    (+5.3* vs 2/2: GW 60.7% +5.2* p=0.0040, MRCR 76.9% +8.7* p=0.0020, GPQA 80.2% +1.9) at 1.73x decode (0.0% LoRA merge
+    overhead). Honest boundaries & NoPE key-drift recovery: r=0 LB 4/3 hits 76.5% (matches 4/4 on GPQA 82.6% and 3/3 on GW
+    62.4%, trails 3/3 on 512K MRCR 84.6% vs 90.1% [-5.6*, p=0.0076]); freezing global-3 key maps (`--freeze-key-maps`, V-only
+    LB 4/3 v8) recovers 512K MRCR to 86.9% / GW 64.0% / 77.6% avg (and zero-parameter TF 4/3 Anchored hits 88.7% MRCR /
+    78.4% avg matching 3/3); OOD m=5 degrades on both Orig 5/5 and LB 5/3 (m_opt = 4).
+  * Parallel Test-Time Scaling x LoopBridge (eval_gpqa_tts_pareto.json & eval_browsecomp_agent_tts.json, Fig 16, exact
+    unbiased C(S,k)): on GPQA Diamond (Maj@1..8, N=198, S=8), LB 4/2 (+LoRA) Maj@3 hits 82.0% in 37s (beating Orig 4/4 Maj@1
+    81.9% in 38s) and Maj@8 hits 83.8% in 57s (+2.5* vs Orig 2/2's 81.3% ceiling); on BrowseComp-Plus (SymConf@1..4, N=830,
+    zero external verifier), r=0 LB 4/2 @4 hits 58.4% in 74s (beating Orig 4/4 @2's 57.5% in 127s at 1.71x faster wall and
+    less total GPU time [203 vs 208s]) and r=0 LB 4/3 @4 reaches 61.2% in 112s (+3.7* vs 4/4 @2, p=0.0048; matching 4/4 @3's
+    61.7% in 139s at 1.24x faster wall).
+  * BrowseComp-Plus v2 avg@2 (eval_browsecomp_plus_v2_avg2.json: 10 core arms x N=830x2 = 16,600 episodes, 100K-doc offline
+    BM25, external Qwen3-32B-FP8 blind judge, 0 parse errors, 93.7-95.5% APC): strictly monotonic official baselines (1/1
+    27.1% @ 42.0s < 2/2 40.5% @ 53.5s < 3/3 48.4% @ 76.4s < 4/4 49.4% @ 104.6s; Mini 3/3 52.5% vs published o3 BM25 49.3%).
+    Under Policy I-exact: flagship LB 4/1 (+LoRA, v8) hits 39.5% @ 39.3s (+12.4* p<1e-4, 2.66x vs 4/4, faster than 1/1; LB 3/1
+    38.7% @ 40.6s, 2.58x), r=0 LB 4/2 hits 43.9% @ 51.7s (+3.3* p=0.0044, 2.02x vs 4/4, faster than 2/2; ties LoRA 4/2 44.0%,
+    p=0.90), and r=0 LB 4/3 hits 48.7% @ 77.7s (98.5% of 4/4, 1.35x).
   * External Qwen3-235B tau2-bench avg@4 (eval_tau2_bench_qwen235b_avg4.json: 12 arms x 278x4 = 13,344 episodes, independent
     Qwen/Qwen3-235B-A22B-Instruct-2507-FP8 user simulator & NL judge, 0 errors/0 truncations/0 max-step hits, 96% APC): strictly
-    monotonic official baselines (1/1 50.45% @ 7.79s < 2/2 69.96% @ 8.32s < 3/3 73.65% @ 10.66s < 4/4 74.73% @ 13.73s). Under
-    Policy I-exact: LB 4/1 hits 61.60% @ 8.11s (+11.15* p<1e-4, 1.69x; LB 3/1 60.43% +9.98*), r=0 LB 4/2 hits 73.02% @ 8.43s
-    (+3.06 p=0.061, 97.7% of 4/4 at 1.63x, directionally edging LoRA 4/2 71.85% p=0.45), and r=0 LB 4/3 hits 75.36% @ 10.56s
-    (numerically #1 overall, matching full Orig 4/4 [+0.63 p=0.75] and Orig 3/3 [+1.71 p=0.30] at 1.30x).
+    monotonic official baselines (1/1 50.5% @ 7.8s < 2/2 70.0% @ 8.3s < 3/3 73.7% @ 10.7s < 4/4 74.7% @ 13.7s). Under Policy
+    I-exact: flagship LB 4/1 (+LoRA, v8) hits 60.6% @ 8.4s (+10.2* p<1e-4, 1.64x; v3 4/1 61.6% @ 8.1s; LB 3/1 60.4% +10.0*),
+    r=0 LB 4/2 hits 73.0% @ 8.4s (+3.1 p=0.061, 97.7% of 4/4 at 1.63x, edging LoRA 4/2 71.9% p=0.45), and r=0 LB 4/3 hits
+    75.4% @ 10.6s (numerically #1 overall, matching full Orig 4/4 [+0.6 p=0.75] and Orig 3/3 [+1.7 p=0.30] at 1.30x).
   * Isolated 8-GPU 1xB300 live vLLM systems & physical VRAM hero matrix (eval_b300_systems_hero.json, unpatched official vllm
-    serve for Orig 1/1-4/4 vs live Policy I-exact, util=0.55, 262K max_len): 0.0% decode overhead (128K TPOT: 4/3 4.45 vs 4.46 ms,
-    4/2 3.18-3.22 vs 3.20 ms, 4/1 2.27 vs 2.50 ms; 1.29-2.87x decode & 1.21-2.17x E2E speedup vs 4/4), 0.0% LoRA merge overhead
-    (11.37 vs 11.40 s at 128K 5-turn), exact 78.82-79.39% 5-turn APC parity (0.00% loss, 0.3-2.7 ms incremental fold [<=1 ms
-    for 4/1-4/2], 1.20-2.04x at B=1-4), and exact +30.0%/+50.0%/+70.0% static shadow KV VRAM.
+    serve for Orig 1/1-4/4 vs live Policy I-exact, util=0.55, 262K max_len) & hardware Pareto (eval_hardware_pareto_b300.json):
+    0.0% decode overhead (128K TPOT: 4/3 4.45 vs 4.46 ms, 4/2 3.18-3.22 vs 3.20 ms, 4/1 2.27 vs 2.50 ms; 1.29-2.87x decode &
+    1.21-2.17x E2E speedup vs 4/4), 0.0% LoRA merge overhead (11.37 vs 11.40 s at 128K 5-turn), exact 78.82-79.39% 5-turn APC
+    parity (0.00% loss, 0.3-2.7 ms incremental fold [<=1 ms for 4/1-4/2], 1.20-2.04x at B=1-4), exact +30.0%/+50.0%/+70.0%
+    static shadow KV VRAM, and <=80 GiB H100 verification (69.1 GiB single-turn / 73.6 GiB Policy I-exact LB 4/2).
 - Baselines: the Ouro distilled baselines move by at most 0.9 points over 0.3x-3x learning rates (0.7 at rank 16, 0.9 at rank 80).
 
 Limitations stated by the author: timing on one GPU family (NVIDIA B300) up to batch 32; under extreme cold prefill-dominated
 batching (L=240K, B=32, out=64; 3,840:1 prompt-to-output), chunked-prefill queueing yields 0.98-1.01x batch wall time vs Orig
 4/4 (0.56-0.57x vs 2/2; 0.68-0.70x prefill-interleaved decode TPOT), whereas realistic reasoning and APC multi-turn workloads achieve
 1.20-2.87x; at n=3, r=0 LB 4/3 matches Orig 4/4 on tau2-bench and recovers 98.5% on BrowseComp-Plus, but trails Orig 3/3 on
-single-turn 512K top_p=1.0 MRCR (-5.58* pp; 3-bench avg -2.09*, p=0.038; LoRA 4/3 scores 82.2%); static CUDA-Graph-safe Policy
-I-exact shadow buffers add +30.0%/+50.0%/+70.0% of raw global-KV VRAM (36.1/60.6/79.2 GiB static shadow; 184.5/209.1/219.8 vs
-148.8 GiB startup VRAM under --no-enable-extensible-kv-cache).
+single-turn 512K top_p=1.0 MRCR (-5.6* pp; 3-bench avg -2.1*, p=0.038; freezing key maps in V-only LB 4/3 recovers 86.9% MRCR
+and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Graph-safe Policy I-exact shadow buffers add
++30.0%/+50.0%/+70.0% of raw global-KV VRAM (36.1/60.6/79.2 GiB static shadow; 184.5/209.1/219.8 vs 148.8 GiB startup VRAM under
+--no-enable-extensible-kv-cache).
 
 ## Docs
 - README.md: findings, unified official top_p=1.0 single-turn & full-scale agentic results, quick start, repository map
 - REPRODUCE.md: every table and figure -> script -> result file; Ouro and 26.4B vLLM commands
-- paper/loopbridge.pdf: the compiled arXiv paper (<=8-page ACL main body + Appendices A-P)
+- paper/loopbridge.pdf: the compiled 43-page arXiv paper (<=8-page ACL main body + Appendices A-P; 17 figures, 25 tables)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (0 discrepancies across all tables, citations, and provenance)
-- inkling/results/: eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_browsecomp_plus_v2_avg2.json (13,280 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_b300_systems_hero.json (isolated 8-GPU 1xB300 live vLLM systems & VRAM hero matrix), provenance.json (all 21 checkpoint & 8 dataset SHA256s + 28 training run entries), plus Appendix control JSONs (eval_official_exact_avg4.json [31 arms], eval_official_exact.json, vllm_sse_*.json, poisson_saturated_rebuttal.json, systems_rebuttal/, multiturn_systems_iex_b300.json, multiturn_systems_b300.json, eval_tau2_bench_v2_avg4.json)
+- inkling/verify_paper_numbers.py: single-command automated verifier (1,280 checks, 0 discrepancies across all tables, citations, SHA256s, and Ouro stats)
+- inkling/results/: eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto_b300.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_b300_systems_hero.json (isolated 8-GPU 1xB300 live vLLM systems & VRAM hero matrix), provenance.json (all 24 checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs (eval_official_exact_avg4.json [31 arms], eval_official_exact.json, vllm_sse_*.json, poisson_saturated_rebuttal.json, systems_rebuttal/, multiturn_systems_iex_b300.json, multiturn_systems_b300.json, eval_tau2_bench_v2_avg4.json)
 - ouro/results/provenance/: Ouro run manifests, logs, configs, and checkpoint hashes
 - docs/ARCHIVE.md: public ModelScope checkpoints/data (`torushy/LoopBridge`, `torushy/LoopBridge-Data`) and cold-archive notes
-- Checkpoints (ModelScope, 21 adapters: 8 Ouro + 13 26.4B MoE): https://modelscope.cn/models/torushy/LoopBridge
-- Data (ModelScope, 8 archives: 5 GPQA-free 13-gram-decontaminated 26.4B corpora + 1 Ouro 48M mix + 2 Ouro eval sets): https://modelscope.cn/datasets/torushy/LoopBridge-Data
+- Checkpoints (ModelScope, 24 adapters: 8 Ouro + 16 26.4B MoE): https://modelscope.cn/models/torushy/LoopBridge
+- Data (ModelScope, 9 archives: 6 GPQA-free 13-gram-decontaminated 26.4B corpora + 1 Ouro 48M mix + 2 Ouro eval sets): https://modelscope.cn/datasets/torushy/LoopBridge-Data
 - docs/DEPRECATED.md: pruned legacy scripts/arms and remaining optional branches
 - The tag paper-arxiv points to the exact commit the arXiv PDF and all figures/tables were built from.

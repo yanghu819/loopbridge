@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Complete provenance for all 24 LoopBridge ModelScope checkpoints (SHA256), all 9 ModelScope dataset archives (6 GPQA-free 26.4B corpora + 3 Ouro training/eval archives, SHA256), 31 training run entries, Procrustes/Cross-Ridge fits, and tau2 visible-token split.",
+  "description": "Complete provenance for all 24 LoopBridge ModelScope checkpoints (SHA256), all 9 ModelScope dataset archives (6 GPQA-free 26.4B corpora + 3 Ouro training/eval archives, SHA256), 32 training run entries, Procrustes/Cross-Ridge fits, and tau2 visible-token split.",
   "modelscope_models_repo": "https://modelscope.cn/models/torushy/LoopBridge",
   "modelscope_datasets_repo": "https://modelscope.cn/datasets/torushy/LoopBridge-Data",
   "modelscope_checkpoint_sha256": {
@@ -26,7 +26,7 @@
     "tml-d24-varloop/loopbridge-4x3-onpolicy-12m/checkpoint-12m.pt": "887c8090bf410c5ba9c7c49d742b44df33c739e0d39b32ed595032a16b92cb83",
     "tml-d24-varloop/loopbridge-univ-0synth-18m/checkpoint-18m.pt": "c97e2b9c98761b88bb7d015bc30a110583fa368c3df463e3a959d8813637f799",
     "tml-d24-varloop/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt": "e37b33c428a60b3b3b9bb69e232a49094d0c1e03645374285e335406ba4654c9",
-    "tml-d24-varloop/loopbridge-4x2-v7-vonly-32m/checkpoint-32m.pt": "473b789c7ce1665f3a656b7e0256aac4b384f965df8818ab37a015eed937ef3",
+    "tml-d24-varloop/loopbridge-4x2-v7-vonly-32m/checkpoint-32m.pt": "473b789c7ce1665f3a656b7e0256aac4b384f965df8818ab37a015eed7937ef3",
     "tml-d24-varloop/loopbridge-4x3-v8-vonly-24m/checkpoint-24m.pt": "5fc1a1220d642ff822c0ea3c78ed1d842b324390fac4cf37ef54ac8cc25cae4c"
   },
   "modelscope_dataset_sha256": {
@@ -1461,6 +1461,20 @@
         "p90": 2763,
         "max": 3072
       }
+    },
+    "train_varloop_v8_hybrid_t4": {
+      "total_rows": 16686,
+      "composition": "50/50 mix of train_inkling_v3 (8,343 sampled rows) + train_varloop_v5_onpolicy_t4 (8,343 rows)",
+      "eval_13gram_leaks": 0,
+      "archive": "train-varloop-v8-hybrid-t4.tar.gz",
+      "sha256": "ec9562f67283ea7ccd3bf4d582b1f8107dbf66fe8cad2032af7265f69ede93b5"
+    },
+    "train_varloop_v5_nosynth_t4": {
+      "total_rows": 5400,
+      "composition": "100% natural real-text subset (64.7% rows) of train_varloop_v5_onpolicy_t4 (0% synthetic)",
+      "eval_13gram_leaks": 0,
+      "archive": "train-varloop-v5-nosynth-t4.tar.gz",
+      "sha256": "170504e1096bd9fa556293f3af8f7f0172e10c84e3db0be53d279644ac196a94"
     }
   },
   "training_runs": {
@@ -2925,6 +2939,318 @@
         "checkpoint-18m.pt": {
           "bytes": 132132365,
           "sha256": "c97e2b9c98761b88bb7d015bc30a110583fa368c3df463e3a959d8813637f799"
+        }
+      }
+    },
+    "vl_lb_4_1_v8_hybrid_jsd03": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            4,
+            1
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            1
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "freeze_key_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.3,
+          "pass_pairing": "tail"
+        },
+        "trainable_parameters": 61035264,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          16000000,
+          24000000
+        ],
+        "data_rows": 16686,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "4x1",
+        "kl_tokens": 24018228,
+        "optimizer_steps": 558,
+        "elapsed_sec": 10391.558582781814,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "4x1",
+          "step": 558,
+          "kl_tokens": 24018228,
+          "block_tokens": 40157,
+          "kl": 0.046750284533745565,
+          "student_ce": 0.4621552768645244,
+          "teacher_ce": 0.4291228194557006,
+          "lr": 1.5e-05,
+          "grad_norm": 0.028915582224726677,
+          "tok_per_sec": 2311.541016571471,
+          "elapsed_sec": 10390.569679626264
+        }
+      },
+      "checkpoints": {
+        "checkpoint-24m.pt": {
+          "bytes": 732755721,
+          "sha256": "e37b33c428a60b3b3b9bb69e232a49094d0c1e03645374285e335406ba4654c9"
+        }
+      }
+    },
+    "vl_lb_4_2_v7_vonly_fkl": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            4,
+            2
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            2
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "freeze_key_maps": true,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 64602880,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 32000000,
+        "stop_tokens": 32000000,
+        "milestones": [
+          24000000,
+          32000000
+        ],
+        "data_rows": 8343,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "4x2",
+        "kl_tokens": 32003945,
+        "optimizer_steps": 760,
+        "elapsed_sec": 20285.075250678696,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "4x2",
+          "step": 760,
+          "kl_tokens": 32003945,
+          "block_tokens": 49987,
+          "kl": 0.008529944378556002,
+          "student_ce": 0.38970323293577813,
+          "teacher_ce": 0.3818978865901619,
+          "lr": 1.5e-05,
+          "grad_norm": 0.01215402502566576,
+          "tok_per_sec": 1577.7910319542466,
+          "elapsed_sec": 20284.02009634953
+        }
+      },
+      "checkpoints": {
+        "checkpoint-32m.pt": {
+          "bytes": 784595581,
+          "sha256": "473b789c7ce1665f3a656b7e0256aac4b384f965df8818ab37a015eed7937ef3"
+        }
+      }
+    },
+    "vl_lb_4_3_v8_vonly_fkl": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            4,
+            3
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            3
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "freeze_key_maps": true,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 65651456,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 24000000,
+        "stop_tokens": 24000000,
+        "milestones": [
+          12000000,
+          16000000,
+          24000000
+        ],
+        "data_rows": 16686,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "4x3",
+        "kl_tokens": 24018228,
+        "optimizer_steps": 558,
+        "elapsed_sec": 12398.158671535552,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "4x3",
+          "step": 558,
+          "kl_tokens": 24018228,
+          "block_tokens": 40157,
+          "kl": 0.006685923727547757,
+          "student_ce": 0.4309948193236414,
+          "teacher_ce": 0.4291228194557006,
+          "lr": 1.5e-05,
+          "grad_norm": 0.014489548280835152,
+          "tok_per_sec": 1937.4161243393664,
+          "elapsed_sec": 12397.041450344026
+        }
+      },
+      "checkpoints": {
+        "checkpoint-24m.pt": {
+          "bytes": 801372797,
+          "sha256": "5fc1a1220d642ff822c0ea3c78ed1d842b324390fac4cf37ef54ac8cc25cae4c"
+        }
+      }
+    },
+    "vl_lb_4_3_onpolicy_12m": {
+      "setup.json": {
+        "event": "start",
+        "mode": "loopbridge",
+        "cells": [
+          [
+            4,
+            3
+          ]
+        ],
+        "cell_weights": [
+          1.0
+        ],
+        "system_config": {
+          "mode": "loopbridge",
+          "decode_depths": [
+            3
+          ],
+          "lora_rank": 128,
+          "freeze_maps": false,
+          "kv_map_layers": "global",
+          "kv_map_cross_pass": true,
+          "adapt_router": true,
+          "adapt_attnres": true,
+          "adapt_rel_sink": true,
+          "adapt_sink": false,
+          "adapt_pre_loop": false,
+          "max_prefill_passes": 4,
+          "teacher_passes": 4,
+          "jsd_beta": 0.0,
+          "pass_pairing": "anchored"
+        },
+        "trainable_parameters": 68928256,
+        "world_size": 8,
+        "global_batch": 32,
+        "micro": 1,
+        "peak_lr": 0.00015,
+        "min_lr": 1.5e-05,
+        "planned_tokens": 12000000,
+        "stop_tokens": 12000000,
+        "milestones": [
+          6000000,
+          12000000
+        ],
+        "data_rows": 8343,
+        "seed": 31847
+      },
+      "result.json": {
+        "status": "completed",
+        "mode": "loopbridge",
+        "cells": "4x3",
+        "kl_tokens": 12004376,
+        "optimizer_steps": 286,
+        "elapsed_sec": 8226.216344839893,
+        "last_update": {
+          "event": "update",
+          "mode": "loopbridge",
+          "cells": "4x3",
+          "step": 286,
+          "kl_tokens": 12004376,
+          "block_tokens": 29278,
+          "kl": 0.010015901312739954,
+          "student_ce": 0.6469186720557206,
+          "teacher_ce": 0.6408536574726377,
+          "lr": 1.5e-05,
+          "grad_norm": 0.01837622933089733,
+          "tok_per_sec": 1459.5114669550333,
+          "elapsed_sec": 8224.92749923002
+        }
+      },
+      "checkpoints": {
+        "checkpoint-12m.pt": {
+          "bytes": 827588961,
+          "sha256": "887c8090bf410c5ba9c7c49d742b44df33c739e0d39b32ed595032a16b92cb83"
         }
       }
     }

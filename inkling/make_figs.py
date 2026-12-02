@@ -367,9 +367,9 @@ def make_main_body_pareto_fig(evals_avg1: dict, evals_avg4: dict, vllm_vl: dict)
     # =========================================================================
     x = np.arange(3)
     bw = 0.245
-    b1 = ax1.bar(x - bw, y_22, width=bw * 0.92, color=NAT_LIGHT, edgecolor="white", lw=0.45, zorder=3, label="Original n/n (tied)")
-    b2 = ax1.bar(x, y_42_kv, width=bw * 0.92, color=OURS_LIGHT, edgecolor="white", lw=0.45, zorder=3, label="LoopBridge 4/2 (r=0 KV)")
-    b3 = ax1.bar(x + bw, y_42_op, width=bw * 0.92, color=OURS_DARK, edgecolor="white", lw=0.45, zorder=3, label="LoopBridge 4/n (+LoRA)")
+    ax1.bar(x - bw, y_22, width=bw * 0.92, color=NAT_LIGHT, edgecolor="white", lw=0.45, zorder=3, label="Original n/n (tied)")
+    ax1.bar(x, y_42_kv, width=bw * 0.92, color=OURS_LIGHT, edgecolor="white", lw=0.45, zorder=3, label="LoopBridge 4/2 (r=0 KV)")
+    ax1.bar(x + bw, y_42_op, width=bw * 0.92, color=OURS_DARK, edgecolor="white", lw=0.45, zorder=3, label="LoopBridge 4/n (+LoRA)")
 
     for j in range(3):
         ax1.hlines(y_44[j], x[j] - 0.39, x[j] + 0.39, color=NAT, ls=":", lw=1.15, zorder=5)
@@ -439,7 +439,7 @@ def make_main_body_pareto_fig(evals_avg1: dict, evals_avg4: dict, vllm_vl: dict)
 def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
     """Appendix Figure (fig_inkling_controls.pdf): Clean matched-budget causal controls (LoopBridge vs
     param- and budget-matched Tied KV / Distilled controls across variable-depth VarLoop and fixed-depth Mini;
-    full 24-arm top_p=0.95 grid including n=3 native saturation is reported in Table 23)."""
+    full 24-arm top_p=0.95 grid including n=3 native saturation is reported in Table 20)."""
     fig, (ax1, ax2) = plt.subplots(
         1, 2, figsize=(6.9, 2.75), gridspec_kw={"width_ratios": [1.22, 0.95], "wspace": 0.24}
     )
@@ -541,23 +541,21 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
 
 
 def make_multiturn_agentic_fig() -> None:
-    """Round-12 Pure-Pareto 3-Panel Main-Body Agentic & Real-Hardware Systems Figure
-    (ZERO Distilled clutter, ZERO Universal 3/2, ZERO Policy R clutter, 100% strictly monotonic baselines!):
-      (a) BrowseComp-Plus avg@2 (13,280 blind-judged episodes, external Qwen3-32B-FP8, 94-96% APC)
+    """3-Panel Main-Body Agentic & Iso-Quality 64K Hardware Pareto Figure (Figure 4):
+      (a) BrowseComp-Plus avg@2 (16,600 core blind-judged episodes, external Qwen3-32B-FP8, 94-96% APC)
       (b) External Qwen3-235B tau2-bench avg@4 (13,344 episodes, 0 errors/truncs, 96% APC):
-          LB 4/3 (r=0) beats full Orig 4/4 at 1.30x; LB 4/2 gains +3.1 at 1.63x; LB 4/1 gains +11.2* at 1.69x!
-      (c) Isolated 1x B300 Live vLLM Hero Matrix (unpatched Orig 4/4 vs. Policy I-exact LB 4/1, 4/2, 4/3)
-          across 8K-128K reasoning (out=2048) & 64K-128K 5-turn APC (exact 79.39% APC, 0.0% LoRA overhead).
+          LB 4/3 (r=0) matches full Orig 4/4 at 1.30x; LB 4/2 gains +3.1 at 1.63x; LB 4/1 (v8) gains +10.2* at 1.64x!
+      (c) Iso-Quality 64K Hardware Serving Pareto (B=1..8, 1x B300, eval_hardware_pareto_b300.json):
+          LB 4/2 passes SLA (+72% both axes vs 4/4) while Orig 2/2 fails; LB 4/1 pushes both axes 2.68x.
     """
     bc_p = RES / "eval_browsecomp_plus_v2_avg2.json"
     tau_p = RES / "eval_tau2_bench_qwen235b_avg4.json"
-    hero_p = RES / "eval_b300_systems_hero.json"
-    if not (bc_p.exists() and tau_p.exists() and hero_p.exists()):
+    hw_p = RES / "eval_hardware_pareto_b300.json"
+    if not (bc_p.exists() and tau_p.exists() and hw_p.exists()):
         return
 
     bc_d = json.load(open(bc_p))["arms"]
     tau_d = json.load(open(tau_p))["arms"]
-    hero_d = json.load(open(hero_p))["arms"]
 
     fig, (ax1, ax2, ax3) = plt.subplots(
         1, 3, figsize=(7.35, 2.62), gridspec_kw={"width_ratios": [1.14, 1.12, 1.00], "wspace": 0.25}

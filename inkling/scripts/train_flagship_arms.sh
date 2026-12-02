@@ -6,6 +6,19 @@
 # Usage:
 #   MODEL_VL=/path/to/tml-d24-varloop DATA_DIR=./data_ms OUT_DIR=./runs bash inkling/scripts/train_flagship_arms.sh [arm]
 #   arm in: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 4_1_v8 | 4_2_v7_vonly | 4_3_v8_vonly | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1
+#
+# Output dir -> ModelScope (`torushy/LoopBridge/tml-d24-varloop/`) directory mapping:
+#   vl_lb_4_1_v8_hybrid_jsd03        -> loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt  (Table 1 flagship LB 4/1)
+#   vl_lb_4_1_24m                    -> loopbridge-4x1-24m/checkpoint-24m.pt            (controlled v3 LB 4/1)
+#   vl_lb_4_2_kvonly_12m             -> loopbridge-4x2-kvonly-12m/checkpoint-12m.pt     (Table 1 LB 4/2 r=0)
+#   vl_lb_4_2_onpolicy_24m           -> loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt   (Table 1 LB 4/2 +LoRA)
+#   vl_lb_4_2_v7_vonly_fkl           -> loopbridge-4x2-v7-vonly-32m/checkpoint-32m.pt   (V-only NoPE 4/2 ablation)
+#   vl_lb_4_3_kvonly_12m             -> loopbridge-4x3-kvonly-12m/checkpoint-12m.pt     (Table 1 LB 4/3 r=0)
+#   vl_lb_4_3_v8_vonly_fkl           -> loopbridge-4x3-v8-vonly-24m/checkpoint-24m.pt   (V-only NoPE 4/3 recovery)
+#   vl_lb_4_3_onpolicy_12m           -> loopbridge-4x3-onpolicy-12m/checkpoint-12m.pt   (4/3 +LoRA control)
+#   vl_lb_5_3_kvonly_12m             -> loopbridge-5x3-kvonly-12m/checkpoint-12m.pt     (OOD m=5 probe)
+#   vl_lb_universal_kvonly_nosynth_18m -> loopbridge-univ-0synth-18m/checkpoint-18m.pt  (0%-synth universal r=0)
+#   vl_lb_3_1_24m                    -> loopbridge-3x1-24m/checkpoint-24m.pt            (Table 1 LB 3/1 +LoRA)
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

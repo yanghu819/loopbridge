@@ -4,7 +4,7 @@ Parses `paper/latex/main.tex` directly and asserts EVERY SINGLE printed cell acr
 26.4B Inkling-2 tables (Tables 1, 11, 20, 21, 22, 23, 24, 25), Table 17 caption, provenance
 manifest (`inkling/results/provenance.json`), LaTeX figure/table citations, and file provenance
 against committed JSON records. Run with `--with-ouro` to also invoke
-`ouro/scripts/paper_numbers.py compute` for complete 41-page single-command verification.
+`ouro/scripts/paper_numbers.py compute` for complete 43-page single-command verification.
 
 Usage:
   python3 inkling/verify_paper_numbers.py
@@ -148,12 +148,16 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
     ):
         v.check_true(f"json_exists:{fn}", (RES_DIR / fn).exists(), f"Missing {RES_DIR / fn}")
 
-    # 5. Provenance manifest completeness
+    # 5. Provenance manifest completeness & exact 64-hex SHA256 format
     prov = json.loads((RES_DIR / "provenance.json").read_text())
-    v.check_true("provenance_24_checkpoints", len(prov.get("modelscope_checkpoint_sha256", {})) >= 24,
-                 f"got {len(prov.get('modelscope_checkpoint_sha256', {}))}")
-    v.check_true("provenance_9_datasets", len(prov.get("modelscope_dataset_sha256", {})) >= 9,
-                 f"got {len(prov.get('modelscope_dataset_sha256', {}))}")
+    ck_shas = prov.get("modelscope_checkpoint_sha256", {})
+    ds_shas = prov.get("modelscope_dataset_sha256", {})
+    v.check_true("provenance_24_checkpoints", len(ck_shas) >= 24, f"got {len(ck_shas)}")
+    v.check_true("provenance_9_datasets", len(ds_shas) >= 9, f"got {len(ds_shas)}")
+    for grp_name, mapping in (("ckpt", ck_shas), ("dataset", ds_shas)):
+        for k, h in mapping.items():
+            ok = isinstance(h, str) and len(h) == 64 and all(c in "0123456789abcdef" for c in h)
+            v.check_true(f"sha256_fmt:{grp_name}:{k}", ok, f"Invalid SHA256 {h!r}")
 
     # 6. Table 17 caption consistency (P0-1 regression guard)
     t17 = _extract_table_block(tex, "tab:ouro_controls")

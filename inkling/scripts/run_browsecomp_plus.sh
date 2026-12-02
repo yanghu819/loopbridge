@@ -36,11 +36,12 @@ cleanup_servers() {
 trap cleanup_servers EXIT
 
 wait_ports() {
+  local label="$1"
   local deadline=$((SECONDS + 600))
   for ((g=0; g<NGPUS; g++)); do
     until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do
       if ! kill -0 "${SERVER_PIDS[$g]}" 2>/dev/null; then
-        echo "ERROR: vLLM server on GPU ${g} exited prematurely; inspect /tmp/vllm_bc_*_${g}.log" >&2
+        echo "ERROR: vLLM server on GPU ${g} exited prematurely; inspect ${OUT_ROOT}/logs/vllm_bc_${label}_${g}.log" >&2
         exit 1
       fi
       if (( SECONDS >= deadline )); then
@@ -52,6 +53,8 @@ wait_ports() {
   done
 }
 
+mkdir -p "${OUT_ROOT}/logs"
+
 run_bc_arm() {
   local label="$1" mode="$2" m="$3" n="$4" ckpt="$5" pairing="$6"
   cleanup_servers
@@ -60,18 +63,18 @@ run_bc_arm() {
       CUDA_VISIBLE_DEVICES=$g "${VLLM_BIN}" serve "${MODEL_VL}" \
         --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 262144 --gpu-memory-utilization 0.90 \
         --hf-overrides "{\"text_config\":{\"loop_config\":{\"num_passes\":3,\"core_start\":6,\"core_end\":18,\"gate_rank\":64,\"is_varloop\":true},\"loop_num_passes\":${m}}}" \
-        --enable-prefix-caching --max-num-batched-tokens 16384 >/tmp/vllm_bc_${label}_${g}.log 2>&1 &
+        --enable-prefix-caching --max-num-batched-tokens 16384 >"${OUT_ROOT}/logs/vllm_bc_${label}_${g}.log" 2>&1 &
     else
       CUDA_VISIBLE_DEVICES=$g "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
         --model "${MODEL_VL}" --mode loopbridge --m "${m}" --n "${n}" \
         --checkpoint "${ckpt}" --pass-pairing "${pairing}" \
         --multi-turn-policy inc_exact --enable-prefix-caching \
         --port $((8000+g)) --max-model-len 262144 --gpu-memory-utilization 0.90 \
-        >/tmp/vllm_bc_${label}_${g}.log 2>&1 &
+        >"${OUT_ROOT}/logs/vllm_bc_${label}_${g}.log" 2>&1 &
     fi
     SERVER_PIDS+=($!)
   done
-  wait_ports
+  wait_ports "${label}"
   for seed in 100 101; do
     "${VLLM_PY}" -m inkling.eval_browsecomp_plus \
       --urls ${URLS} --model "${MODEL_VL}" --bc-root "${BC_DATA}" \
@@ -85,20 +88,21 @@ run_bc_arm vl_orig_4_4_apc          orig       4 4 "" ""
 run_bc_arm vl_orig_3_3_apc          orig       3 3 "" ""
 run_bc_arm vl_orig_2_2_apc          orig       2 2 "" ""
 run_bc_arm vl_orig_1_1_apc          orig       1 1 "" ""
-run_bc_arm vl_lb_4_3_kv_policy_iex  loopbridge 4 3 "${CKPT_DIR}/loopbridge-4x3-kvonly-12m/checkpoint-12m.pt"   anchored
-run_bc_arm vl_lb_4_2_kv_policy_iex  loopbridge 4 2 "${CKPT_DIR}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt"   anchored
-run_bc_arm vl_lb_4_2_onpolicy_iex   loopbridge 4 2 "${CKPT_DIR}/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt" anchored
-run_bc_arm vl_lb_4_1_policy_iex     loopbridge 4 1 "${CKPT_DIR}/loopbridge-4x1-24m/checkpoint-24m.pt"          tail
-run_bc_arm vl_lb_3_1_policy_iex     loopbridge 3 1 "${CKPT_DIR}/loopbridge-3x1-24m/checkpoint-24m.pt"          tail
+run_bc_arm vl_lb_4_3_kv_policy_iex  loopbridge 4 3 "${CKPT_DIR}/loopbridge-4x3-kvonly-12m/checkpoint-12m.pt"    anchored
+run_bc_arm vl_lb_4_2_kv_policy_iex  loopbridge 4 2 "${CKPT_DIR}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt"    anchored
+run_bc_arm vl_lb_4_2_onpolicy_iex   loopbridge 4 2 "${CKPT_DIR}/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt"  anchored
+run_bc_arm vl_lb_4_1_v8_policy_iex  loopbridge 4 1 "${CKPT_DIR}/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt" tail
+run_bc_arm vl_lb_4_1_policy_iex     loopbridge 4 1 "${CKPT_DIR}/loopbridge-4x1-24m/checkpoint-24m.pt"           tail
+run_bc_arm vl_lb_3_1_policy_iex     loopbridge 3 1 "${CKPT_DIR}/loopbridge-3x1-24m/checkpoint-24m.pt"           tail
 
 # Blind cross-family judging via Qwen3-32B
 for ((g=0; g<NGPUS; g++)); do
   CUDA_VISIBLE_DEVICES=$g "${VLLM_BIN}" serve "${MODEL_JUDGE}" \
     --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 32768 --gpu-memory-utilization 0.90 \
-    >/tmp/vllm_bc_judge_${g}.log 2>&1 &
+    >"${OUT_ROOT}/logs/vllm_bc_judge_${g}.log" 2>&1 &
   SERVER_PIDS+=($!)
 done
-wait_ports
+wait_ports judge
 "${VLLM_PY}" -m inkling.eval_browsecomp_plus \
   --urls ${URLS} --model "${MODEL_JUDGE}" --bc-root "${BC_DATA}" --judge-api chat \
   --grade-dirs "${OUT_ROOT}"/s100/* "${OUT_ROOT}"/s101/* --concurrency 96

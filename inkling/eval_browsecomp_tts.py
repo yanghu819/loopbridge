@@ -35,7 +35,7 @@ def _extract_conf(row: dict) -> float:
                 return float(row[k])
             except (TypeError, ValueError):
                 pass
-    txt = str(row.get("final_answer") or row.get("response") or "")
+    txt = str(row.get("final_response") or row.get("final_answer") or row.get("response") or "")
     m = _CONF_RE.search(txt)
     return float(m.group(1)) if m else 0.0
 
@@ -49,10 +49,13 @@ def _load_seed(path: Path) -> dict[str, dict]:
                 continue
             r = json.loads(line)
             qid = str(r.get("query_id", r.get("id")))
+            llm_s = r.get("llm_wall_s")
+            if llm_s is None:
+                llm_s = r.get("llm_s", r.get("wall_s", 0.0))
             out[qid] = {
                 "correct": 1.0 if r.get("judge_correct") else 0.0,
                 "conf": _extract_conf(r),
-                "llm_s": float(r.get("llm_s", r.get("wall_s", 0.0))),
+                "llm_s": float(llm_s),
             }
     return out
 
@@ -99,7 +102,7 @@ def compute_arm_tts(seed_files: list[tuple[str, Path]], label: str) -> dict:
             "total_gpu_s": round(float(np.mean(item_sum_s)), 2),
             "parallel_wall_s": round(float(np.mean(item_max_s)), 2),
         }
-    return {
+    res = {
         "label": label,
         "n_items": len(qids),
         "n_seeds": n_seeds,
@@ -107,8 +110,11 @@ def compute_arm_tts(seed_files: list[tuple[str, Path]], label: str) -> dict:
         "per_seed": per_seed,
         "by_k": by_k,
         "per_item_symconf_maxk": per_item_by_k[n_seeds],
-        "per_item_symconf_k1": per_item_by_k[1],
+        "per_item_avg1": per_item_by_k[1],
     }
+    if 2 in per_item_by_k:
+        res["per_item_symconf_k2"] = per_item_by_k[2]
+    return res
 
 
 def paired_bootstrap(a: dict[str, float], b: dict[str, float], R: int = 5000, seed: int = 0) -> dict:

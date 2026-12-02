@@ -90,7 +90,7 @@ if [ ! -f "$OUT/lb31_240k/vl_lb_4_1_seq.json" ]; then
     "vl_orig_4_4_seq|native|4|4||" \
     "vl_orig_1_1_seq|native|1|1||" \
     "vl_lb_3_1_seq|loopbridge|3|1|${CKPT_ROOT}/loopbridge-3x1-24m/checkpoint-24m.pt|tail" \
-    "vl_lb_4_1_seq|loopbridge|4|1|${CKPT_ROOT}/loopbridge-4x1-24m/checkpoint-24m.pt|tail"; do
+    "vl_lb_4_1_seq|loopbridge|4|1|${CKPT_ROOT}/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt|tail"; do
     IFS='|' read -r name mode m n ckpt pairing <<< "$spec"
     [ -f "$OUT/lb31_240k/${name}.json" ] && continue
     wait_gpus_empty
@@ -114,8 +114,8 @@ if [ ! -f "$OUT/hw_pareto/vl_lb_4_2_kv.json" ]; then
   launch_arm 0 8000 0.90 131072 native     4 4 "" "" noapc "$OUT/vllm_logs/s2a_orig44.log"
   launch_arm 1 8001 0.90 131072 native     3 3 "" "" noapc "$OUT/vllm_logs/s2a_orig33.log"
   launch_arm 2 8002 0.90 131072 native     2 2 "" "" noapc "$OUT/vllm_logs/s2a_orig22.log"
-  launch_arm 3 8003 0.90 131072 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored noapc "$OUT/vllm_logs/s2a_lb42.log"
-  launch_arm 4 8004 0.90 131072 loopbridge 4 1 "${CKPT_ROOT}/loopbridge-4x1-24m/checkpoint-24m.pt"         tail     noapc "$OUT/vllm_logs/s2a_lb41.log"
+  launch_arm 3 8003 0.90 131072 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt"       anchored noapc "$OUT/vllm_logs/s2a_lb42.log"
+  launch_arm 4 8004 0.90 131072 loopbridge 4 1 "${CKPT_ROOT}/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt"    tail     noapc "$OUT/vllm_logs/s2a_lb41.log"
   wait_port_list "step2a_hw" 8000 8001 8002 8003 8004
 
   REGIMES_HW="4096:1:256,4096:2:256,4096:4:256,4096:8:256,4096:16:256,4096:32:256,4096:64:256,65536:1:256,65536:2:256,65536:4:256,65536:8:256"
@@ -188,7 +188,7 @@ fi
 # =============================================================================
 if [ ! -f "$MRCR_DATA/manifest.json" ]; then
   echo "[$(date +%H:%M:%S)] === Preparing MRCR v2 multi-length bins (16K..256K) ==="
-  "${PREP_PY:-/usr/bin/python3}" -m inkling.prepare_mrcr_decay --model-path "$M_VL" --raw-dir "$RAW_DIR" --output "$MRCR_DATA"
+  "${PREP_PY:-${VLLM_PY}}" -m inkling.prepare_mrcr_decay --model-path "$M_VL" --raw-dir "$RAW_DIR" --output "$MRCR_DATA"
 fi
 
 URLS="http://127.0.0.1:8000 http://127.0.0.1:8001 http://127.0.0.1:8002 http://127.0.0.1:8003 http://127.0.0.1:8004 http://127.0.0.1:8005 http://127.0.0.1:8006 http://127.0.0.1:8007"
@@ -228,6 +228,8 @@ run_mrcr_decay_arm vl_orig_4_4         native     4 4 "" ""
 run_mrcr_decay_arm vl_orig_2_2         native     2 2 "" ""
 run_mrcr_decay_arm vl_lb_4_2_onpolicy  loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt" anchored
 run_mrcr_decay_arm vl_orig_1_1         native     1 1 "" ""
+# Note: Fig 14's 16K-512K MRCR decay archive (`eval_mrcr_capacity_decay.json`) evaluated controlled v3
+# (`loopbridge-4x1-24m`, 31.9% at 512K); swap to `loopbridge-4x1-v8-hybrid-24m` for the promoted v8 checkpoint (36.8% at 512K).
 run_mrcr_decay_arm vl_lb_4_1           loopbridge 4 1 "${CKPT_ROOT}/loopbridge-4x1-24m/checkpoint-24m.pt"           tail
 
 echo "[$(date +%H:%M:%S)] === ALL S/A-TIER PARETO FRONTIER SUITE STEPS COMPLETE! ==="

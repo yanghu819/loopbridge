@@ -40,9 +40,10 @@ for k in 1 2 3 4; do
   SERVER_PIDS+=($!)
 done
 
+# Note: loopbridge-4x1-v8-hybrid-24m and loopbridge-4x1-24m share identical merged-LoRA decode graph & latency.
 CUDA_VISIBLE_DEVICES=4 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --model "${MODEL_VL}" --mode loopbridge --m 4 --n 1 \
-  --checkpoint "${CKPT_DIR}/loopbridge-4x1-24m/checkpoint-24m.pt" --pass-pairing tail \
+  --checkpoint "${CKPT_DIR}/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt" --pass-pairing tail \
   --multi-turn-policy inc_exact --enable-prefix-caching \
   --port 8004 --max-model-len 262144 --gpu-memory-utilization 0.55 \
   >"${OUT_DIR}/logs/hero_vl_lb_4_1.log" 2>&1 &

@@ -36,11 +36,12 @@ cleanup_servers() {
 trap cleanup_servers EXIT
 
 wait_ports() {
+  local label="$1"
   local deadline=$((SECONDS + 600))
   for ((g=0; g<NGPUS; g++)); do
     until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do
       if ! kill -0 "${SERVER_PIDS[$g]}" 2>/dev/null; then
-        echo "ERROR: vLLM server on GPU ${g} exited prematurely; inspect /tmp/vllm_*_${g}.log" >&2
+        echo "ERROR: vLLM server on GPU ${g} exited prematurely; inspect ${OUT_ROOT}/logs/vllm_${label}_${g}.log" >&2
         exit 1
       fi
       if (( SECONDS >= deadline )); then
@@ -55,23 +56,25 @@ wait_ports() {
 eval_arm() {
   local label="$1" mode="$2" m="$3" n="$4" ckpt="$5" pairing="$6"
   cleanup_servers
-  mkdir -p "${OUT_ROOT}/${label}"
+  mkdir -p "${OUT_ROOT}/${label}" "${OUT_ROOT}/logs"
   for ((g=0; g<NGPUS; g++)); do
     if [[ "$mode" == "orig" ]]; then
       CUDA_VISIBLE_DEVICES=$g "${VLLM_BIN}" serve "${MODEL_VL}" \
         --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 1048576 --gpu-memory-utilization 0.94 \
         --hf-overrides "{\"text_config\":{\"loop_config\":{\"num_passes\":3,\"core_start\":6,\"core_end\":18,\"gate_rank\":64,\"is_varloop\":true},\"loop_num_passes\":${m}}}" \
-        --no-enable-prefix-caching --max-num-batched-tokens 16384 >/tmp/vllm_${label}_${g}.log 2>&1 &
+        --no-enable-prefix-caching --max-num-batched-tokens 16384 >"${OUT_ROOT}/logs/vllm_${label}_${g}.log" 2>&1 &
     else
+      local extra=()
+      [[ -n "${ckpt}" ]] && extra+=(--checkpoint "${ckpt}")
       CUDA_VISIBLE_DEVICES=$g "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
-        --model "${MODEL_VL}" --mode loopbridge --m "${m}" --n "${n}" \
-        --checkpoint "${ckpt}" --pass-pairing "${pairing}" \
+        --model "${MODEL_VL}" --mode "${mode}" --m "${m}" --n "${n}" \
+        "${extra[@]}" --pass-pairing "${pairing}" \
         --port $((8000+g)) --max-model-len 1048576 --gpu-memory-utilization 0.94 \
-        >/tmp/vllm_${label}_${g}.log 2>&1 &
+        >"${OUT_ROOT}/logs/vllm_${label}_${g}.log" 2>&1 &
     fi
     SERVER_PIDS+=($!)
   done
-  wait_ports
+  wait_ports "${label}"
   "${VLLM_PY}" -m inkling.eval_vllm \
     --urls ${URLS} --model "${MODEL_VL}" --data "${DATA_EVAL}" --output "${OUT_ROOT}/${label}" \
     --benches ${BENCHES} --n-samples 4 --temperature 1.0 --top-p 1.0 --seed "${SEED}" \
@@ -79,12 +82,19 @@ eval_arm() {
   cleanup_servers
 }
 
-eval_arm vl_orig_4_4         orig       4 4 ""                                                    ""
-eval_arm vl_orig_3_3         orig       3 3 ""                                                    ""
-eval_arm vl_orig_2_2         orig       2 2 ""                                                    ""
-eval_arm vl_orig_1_1         orig       1 1 ""                                                    ""
-eval_arm vl_lb_4_3_kv        loopbridge 4 3 "${CKPT_DIR}/loopbridge-4x3-kvonly-12m/checkpoint-12m.pt"     anchored
-eval_arm vl_lb_4_2_kv        loopbridge 4 2 "${CKPT_DIR}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt"     anchored
-eval_arm vl_lb_4_2_onpolicy  loopbridge 4 2 "${CKPT_DIR}/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt"   anchored
-eval_arm vl_lb_4_1           loopbridge 4 1 "${CKPT_DIR}/loopbridge-4x1-24m/checkpoint-24m.pt"            tail
-eval_arm vl_lb_3_1           loopbridge 3 1 "${CKPT_DIR}/loopbridge-3x1-24m/checkpoint-24m.pt"            tail
+eval_arm vl_orig_5_5         orig          5 5 ""                                                      ""
+eval_arm vl_orig_4_4         orig          4 4 ""                                                      ""
+eval_arm vl_orig_3_3         orig          3 3 ""                                                      ""
+eval_arm vl_orig_2_2         orig          2 2 ""                                                      ""
+eval_arm vl_orig_1_1         orig          1 1 ""                                                      ""
+eval_arm vl_tf_4_3_anchored  training_free 4 3 ""                                                      anchored
+eval_arm vl_lb_4_3_kv        loopbridge    4 3 "${CKPT_DIR}/loopbridge-4x3-kvonly-12m/checkpoint-12m.pt"     anchored
+eval_arm vl_lb_4_3_v8_vonly  loopbridge    4 3 "${CKPT_DIR}/loopbridge-4x3-v8-vonly-24m/checkpoint-24m.pt"   anchored
+eval_arm vl_lb_4_3_onpolicy  loopbridge    4 3 "${CKPT_DIR}/loopbridge-4x3-onpolicy-12m/checkpoint-12m.pt"   anchored
+eval_arm vl_lb_5_3_kv        loopbridge    5 3 "${CKPT_DIR}/loopbridge-5x3-kvonly-12m/checkpoint-12m.pt"     anchored
+eval_arm vl_lb_4_2_kv        loopbridge    4 2 "${CKPT_DIR}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt"     anchored
+eval_arm vl_lb_4_2_onpolicy  loopbridge    4 2 "${CKPT_DIR}/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt"   anchored
+eval_arm vl_lb_4_2_v7_vonly  loopbridge    4 2 "${CKPT_DIR}/loopbridge-4x2-v7-vonly-32m/checkpoint-32m.pt"   anchored
+eval_arm vl_lb_4_1_v8_hybrid loopbridge    4 1 "${CKPT_DIR}/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt"  tail
+eval_arm vl_lb_4_1           loopbridge    4 1 "${CKPT_DIR}/loopbridge-4x1-24m/checkpoint-24m.pt"            tail
+eval_arm vl_lb_3_1           loopbridge    3 1 "${CKPT_DIR}/loopbridge-3x1-24m/checkpoint-24m.pt"            tail

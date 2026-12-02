@@ -68,7 +68,7 @@ Evaluated in Thinking Machines' Day-0 vLLM Blackwell engine under their exact un
 <p align="center">
   <img src="paper/figs/fig_mrcr_decay.png" alt="Long-context effective capacity decay on MRCR v2 8-needle from 16K to 512K tokens" width="94%">
   <br/>
-  <sub><b>Long-context effective capacity decay (MRCR v2 8-needle, 16K–512K, unified <code>top_p=1.0</code>).</b> Symmetric Original 2/2 drops off a cliff past 128K (92.8% → 68.2%) and Original 1/1 collapses across all lengths (71.6% → 21.5%), whereas deep prefill flattens decay: <b>LB 4/2 (+LoRA)</b> extends ≥90% accuracy <b>2×</b> to 256K (92.6%, 0.0% trunc.) and adds <b>+8.7*</b> at 512K, while <b>LB 4/1 (+LoRA)</b> extends effective <code>n=1</code> context <b>4×</b> (74.9% at 64K–128K vs. 1/1's 71.6% at 16K–32K; <b>+21.9*</b> at 64K–128K).</sub>
+  <sub><b>Long-context effective capacity decay (MRCR v2 8-needle, 16K–512K, unified <code>top_p=1.0</code>).</b> Symmetric Original 2/2 drops off a cliff past 128K (92.8% → 68.2%) and Original 1/1 collapses across all lengths (71.6% → 21.5%), whereas deep prefill flattens decay: <b>LB 4/2 (+LoRA)</b> extends ≥90% accuracy <b>2×</b> to 256K (92.6%, 0.0% trunc.) and adds <b>+8.7*</b> at 512K, while <b>LB 4/1 (+LoRA)</b> (controlled <code>v3</code> curve across 16K–512K, 31.9% at 512K; Table 1's promoted <code>v8</code> checkpoint reaches <b>36.8%</b>, <b>+15.3*</b> at 512K) extends effective <code>n=1</code> context <b>4×</b> (74.9% at 64K–128K vs. 1/1's 71.6% at 16K–32K; <b>+21.9*</b> at 64K–128K).</sub>
 </p>
 
 <p align="center">
@@ -298,7 +298,7 @@ for f in ./loopbridge-data/*.tar.gz; do tar -xzf "$f" -C ./loopbridge-data; done
 ### 4. Train & evaluate on GPUs
 
 ```bash
-cd environments/ouro && uv sync && cd ../..
+cd environments/ouro && uv sync --extra eval && cd ../..
 ```
 
 See **[`REPRODUCE.md`](REPRODUCE.md)** for the full table/figure-to-script mapping, data preparation, training launchers, Day-0 vLLM 26.4B MoE evaluation commands, and continuous-batching benchmarks.
@@ -335,15 +335,15 @@ loopbridge/
 │   ├── eval_browsecomp_plus.py # Official BrowseComp-Plus avg@2 (N=830x2, 100K-doc BM25 + external Qwen3-32B-FP8 blind judge)
 │   ├── eval_tau2_bench.py      # Official tau2-bench avg@4 (N=278x4, external Qwen3-235B user simulator & judge)
 │   ├── scoring.py              # Exact official benchmark scorers (+ test_scorers.py, test_model.py, test_vllm_parity.py)
-│   ├── verify_paper_numbers.py # Automated zero-tolerance paper-to-repo provenance & table cell verifier (1,201 checks)
-│   ├── make_figs.py            # Recomputes 26.4B & multi-turn paired bootstrap CIs & draws Figures 3, 4, 13–18
+│   ├── verify_paper_numbers.py # Automated zero-tolerance paper-to-repo provenance & table cell verifier (1,280 checks)
+│   ├── make_figs.py            # Recomputes 26.4B & multi-turn paired bootstrap CIs & draws Figures 3, 4, 12–17
 │   ├── scripts/                # Portable launchers (train_flagship_arms, run_official_topp1, run_pareto_frontier_suite, run_gpqa_tts_pareto, browsecomp, tau2, hero)
 │   ├── licenses/               # Third-party attribution notices for vLLM, BrowseComp-Plus, tau2-bench, MRCR/GW, LCB
 │   └── results/                # Official top_p=1.0 align, MRCR decay, 1xB300 hardware Pareto, GPQA TTS, BrowseComp avg@2, Qwen3-235B tau2 avg@4, hero, provenance.json
 ├── paper/
-│   ├── loopbridge.pdf          # Compiled 44-page arXiv preprint (<=8-page ACL main body + Appendices A-P)
+│   ├── loopbridge.pdf          # Compiled 43-page arXiv preprint (<=8-page ACL main body + Appendices A-P)
 │   ├── latex/                  # Single-source ACL LaTeX & bibliography
-│   ├── figs/                   # All 17 plotted paper figures (18 total w/ Fig 9 pseudocode) & generated LaTeX tables
+│   ├── figs/                   # All 16 plotted paper figures (17 total w/ Fig 8 pseudocode) & generated LaTeX tables
 │   └── build_arxiv.py          # Reproducible arXiv tarball & PDF builder
 ├── environments/
 │   ├── ouro/                   # Pinned uv environment (pyproject.toml, uv.lock)

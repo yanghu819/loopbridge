@@ -150,13 +150,14 @@ run_tts_arm() {
 
 CKPT_42_KV=$(resolve_ckpt "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" "${RUNS_ROOT}/vl_lb_4_2_kvonly_12m/checkpoint-12m.pt")
 CKPT_42_LORA=$(resolve_ckpt "${CKPT_ROOT}/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt" "${RUNS_ROOT}/vl_lb_4_2_onpolicy_24m/checkpoint-24m.pt")
-CKPT_41_LORA=$(resolve_ckpt "${CKPT_ROOT}/loopbridge-4x1-24m/checkpoint-24m.pt" "${RUNS_ROOT}/vl_lb_4_1_24m/checkpoint-24m.pt")
+# Fig 16(a) flagship LB 4/1 (+LoRA) uses promoted v8 hybrid JSD (79.55% Maj@8); controlled v3 is loopbridge-4x1-24m
+CKPT_41_V8_LORA=$(resolve_ckpt "${CKPT_ROOT}/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt" "${RUNS_ROOT}/vl_lb_4_1_v8_hybrid_jsd03/checkpoint-24m.pt")
 
-run_tts_arm vl_orig_4_4       native     4 4 ""               ""
-run_tts_arm vl_orig_2_2       native     2 2 ""               ""
-run_tts_arm vl_orig_1_1       native     1 1 ""               ""
-run_tts_arm vl_lb_4_2_kvonly  loopbridge 4 2 "$CKPT_42_KV"    anchored
-run_tts_arm vl_lb_4_2_lora    loopbridge 4 2 "$CKPT_42_LORA"  anchored
-run_tts_arm vl_lb_4_1_lora    loopbridge 4 1 "$CKPT_41_LORA"  tail
+run_tts_arm vl_orig_4_4       native     4 4 ""                  ""
+run_tts_arm vl_orig_2_2       native     2 2 ""                  ""
+run_tts_arm vl_orig_1_1       native     1 1 ""                  ""
+run_tts_arm vl_lb_4_2_kvonly  loopbridge 4 2 "$CKPT_42_KV"       anchored
+run_tts_arm vl_lb_4_2_lora    loopbridge 4 2 "$CKPT_42_LORA"     anchored
+run_tts_arm vl_lb_4_1_v8_lora loopbridge 4 1 "$CKPT_41_V8_LORA"  tail
 
 echo "[$(date +%H:%M:%S)] === ALL GPQA TEST-TIME SCALING ARMS COMPLETE ==="

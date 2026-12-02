@@ -38,11 +38,10 @@ Architecture:
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
 import json
 import os
 from pathlib import Path
-import subprocess
+import shutil
 import sys
 import tempfile
 
@@ -1114,9 +1113,9 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.cmd == "install-hook":
-        sp_candidates = list(args.venv.glob("lib*/python*/site-packages"))
+        sp_candidates = list(args.venv.glob("lib*/python*/site-packages")) + list(args.venv.glob("lib*/python*/dist-packages"))
         if not sp_candidates:
-            raise FileNotFoundError(f"Could not locate site-packages under {args.venv}")
+            raise FileNotFoundError(f"Could not locate site-packages or dist-packages under {args.venv}")
         pth = ensure_pth_hook(sp_candidates[0], args.repo)
         print(f"Installed hook: {pth}")
         return
@@ -1154,7 +1153,7 @@ def main() -> None:
     py_parts = [str(hook_dir), str(repo_root)] + ([prev_pypath] if prev_pypath else [])
     env["PYTHONPATH"] = os.pathsep.join(py_parts)
 
-    vllm_bin = str(Path(sys.executable).parent / "vllm")
+    vllm_bin = os.environ.get("VLLM_BIN") or shutil.which("vllm") or str(Path(sys.executable).parent / "vllm")
     cmd = [
         vllm_bin,
         "serve",

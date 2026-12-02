@@ -24,7 +24,7 @@ Audit-v2 fixes applied after independent adversarial audit:
      compact auditable `trajectory` saved per episode.
   7. Supports both external frontier OpenAI-compatible user simulators & NL judges
      (`--user-backend openai`, used for our flagship `Qwen/Qwen3-235B-A22B-Instruct-2507-FP8`
-     Table 1 / Table 24 evaluation) and archived local-simulator controls (`--user-backend local`),
+     Table 1 / Table 24 evaluation) and archived local-simulator controls (`--user-backend inkling`),
      shared identically across ALL arms with both `reward_all` and deterministic `reward_det` logged.
 """
 

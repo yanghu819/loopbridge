@@ -76,9 +76,31 @@ def test_mrcr():
     assert mrcr_score("hello world", "XYZhello world", "XYZ") == 0.0
 
 
+def test_browsecomp_tts_parser():
+    import tempfile
+    from pathlib import Path
+    from inkling.eval_browsecomp_tts import _extract_conf, _load_seed, compute_arm_tts
+
+    assert _extract_conf({"final_response": "Exact Answer: Foo\nConfidence: 85%"}) == 85.0
+    assert _extract_conf({"final_response": "Confidence: 100%"}) == 100.0
+    assert _extract_conf({"final_response": "no conf here"}) == 0.0
+    with tempfile.TemporaryDirectory() as td:
+        p1 = Path(td) / "s1.jsonl"
+        p2 = Path(td) / "s2.jsonl"
+        p1.write_text('{"query_id": "1", "judge_correct": false, "final_response": "Confidence: 40%", "llm_wall_s": 50.0, "wall_s": 60.0}\n')
+        p2.write_text('{"query_id": "1", "judge_correct": true, "final_response": "Confidence: 90%", "llm_wall_s": 70.0, "wall_s": 85.0}\n')
+        d1 = _load_seed(p1)
+        assert d1["1"]["llm_s"] == 50.0 and d1["1"]["conf"] == 40.0
+        arm = compute_arm_tts([("s1", p1), ("s2", p2)], label="test")
+        assert arm["by_k"]["1"]["symconf_pct"] == 50.0
+        assert arm["by_k"]["2"]["symconf_pct"] == 100.0
+        assert arm["by_k"]["2"]["parallel_wall_s"] == 70.0
+
+
 if __name__ == "__main__":
     test_parse_mcq()
     test_graphwalks_f1()
     test_lcb_score()
     test_mrcr()
+    test_browsecomp_tts_parser()
     print("ALL SCORER UNIT TESTS PASSED!")
