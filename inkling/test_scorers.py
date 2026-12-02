@@ -2,7 +2,21 @@
 
 from __future__ import annotations
 
-from inkling.scoring import extract_python_code, extract_visible_text, graphwalks_f1, lcb_score, mrcr_score, parse_mcq
+from inkling.scoring import (
+    extract_python_code,
+    extract_visible_text,
+    graphwalks_f1,
+    helmet_score,
+    lcb_score,
+    mrcr_score,
+    parse_gsm8k,
+    parse_mcq,
+    ruler_score,
+    score_bbh,
+    score_gsm8k,
+    score_math500,
+    score_row,
+)
 
 
 def test_parse_mcq():
@@ -97,10 +111,55 @@ def test_browsecomp_tts_parser():
         assert arm["by_k"]["2"]["parallel_wall_s"] == 70.0
 
 
+def test_math_gsm_bbh_ruler_helmet_and_score_row():
+    # GSM8K
+    assert parse_gsm8k("Step 1... #### 1,234") == "1234"
+    assert score_gsm8k("1234", "1234") is True
+    assert score_gsm8k("42.0", "42") is True
+    assert score_gsm8k("41", "42") is False
+    # MATH-500 (exact + symbolic equivalence via math_verify)
+    _, ok_exact = score_math500(r"Therefore \boxed{\frac{1}{2}}.", r"\frac{1}{2}")
+    assert ok_exact is True
+    _, ok_sym = score_math500(r"Therefore \boxed{0.5}.", r"\frac{1}{2}")
+    assert ok_sym is True
+    _, ok_wrong = score_math500(r"Answer: \boxed{7}", "8")
+    assert ok_wrong is False
+    # BBH
+    assert score_bbh("So the answer is (B).", "(B)")[1] is True
+    assert score_bbh("So the answer is True.", "True")[1] is True
+    assert score_bbh("So the answer is False.", "True")[1] is False
+    # RULER
+    assert ruler_score("niah_single_1", "The magic number is 94821.", ["94821"]) == 1.0
+    assert ruler_score("niah_multikey_2", "Keys: alpha and beta", ["alpha", "gamma"]) == 0.5
+    # HELMET (subem, icl_em, ndcg)
+    assert helmet_score({"metric": "subem", "answers": ["zebra"]}, "Answer: zebra") == 1.0
+    assert helmet_score({"metric": "icl_em", "answers": ["positive"]}, "Label: positive") == 1.0
+    assert helmet_score({"metric": "ndcg", "qrel": {"1": 2, "2": 1}}, "[1] > [2]") == 1.0
+    # score_row dispatch (with Inkling thinking -> visible text extraction)
+    res = score_row(
+        "gpqa_diamond_high",
+        {"id": "q1", "task": "gpqa", "answer": "C"},
+        r"<|content_thinking|>hmm<|content_text|>Final answer: \boxed{C}",
+        gen_tokens=20,
+        reason="eos",
+    )
+    assert res["correct"] is True and res["pred"] == "C"
+    # Truncated inside thinking without <|content_text|> scores False
+    res_trunc = score_row(
+        "gpqa_diamond_high",
+        {"id": "q2", "task": "gpqa", "answer": "C"},
+        "<|content_thinking|>maybe C",
+        gen_tokens=20,
+        reason="length",
+    )
+    assert res_trunc["correct"] is False and res_trunc["pred"] == "[invalid]"
+
+
 if __name__ == "__main__":
     test_parse_mcq()
     test_graphwalks_f1()
     test_lcb_score()
     test_mrcr()
     test_browsecomp_tts_parser()
+    test_math_gsm_bbh_ruler_helmet_and_score_row()
     print("ALL SCORER UNIT TESTS PASSED!")

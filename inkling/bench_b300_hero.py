@@ -38,9 +38,10 @@ def load_real_token_pool(data_path: str, model_path: str, target_len: int = 260_
 
     tok = AutoTokenizer.from_pretrained(model_path, trust_remote_code=False)
     chunks: list[str] = []
+    raw_ids: list[int] = []
     total_chars = 0
     char_budget = target_len * 5
-    if data_path and os.path.exists(data_path):
+    if data_path and os.path.isdir(data_path):
         for fn in sorted(os.listdir(data_path)):
             if not fn.endswith(".jsonl"):
                 continue
@@ -50,6 +51,12 @@ def load_real_token_pool(data_path: str, model_path: str, target_len: int = 260_
                         obj = json.loads(line)
                     except Exception:
                         continue
+                    pids = obj.get("prompt_ids")
+                    if isinstance(pids, list) and len(pids) > 64:
+                        raw_ids.extend(int(t) for t in pids)
+                        if len(raw_ids) >= target_len:
+                            break
+                        continue
                     for key in ("prompt", "question", "context", "text"):
                         val = obj.get(key)
                         if isinstance(val, str) and len(val) > 200:
@@ -58,24 +65,25 @@ def load_real_token_pool(data_path: str, model_path: str, target_len: int = 260_
                             break
                     if total_chars > char_budget:
                         break
-            if total_chars > char_budget:
+            if len(raw_ids) >= target_len or total_chars > char_budget:
                 break
-    if not chunks:
-        # Deterministic prose fallback if data_path is unavailable
-        chunks = [
-            "The experimental benchmark evaluates long-context reasoning, multi-hop retrieval, "
-            "and iterative tool use across realistic multi-turn serving workloads on modern GPUs. "
-            * 500
-        ]
-    ids: list[int] = []
-    for c in chunks:
-        ids.extend(tok.encode(c, add_special_tokens=False))
-        if len(ids) >= target_len:
-            break
+    ids: list[int] = raw_ids[:target_len]
+    if len(ids) < target_len:
+        if not chunks:
+            # Deterministic prose fallback if data_path is unavailable
+            chunks = [
+                "The experimental benchmark evaluates long-context reasoning, multi-hop retrieval, "
+                "and iterative tool use across realistic multi-turn serving workloads on modern GPUs. "
+                * 500
+            ]
+        for c in chunks:
+            ids.extend(tok.encode(c, add_special_tokens=False))
+            if len(ids) >= target_len:
+                break
     while len(ids) < target_len:
         ids.extend(ids[: target_len - len(ids)])
     # Filter out any special tokens >= 199000 to avoid accidental EOS/control tokens
-    ids = [t if (10 <= t < 150_000) else 279 for t in ids[:target_len]]
+    ids = [t if (10 <= t < 199_000) else 279 for t in ids[:target_len]]
     return ids
 
 

@@ -4,7 +4,8 @@
 # batch and teacher (Original 4/4) as the 1.4B LoopBridge O14-a-universal. SEED=1 is the default seed (no --seed).
 # Then its Ouro-1.4B Table 9 benchmarks at 4/1 (settings of seed14.sh), two per GPU on the same GPUs.
 # Runs: O14-a-fixed4-lora[-s<SEED>]; evaluations O14xf4[s<SEED>]-a41-<task>, RULER O14f4[s<SEED>]-a41f.
-S=$1; GPUS=$2; PORT=$3; M=/dev/shm/big-small-ouro; R=$M/runs; cd $R
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+S=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
 SUF=$([ "$S" = 1 ] || echo "s$S"); N=O14-a-fixed4-lora$([ "$S" = 1 ] || echo "-s$S"); L=O14xf4$SUF-a41; B=O14f4$SUF-a41f
 EXTRA=$([ "$S" = 1 ] || echo "--seed $S")
 [ -f $R/$N/checkpoint-48m.pt ] || { OURO_CELLS=4x1,4x2,4x3,4x4 MODEL=$M/model-1.4b DATA=$M/mix-data-48m \
@@ -17,7 +18,7 @@ lm() { ls lmeval/out/$L-$1/*/results_* > /dev/null 2>&1 || echo "./lm1.sh \$GPU 
   lm arc "--tasks arc_challenge --num_fewshot 25"; lm mmlupro "--tasks mmlu_pro --limit 30"
   lm hellaswag "--tasks hellaswag --num_fewshot 10"; lm winogrande "--tasks winogrande --num_fewshot 5"
   lm evalplus "--tasks humanevalplus_chat_local,mbppplus_chat_local"
-  ls bench/$B/s*/ruler16k.jsonl > /dev/null 2>&1 || echo "cd /root/big-small && MODEL=$M/model-1.4b DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh $B a41 $CK \$GPU 1"
+  ls bench/$B/s*/ruler16k.jsonl > /dev/null 2>&1 || echo "cd $REPO_ROOT && MODEL=$M/model-1.4b DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh $B a41 $CK \$GPU 1"
 } | flock $Q.lock sh -c "cat >> $Q"
 for g in ${GPUS//,/ }; do for w in 1 2; do   # grid_worker runs one job at a time: two workers give two jobs per GPU
   env -u OURO_LORA_RANK setsid nohup ./grid_worker.sh $g $Q 2 > /dev/null 2>&1 < /dev/null & done; done

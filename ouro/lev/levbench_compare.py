@@ -15,7 +15,11 @@ import numpy as np
 
 
 def load(path):
-    rows = json.load(open(glob.glob(f"{path}/*.json")[0]))["rows"]
+    matches = sorted(glob.glob(f"{path}/*.json"))
+    if not matches:
+        raise FileNotFoundError(f"No .json files found under {path}")
+    with open(matches[0]) as fh:
+        rows = json.load(fh)["rows"]
     return {(r["id"], r.get("question")): r for r in rows if not r.get("unanswerable") and not r.get("report_only")}
 
 
@@ -65,7 +69,8 @@ def main():
         a = np.array([correct(deep[i], 1) for i in sel]); b = np.array([correct(nat[i], 1) for i in sel])
         d, l, h = boot(a - b, G(sel))
         print(f"  write 1, tier {t}: n={len(sel)} native {100 * b.mean():.1f} read4 {100 * a.mean():.1f} {d:+.1f} [{l:+.1f}, {h:+.1f}]")
-    json.dump(out, open(f"{root}/{model}-compare.json", "w"), indent=1)
+    with open(f"{root}/{model}-compare.json", "w") as fh:
+        json.dump(out, fh, indent=1)
 
 
 if __name__ == "__main__":

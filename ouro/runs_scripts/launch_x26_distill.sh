@@ -15,5 +15,5 @@ case $ARM in E) NAME=X$S-E48$F-p1d1 ;; D) NAME=X$S-D48$F-p2d2 ;; H) NAME=X$S-H48
 [ -n "$RANK" ] && { NAME=${NAME/-p/r$RANK-p}; export OURO_LORA_RANK=$RANK; }
 EXTRA=""; [ -n "$SEED" ] && { NAME=$NAME-s$SEED; EXTRA="--seed $SEED"; }   # env SEED: another training seed (runs ...-s<SEED>)
 [ -n "$LRS" ] && { NAME=$NAME-lr$LRS; export OURO_LR_SCALE=$LRS; }   # env LRS: learning rate x LRS
-M=/dev/shm/big-small-ouro; R=$M/runs; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
 [ -f $R/$NAME/TRAIN_DONE ] || MODEL=$M/$MODEL DATA=$M/mix-data-48m ./run_mix2.sh $NAME $ARM $GPUS $PORT 48000000 --micro 1 $FLAG $EXTRA

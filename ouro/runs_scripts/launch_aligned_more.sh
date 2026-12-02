@@ -4,7 +4,8 @@
 # a41..a44 (run names O14x-<cell>-<task>, RULER O14-<cell>f). WHICH = think: Ouro-2.6B-Thinking (T26-a-universal,
 # mix-think-48m); its evaluation is queued separately (the Thinking benchmarks of Figure 4). WHICH = think14:
 # Ouro-1.4B-Thinking (T14-a-universal), then its eight benchmarks.
-W=$1; GPUS=$2; PORT=$3; M=/dev/shm/big-small-ouro; R=$M/runs; Q=$R/aligned_q.txt; cd $R
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+W=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/aligned_q.txt; cd $R
 if [ $W = think ]; then
   [ -f $R/T26-a-universal/TRAIN_DONE ] || MODEL=$M/model-2.6b-think DATA=$M/mix-think-48m ./run_mix2.sh T26-a-universal a $GPUS $PORT 48000000 --micro 1
   exit $?
@@ -25,6 +26,6 @@ for c in a41 a42 a43 a44; do
   lm arc "--tasks arc_challenge --num_fewshot 25"; lm mmlupro "--tasks mmlu_pro --limit 30"
   lm hellaswag "--tasks hellaswag --num_fewshot 10"; lm winogrande "--tasks winogrande --num_fewshot 5"
   lm evalplus "--tasks humanevalplus_chat_local,mbppplus_chat_local"
-  echo "cd /root/big-small && MODEL=$M/model-1.4b DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh O14-${c}f $c $CK \$GPU 1"
+  echo "cd $REPO_ROOT && MODEL=$M/model-1.4b DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh O14-${c}f $c $CK \$GPU 1"
 done | flock $Q.lock sh -c "cat >> $Q"
 for g in ${GPUS//,/ }; do setsid nohup ./grid_worker.sh $g $Q 2 > /dev/null 2>&1 < /dev/null & done

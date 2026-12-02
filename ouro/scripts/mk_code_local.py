@@ -1,8 +1,10 @@
 """Offline copies of lm-eval's humaneval_instruct / mbpp_plus_instruct (same prompts, filters, metrics), reading the
 already-downloaded parquet files instead of the Hub (datasets offline mode cannot resolve these repos)."""
-import re, shutil
+import os, re, shutil
 from pathlib import Path
-M = "/dev/shm/big-small-ouro"; T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks"); O = Path("/root/big-small/ouro/lmeval_tasks")
+M = os.environ.get("M", "/dev/shm/big-small-ouro")
+T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks")
+O = Path(__file__).resolve().parents[1] / "lmeval_tasks"
 HE = f"{M}/hf-lmeval/hub/datasets--openai--openai_humaneval/snapshots/7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544/openai_humaneval/test-00000-of-00001.parquet"
 MB = f"{M}/hf-lmeval/hub/datasets--evalplus--mbppplus/snapshots/b2d74c91837c3f2a20c1299ae98133cbe7cfa077/data/test-00000-of-00001-d5781c9c51e02795.parquet"
 def local(src_dir, files, data, renames):

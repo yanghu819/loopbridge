@@ -15,33 +15,42 @@ CKPT_ROOT="${CKPT_ROOT:-${REPO}/checkpoints/tml-d24-varloop}"
 [[ -d "${CKPT_ROOT}/tml-d24-varloop" ]] && CKPT_ROOT="${CKPT_ROOT}/tml-d24-varloop"
 OUT="${OUT:-${REPO}/eval_pareto_suite}"
 MRCR_DATA="${MRCR_DATA:-${REPO}/eval_mrcr_decay}"
-RAW_DIR="${RAW_DIR:-${REPO}/official_sec5}"
+RAW_DIR="${RAW_DIR:-${REPO}/data/official_sec5}"
 PROMPT_SRC="${PROMPT_SRC:-${REPO}/eval_official_exact/mrcr_8n_256k_512k.jsonl}"
 
 export PYTHONPATH="$REPO"
 mkdir -p "$OUT/vllm_logs" "$OUT/hw_pareto" "$OUT/h100_80g" "$OUT/lb31_240k" "$OUT/mrcr_decay"
 
+SERVER_PIDS=()
 wait_gpus_empty() {
-  pkill -9 -f "vllm serve|inkling.vllm_loopbridge|VLLM::EngineCore" 2>/dev/null || true
-  sleep 4
-  for _ in $(seq 1 30); do
-    local busy
-    busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null | wc -l)
-    [ "$busy" -eq 0 ] && break
-    sleep 2
+  for pid in "${SERVER_PIDS[@]}"; do
+    kill "${pid}" 2>/dev/null || true
   done
+  wait 2>/dev/null || true
+  SERVER_PIDS=()
+  sleep 2
 }
+trap wait_gpus_empty EXIT
 
 wait_port_list() {
   local label="$1"; shift
+  local idx=0
   for p in "$@"; do
-    for _ in $(seq 1 240); do
-      if curl -sf "http://127.0.0.1:${p}/health" >/dev/null 2>&1; then
-        echo "[$(date +%H:%M:%S)] ${label} port ${p} READY"; break
+    local pid="${SERVER_PIDS[$idx]:-}"
+    local deadline=$((SECONDS + 480))
+    until curl -sf "http://127.0.0.1:${p}/health" >/dev/null 2>&1; do
+      if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+        echo "ERROR: ${label} vLLM server on port ${p} exited prematurely; inspect ${OUT}/vllm_logs/" >&2
+        exit 1
+      fi
+      if (( SECONDS >= deadline )); then
+        echo "ERROR: timed out waiting for ${label} http://127.0.0.1:${p}/health" >&2
+        exit 1
       fi
       sleep 2
     done
-    curl -sf "http://127.0.0.1:${p}/health" >/dev/null
+    echo "[$(date +%H:%M:%S)] ${label} port ${p} READY"
+    idx=$((idx + 1))
   done
 }
 
@@ -57,6 +66,7 @@ launch_arm() {
       "${extra[@]}" \
       --hf-overrides "{\"text_config\": {\"loop_config\": {\"num_passes\": 3, \"core_start\": 6, \"core_end\": 18, \"gate_rank\": 64, \"is_varloop\": true}, \"loop_num_passes\": ${m}}}" \
       > "$log" 2>&1 &
+    SERVER_PIDS+=($!)
   else
     local extra=()
     [ -n "$ckpt" ] && extra+=(--checkpoint "$ckpt")
@@ -75,6 +85,7 @@ launch_arm() {
       --port "$port" --max-model-len "$maxlen" --gpu-memory-utilization "$util" \
       "${tail_extra[@]}" \
       > "$log" 2>&1 &
+    SERVER_PIDS+=($!)
   fi
 }
 

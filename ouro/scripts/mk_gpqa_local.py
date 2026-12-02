@@ -1,8 +1,10 @@
 """Offline GPQA for lm-eval: lm-eval's own gpqa cot_n_shot / n_shot configs (prompts, few-shot, filters, metrics),
 data from the ModelScope mirror csv (AI-ModelScope/gpqa) instead of the gated HF repo."""
-import re, shutil
+import os, re, shutil
 from pathlib import Path
-M = "/dev/shm/big-small-ouro"; T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks/gpqa"); O = Path("/root/big-small/ouro/lmeval_tasks")
+M = os.environ.get("M", "/dev/shm/big-small-ouro")
+T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks/gpqa")
+O = Path(__file__).resolve().parents[1] / "lmeval_tasks"
 for kind, subset in (("cot_n_shot", "diamond"), ("n_shot", "main"), ("n_shot", "diamond")):
     out = O / f"gpqa_{kind}_local"; out.mkdir(parents=True, exist_ok=True)
     shutil.copy(T / kind / "utils.py", out / "utils.py")

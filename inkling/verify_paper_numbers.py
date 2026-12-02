@@ -101,9 +101,9 @@ class Verifier:
 
 
 def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
-    # 1. Forbidden internal labels
-    for bad in ("sexy_s100", "Offensive Probes"):
-        v.check_true(f"clean_text:{bad}", bad not in tex, f"Found forbidden string {bad!r} in main.tex")
+    # 1. No draft/placeholder markers in published LaTeX source
+    for bad in ("TODO:", "FIXME:", "TBD"):
+        v.check_true(f"clean_text:{bad}", bad not in tex, f"Found draft marker {bad!r} in main.tex")
 
     # 2. All \label{fig:*} and \label{tab:*} must be referenced; zero broken \ref
     all_labels = set(re.findall(r"\\label\{([^}]+)\}", tex))
@@ -159,11 +159,24 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
             ok = isinstance(h, str) and len(h) == 64 and all(c in "0123456789abcdef" for c in h)
             v.check_true(f"sha256_fmt:{grp_name}:{k}", ok, f"Invalid SHA256 {h!r}")
 
-    # 6. Table 17 caption consistency (P0-1 regression guard)
+    # 6. Table 17 caption & Ouro figure caption consistency (regression guards)
     t17 = _extract_table_block(tex, "tab:ouro_controls")
-    ouro_nums = json.loads((REPO_ROOT / "ouro" / "results" / "paper_numbers.json").read_text())
-    r80_22 = round(ouro_nums["main"]["D2r80"]["avg"], 1) if "D2r80" in ouro_nums.get("main", {}) else 65.5
-    v.check_true("tab17_caption_distilled_r80_22", f"66.2/{r80_22:.1f}" in t17, f"Expected 66.2/{r80_22:.1f} in Table 17 caption")
+    ouro_path = REPO_ROOT / "ouro" / "results" / "paper_numbers.json"
+    v.check_true("ouro_paper_numbers_exists", ouro_path.exists(), f"Missing {ouro_path}")
+    ouro_nums = json.loads(ouro_path.read_text())
+    mt_rows = ouro_nums["main_table"]
+    r16_22 = round(sum(r["LoRA-distilled 2/2"] for r in mt_rows) / len(mt_rows), 1)
+    r80_22 = round(sum(r["distilled r80 2/2"] for r in mt_rows) / len(mt_rows), 1)
+    v.check_true("tab17_caption_distilled_r80_22", f"{r16_22:.1f}/{r80_22:.1f}" in t17, f"Expected {r16_22:.1f}/{r80_22:.1f} in Table 17 caption")
+    eq = {r["bench"]: r for r in ouro_nums["equal_aligned"] if r.get("model", "2.6B-T") == "2.6B-T"}
+    for b, lbl in (("HELMET", "HELMET"), ("MMLU-Pro", "MMLU-Pro"), ("BBH", "BBH")):
+        d = round(eq[b]["ours"] - eq[b]["native2"], 1)
+        v.check_true(f"fig_equal_cap:{b}", f"$+{d:.1f}$ {lbl}" in tex, f"Expected $+{d:.1f}$ {lbl} in fig:equal caption")
+    bs = ouro_nums["batched_serving"]
+    tok41_32 = round(bs["a4x1pm@32"]["tokens"])
+    tok11_32 = round(bs["native1st@32"]["tokens"])
+    v.check_true("fig_batched_cap_b32_tokens", f"({tok41_32} vs.\\" in tex and f"{tok11_32} tokens)" in tex,
+                 f"Expected ({tok41_32} vs. {tok11_32} tokens) in fig:batched caption")
 
     # 7. Zero uncited BibTeX entries in references.bib
     bib_path = TEX_PATH.parent / "references.bib"
@@ -616,7 +629,15 @@ def verify_tables_23_24_25(tex: str, v: Verifier) -> None:
             v.eq(f"tab25:{ak}:{lbl}_spd", nums[1], round(base / val, 2))
 
 
-def verify_gpqa_tts(v: Verifier) -> None:
+def _extract_figure_block(tex: str, label: str) -> str:
+    target = f"\\label{{{label}}}"
+    for m in re.finditer(r"\\begin\{figure\*?\}.*?\\end\{figure\*?\}", tex, re.S):
+        if target in m.group(0):
+            return m.group(0)
+    raise RuntimeError(f"Could not find figure with {target}")
+
+
+def verify_gpqa_tts(tex: str, v: Verifier) -> None:
     p = RES_DIR / "eval_gpqa_tts_pareto.json"
     if not p.exists():
         v.errors.append(f"Missing {p}")
@@ -644,9 +665,22 @@ def verify_gpqa_tts(v: Verifier) -> None:
     v.eq("gpqa_tts:vl_lb_4_1_v8_lora:m3", round(r8["maj_at_k_high"]["3"]["acc_pct"], 2), 75.85)
     v.eq("gpqa_tts:vl_lb_4_1_v8_lora:m4", round(r8["maj_at_k_high"]["4"]["acc_pct"], 2), 76.74)
     v.eq("gpqa_tts:vl_lb_4_1_v8_lora:m8", round(r8["maj_at_k_high"]["8"]["acc_pct"], 2), 79.55)
+    # Cross-check printed numbers in Fig. 16 (fig:tts_pareto) caption against JSON
+    fig16 = _extract_figure_block(tex, "fig:tts_pareto")
+    for tag, val in [
+        ("orig22_m8", d["vl_orig_2_2"]["maj_at_k_high"]["8"]["acc_pct"]),
+        ("orig44_m1", d["vl_orig_4_4"]["maj_at_k_high"]["1"]["acc_pct"]),
+        ("lb42_m3", d["vl_lb_4_2_lora"]["maj_at_k_high"]["3"]["acc_pct"]),
+        ("lb42_m8", d["vl_lb_4_2_lora"]["maj_at_k_high"]["8"]["acc_pct"]),
+        ("orig44_m4", d["vl_orig_4_4"]["maj_at_k_high"]["4"]["acc_pct"]),
+    ]:
+        s = f"{r_hu(val, 1):.1f}\\%"
+        v.check_true(f"fig16_gpqa:{tag}", s in fig16, f"Expected {s} in fig:tts_pareto")
+    trunc_41 = r8["efforts"]["high"]["trunc_pct"]
+    v.check_true("fig16_gpqa:trunc41", f"{trunc_41:.2f}\\%" in fig16, f"Expected {trunc_41:.2f}% in fig:tts_pareto")
 
 
-def verify_browsecomp_agent_tts(v: Verifier) -> None:
+def verify_browsecomp_agent_tts(tex: str, v: Verifier) -> None:
     p = RES_DIR / "eval_browsecomp_agent_tts.json"
     if not p.exists():
         v.errors.append(f"Missing {p}")
@@ -670,6 +704,138 @@ def verify_browsecomp_agent_tts(v: Verifier) -> None:
     v.eq("bc_scout:tf53", sc["bc200_tf_5_3_anchored"]["judge_acc_pct"], 47.0)
     v.eq("bc_scout:tf63", sc["bc200_tf_6_3_anchored"]["judge_acc_pct"], 48.5)
     v.eq("bc_scout:tf52", sc["bc200_tf_5_2_anchored"]["judge_acc_pct"], 38.0)
+    # Cross-check printed accuracy, wall-s, and GPU-s in Fig. 16 (fig:tts_pareto) caption
+    fig16 = _extract_figure_block(tex, "fig:tts_pareto")
+    b44 = d["vl_orig_4_4_apc"]["by_k"]
+    b22 = d["vl_orig_2_2_apc"]["by_k"]
+    b43 = d["vl_lb_4_3_kv_policy_iex"]["by_k"]
+    b42 = d["vl_lb_4_2_kv_policy_iex"]["by_k"]
+    b41 = d["vl_lb_4_1_v8_policy_iex"]["by_k"]
+    for tag, token in [
+        ("lb42_c2", f"{r_hu(b42['2']['symconf_pct'], 1):.1f}\\%"),
+        ("lb42_c4", f"{r_hu(b42['4']['symconf_pct'], 1):.1f}\\%"),
+        ("orig22_c4", f"{r_hu(b22['4']['symconf_pct'], 1):.1f}\\%"),
+        ("orig44_c2", f"{r_hu(b44['2']['symconf_pct'], 1):.1f}\\%"),
+        ("lb43_c4", f"{r_hu(b43['4']['symconf_pct'], 1):.1f}\\%"),
+        ("orig44_c3", f"{r_hu(b44['3']['symconf_pct'], 1):.1f}\\%"),
+        ("lb41_c4", f"{r_hu(b41['4']['symconf_pct'], 1):.1f}\\%"),
+        ("lb43_wall4", f"{round(b43['4']['parallel_wall_s'])}~s"),
+        ("orig44_wall3", f"{round(b44['3']['parallel_wall_s'])}~s"),
+        ("lb42_gpu4", f"{round(b42['4']['total_gpu_s'])} vs.\\"),
+        ("orig44_gpu2", f"{round(b44['2']['total_gpu_s'])}~s"),
+        ("lb41_gpu4", f"{round(b41['4']['total_gpu_s'])} vs.\\ {round(b22['4']['total_gpu_s'])}~s"),
+    ]:
+        v.check_true(f"fig16_bc:{tag}", token in fig16, f"Expected {token!r} in fig:tts_pareto")
+
+
+def verify_mrcr_decay_and_hw_pareto(tex: str, v: Verifier) -> None:
+    # 1. MRCR v2 16K-512K capacity decay (Fig. 14)
+    md = json.loads((RES_DIR / "eval_mrcr_capacity_decay.json").read_text())["arms"]
+    fig14 = _extract_figure_block(tex, "fig:mrcr_decay")
+    bins = ["mrcr_8n_16k_32k", "mrcr_8n_32k_64k", "mrcr_8n_64k_128k", "mrcr_8n_128k_256k", "mrcr_8n_256k_512k"]
+    y42 = [md["vl_lb_4_2_onpolicy"][b]["score_pct"] for b in bins]
+    y22 = [md["vl_orig_2_2"][b]["score_pct"] for b in bins]
+    y41 = [md["vl_lb_4_1"][b]["score_pct"] for b in bins]
+    y11 = [md["vl_orig_1_1"][b]["score_pct"] for b in bins]
+    for tag, token in [
+        ("lb42_min_256k", f"{min(y42[:4]):.1f}--{max(y42[:4]):.1f}\\%"),
+        ("orig22_256k", f"{y22[3]:.1f}\\% at 256K"),
+        ("orig22_512k", f"{y22[4]:.1f}\\% at 512K"),
+        ("lb41_128k", f"{y41[2]:.1f}\\% at 64K--128K"),
+        ("orig11_32k", f"{r_hu(y11[0], 1):.1f}\\% at"),
+        ("lb41_d128k", f"$+{y41[2]-y11[2]:.1f}^\\ast$"),
+        ("lb41_d512k", f"$+{y41[4]-y11[4]:.1f}^\\ast$"),
+        ("lb42_d512k", f"$+{y42[4]-y22[4]:.1f}^\\ast$ at 256K--512K"),
+    ]:
+        v.check_true(f"fig14_mrcr:{tag}", token in fig14, f"Expected {token!r} in fig:mrcr_decay")
+
+    # 2. Hardware serving Pareto & <=80 GiB H100 check (Fig. 4c & Fig. 15)
+    hw = json.loads((RES_DIR / "eval_hardware_pareto_b300.json").read_text())
+    s2a = hw["step2a_hw_pareto"]
+    va = hw["step2b_h100_80g"]["vram_audit"]
+    s1 = hw["step1_sequential_1gpu"]
+
+    def _hw_row(arm: str, L: int, B: int) -> dict:
+        return next(r for r in s2a[arm] if r["L"] == L and r["B"] == B)
+
+    r42_4k = _hw_row("vl_lb_4_2_kv", 4096, 64)
+    r22_4k = _hw_row("vl_orig_2_2", 4096, 64)
+    r44_4k16 = _hw_row("vl_orig_4_4", 4096, 16)
+    r44_4k64 = _hw_row("vl_orig_4_4", 4096, 64)
+    r41_4k = _hw_row("vl_lb_4_1", 4096, 64)
+    r42_64k = _hw_row("vl_lb_4_2_kv", 65536, 8)
+    r44_64k = _hw_row("vl_orig_4_4", 65536, 8)
+    r41_64k = _hw_row("vl_lb_4_1", 65536, 8)
+
+    fig15 = _extract_figure_block(tex, "fig:hw_pareto")
+    fig4 = _extract_figure_block(tex, "fig:multiturn")
+    spd41_64 = r41_64k["agg_decode_tok_s"] / r44_64k["agg_decode_tok_s"]
+    pct42_64 = (r42_64k["agg_decode_tok_s"] / r44_64k["agg_decode_tok_s"] - 1.0) * 100.0
+    for tag, blk, token in [
+        ("fig15_42_4k", fig15, f"{round(r42_4k['agg_decode_tok_s']):,} vs.\\"),
+        ("fig15_22_4k", fig15, f"{round(r22_4k['agg_decode_tok_s']):,}~tok/s/GPU"),
+        ("fig15_4k_sla", fig15, f"${r42_4k['agg_decode_tok_s'] / r44_4k16['agg_decode_tok_s']:.2f}\\times$"),
+        ("fig15_41_4k", fig15, f"{round(r41_4k['agg_decode_tok_s']):,}~tok/s/GPU"),
+        ("fig15_41_4k_spd", fig15, f"${r41_4k['agg_decode_tok_s'] / r44_4k64['agg_decode_tok_s']:.2f}\\times$"),
+        ("fig15_42_64k", fig15, f"{round(r42_64k['agg_decode_tok_s']):,}~tok/s/GPU"),
+        ("fig15_42_64k_pct", fig15, f"$+{pct42_64:.0f}\\%$"),
+        ("fig15_41_64k_spd", fig15, f"${spd41_64:.2f}\\times$"),
+        ("fig15_41_64k", fig15, f"{round(r41_64k['agg_decode_tok_s']):,}~tok/s"),
+        ("fig4_41_64k_spd", fig4, f"${spd41_64:.2f}\\times$"),
+        ("fig15_h100_st", fig15, f"{va['lb_4_2_st_80g']['nvidia_smi_startup_gib']:.1f} vs.\\ {va['orig_4_4_80g']['nvidia_smi_startup_gib']:.1f}~GiB"),
+        ("fig15_h100_iex", fig15, f"{va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f}~GiB"),
+        ("fig15_seq_lb31_240k", fig15, f"LB~3/1 at {round(next(r['agg_decode_tok_s'] for r in s1['vl_lb_3_1_seq'] if r['L'] == 245760))}~tok/s"),
+    ]:
+        v.check_true(tag, token in blk, f"Expected {token!r} in figure caption")
+
+
+def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
+    # 1. Mini 256K B=2 isolated decode speeds & ratios (Tables 21 & 22)
+    def mini_256k(fn: str) -> float:
+        rows = json.loads((RES_DIR / fn).read_text())["results"]
+        return next(r["agg_decode_tok_s"] for r in rows if r["L"] == 262144 and r["B"] == 2)
+
+    m_base = mini_256k("vllm_sse_mini_orig_3_3_long.json")
+    m_32 = mini_256k("vllm_sse_mini_lb_3_2_24m_long.json")
+    m_d22 = mini_256k("vllm_sse_mini_distilled_2_2_v3_long.json")
+    m_31 = mini_256k("vllm_sse_mini_lb_3_1_24m_long.json")
+    m_d11 = mini_256k("vllm_sse_mini_distilled_1_1_v3_long.json")
+    t22 = re.sub(r"\s+", " ", _extract_table_block(tex, "tab:vllm_speed"))
+    v.check_true("tab22_mini_32_vs_d22", f"LB~3/2 {m_32:.1f} vs.\\ Distilled~2/2 {m_d22:.1f}" in t22, f"Expected {m_32:.1f} vs. {m_d22:.1f} in Table 22")
+    v.check_true("tab22_mini_31_vs_d11", f"LB~3/1 {m_31:.1f} vs.\\ Distilled~1/1 {m_d11:.1f}" in t22, f"Expected {m_31:.1f} vs. {m_d11:.1f} in Table 22")
+    t21 = _extract_table_block(tex, "tab:mini")
+    for tag, spd in [("mini_32", m_32 / m_base), ("mini_d22", m_d22 / m_base), ("mini_31", m_31 / m_base)]:
+        v.check_true(f"tab21_spd:{tag}", f"${spd:.2f}\\times$" in t21, f"Expected ${spd:.2f}\\times$ in Table 21")
+
+    # 2. PyTorch-to-vLLM parity logs (9/9 step-0 exact & 96.8-97.9% 31-step top-1)
+    step0_ok = 0
+    step0_tot = 0
+    top1s = []
+    for name in ("parity_lb_3_1_24m.log", "parity_lb_4_2_kvonly_12m.log", "parity_lb_4_3_kvonly_12m.log"):
+        lines = (RES_DIR / "systems_rebuttal" / name).read_text().strip().splitlines()
+        for ln in lines:
+            if ln.startswith("PARITY "):
+                rec = json.loads(ln[len("PARITY "):])
+                step0_tot += 1
+                step0_ok += int(rec["step0_match"])
+        summary = json.loads(lines[-1])
+        top1s.append(summary["mean_decode_top1_eq"] * 100.0)
+    v.eq("parity_step0_total", step0_tot, 9)
+    v.eq("parity_step0_exact", step0_ok, 9)
+    v.check_true("parity_top1_range_in_tex", f"{min(top1s):.1f}--{max(top1s):.1f}\\%" in tex,
+                 f"Expected {min(top1s):.1f}--{max(top1s):.1f}% parity range in main.tex")
+
+    # 3. Local-Mini tau2 v2 episode count (Table 24 caption)
+    t2v2 = json.loads((RES_DIR / "eval_tau2_bench_v2_avg4.json").read_text())["arms"]
+    tot_eps = sum(a.get("n_episodes", 278 * a.get("n_seeds", 4)) for a in t2v2.values())
+    t24 = _extract_table_block(tex, "tab:tau2")
+    v.check_true("tab24_local_mini_episodes", f"{tot_eps:,} episodes" in t24, f"Expected {tot_eps:,} episodes in Table 24")
+
+    # 4. Multiturn Policy R (0.52x) & Policy I-exact 8-turn APC (83.74%)
+    mt_b = json.loads((RES_DIR / "multiturn_systems_b300.json").read_text())["arms"]
+    mt_i = json.loads((RES_DIR / "multiturn_systems_iex_b300.json").read_text())["arms"]
+    v.check_true("multiturn_b300_nonempty", len(mt_b) >= 5, f"got {len(mt_b)}")
+    v.check_true("multiturn_iex_nonempty", len(mt_i) >= 5, f"got {len(mt_i)}")
 
 
 def main() -> None:
@@ -684,8 +850,10 @@ def main() -> None:
     verify_tables_20_21(tex, v)
     verify_table_22(tex, v)
     verify_tables_23_24_25(tex, v)
-    verify_gpqa_tts(v)
-    verify_browsecomp_agent_tts(v)
+    verify_gpqa_tts(tex, v)
+    verify_browsecomp_agent_tts(tex, v)
+    verify_mrcr_decay_and_hw_pareto(tex, v)
+    verify_mini_sse_parity_and_mt_logs(tex, v)
 
     print(f"[verify_paper_numbers] Checked {v.checked} paper assertions across main.tex -> {len(v.errors)} discrepancies.")
     if v.errors:

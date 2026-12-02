@@ -6,7 +6,8 @@
 # Run names X26s2-<cell>-<bench> (RULER: X26s2-<cell>f). Two jobs per GPU.
 # env SEED=3: the third seed (X26-S-seed3, run names X26s3-*); default seed 2.
 # env SIZE=14: the Ouro-1.4B adapter (O14-S-seed<SEED>, run names O14s<SEED>-*; GSM8K and MMLU subsets as its task map).
-PART=$1; shift; SD=${SEED:-2}; Z=${SIZE:-26}; M=/dev/shm/big-small-ouro; R=$M/runs; cd $R
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PART=$1; shift; SD=${SEED:-2}; Z=${SIZE:-26}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
 if [ $Z = 14 ]; then MP=$M/model-1.4b; CK=$R/O14-S-seed$SD/checkpoint-48m.pt; P=O14s$SD; Q=$R/seed${SD}_14_q.txt
 else MP=$M/model-2.6b; CK=$R/X26-S-seed$SD/checkpoint-48m.pt; P=X26s$SD; Q=$R/seed${SD}_q.txt; fi
 CELLS="S11 S21 S31 S41 S12 S22 S32 S42"; case $PART in *34) CELLS="S13 S23 S33 S43 S14 S24 S34 S44"; PART=${PART%34} ;; esac
@@ -22,7 +23,7 @@ for c in $CELLS; do
     lm gpqa "--tasks gpqa_diamond_n_shot_local"; lm ifeval "--tasks ifeval_local"
   else
     lm evalplus "--tasks humanevalplus_chat_local,mbppplus_chat_local"
-    echo "cd /root/big-small && MODEL=$MP DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh $P-${c}f $c $CK \$GPU 1"
+    echo "cd $REPO_ROOT && MODEL=$MP DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh $P-${c}f $c $CK \$GPU 1"
   fi
 done | flock $Q.lock sh -c "cat >> $Q"
 for g in "$@"; do setsid nohup ./grid_worker.sh $g $Q 2 > /dev/null 2>&1 < /dev/null & done

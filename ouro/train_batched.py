@@ -119,7 +119,11 @@ def main():
     system.first_target = args.first_target
     trainable = [p for p in system.parameters() if p.requires_grad]
     if args.freeze_maps:  # maps stay in the checkpoint (as identity) so evaluation is unchanged, but are never updated
+        if getattr(system, "loop_adapter", None) is None:
+            raise ValueError(f"--freeze-maps requires an arm with loop_adapter (got arm={args.arm!r})")
         frozen = {id(p) for p in system.loop_adapter.parameters()}
+        for p in system.loop_adapter.parameters():
+            p.requires_grad = False
         trainable = [p for p in trainable if id(p) not in frozen]
     reader_ids = {id(p) for p in system.reader.parameters()}
     groups = [dict(params=[p for p in trainable if id(p) not in reader_ids], scale=1.0),
@@ -135,12 +139,13 @@ def main():
         if saved["arm"] != args.arm:
             raise ValueError("Resume arm differs from the requested arm.")
         system.load_trainable_state(saved["trainable_state"])
-        if len(saved["optimizer"]["param_groups"]) != len(optimizer.param_groups):
-            # checkpoint used the two-group (bridge / reader) layout
-            split = [dict(params=[p for p in trainable if id(p) not in reader_ids], scale=1.0),
-                     dict(params=[p for p in trainable if id(p) in reader_ids], scale=1.0)]
-            optimizer = torch.optim.AdamW([g for g in split if g["params"]], lr=1e-4, betas=(0.9, 0.95), weight_decay=0.0)
-        optimizer.load_state_dict(saved["optimizer"])
+        if saved.get("optimizer") is not None:
+            if len(saved["optimizer"]["param_groups"]) != len(optimizer.param_groups):
+                # checkpoint used the two-group (bridge / reader) layout
+                split = [dict(params=[p for p in trainable if id(p) not in reader_ids], scale=1.0),
+                         dict(params=[p for p in trainable if id(p) in reader_ids], scale=1.0)]
+                optimizer = torch.optim.AdamW([g for g in split if g["params"]], lr=1e-4, betas=(0.9, 0.95), weight_decay=0.0)
+            optimizer.load_state_dict(saved["optimizer"])
         next_sample, consumed, update = saved["next_sample"], saved["kl_tokens"], saved["optimizer_steps"]
         cumulative = saved["cumulative"]
         torch.set_rng_state(saved["rng"]["torch"].cpu())
@@ -156,8 +161,8 @@ def main():
     if rank == 0:
         setup = {
             "event": "start", "arm": args.arm, "cells": V_CELLS, "first_target": args.first_target, "freeze_maps": args.freeze_maps, "prefill_lora": args.prefill_lora, "micro": args.micro, "world_size": world,
-            "global_batch": args.global_batch, "microbatch": 1,
-            "gradient_accumulation": args.global_batch // world,
+            "global_batch": args.global_batch, "microbatch": args.micro,
+            "gradient_accumulation": args.global_batch // (world * args.micro),
             "trainable_parameters": sum(p.numel() for p in trainable),
             "model_path": str(args.model_path), "planned_kl_tokens": args.planned_tokens,
             "stop_kl_tokens": args.stop_tokens, "resume": str(args.resume) if args.resume else None, "start_sample": args.start_sample,

@@ -77,7 +77,7 @@ class OuroLM(LM):
             max_new = int(kw.get("max_gen_toks", 256))
             if kw.get("do_sample") and kw.get("temperature", 0) > 0:
                 raise ValueError("only greedy decoding is supported")
-            ids, limit = self.enc(context), self.max_length - max_new
+            ids, limit = self.enc(context), max(1, self.max_length - max_new)
             if len(ids) > limit:  # LongBench-style middle truncation: keep the instruction head and the question tail
                 ids = ids[:limit // 2] + ids[len(ids) - (limit - limit // 2):]
             rows.append(dict(prompt_ids=ids, until=until, max_new_tokens=max_new, raw=True))
@@ -138,7 +138,11 @@ class OuroLM(LM):
         items = []
         for req in requests:
             c, x = self.pair(*req.args)
-            items.append((c[-(self.max_length - len(x)):], x))
+            rem = self.max_length - len(x)
+            if rem <= 0:
+                x = x[-max(1, self.max_length - 1):]
+                rem = max(1, self.max_length - len(x))
+            items.append((c[-rem:], x))
         out = [None] * len(items)
         bar = tqdm(total=len(items), disable=disable_tqdm, desc="loglikelihood")
         for idx, batch in self.batches(items, lambda it: len(it[0]) + len(it[1])):

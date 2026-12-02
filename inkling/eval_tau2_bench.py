@@ -355,7 +355,7 @@ def _make_agent_and_user_classes():
                     )
                     self.prompt_ids = self.tokenizer.encode(prompt_str, add_special_tokens=False)
                     chunks = [
-                        f"<|message_tool|>{tm.id or 'tool'}<|content_text|>{_sanitize_special(tm.content or '')}<|end_message|>"
+                        f"<|message_tool|>{self._call_id_to_name.get(getattr(tm, 'id', ''), '') or getattr(tm, 'name', None) or getattr(tm, 'id', None) or 'tool'}<|content_text|>{_sanitize_special(tm.content or '')}<|end_message|>"
                         for tm in message.tool_messages
                     ]
                     self.prompt_ids.extend(self.tokenizer.encode("".join(chunks), add_special_tokens=False))
@@ -976,13 +976,17 @@ def main() -> None:
     done_ids: set[str] = set()
     existing_rows: list[dict] = []
     if out_jsonl.exists():
-        for line in out_jsonl.open():
-            line = line.strip()
-            if not line:
-                continue
-            r = json.loads(line)
-            done_ids.add(r["id"])
-            existing_rows.append(r)
+        with out_jsonl.open() as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                done_ids.add(r["id"])
+                existing_rows.append(r)
 
     work: list[tuple[str, object, int]] = []
     gidx = 0

@@ -164,7 +164,7 @@ def prepare_longbench(tokenizer, output, task, archive):
                     break
                 kept -= length - 16384
                 if kept < 0:
-                    raise ValueError("Qasper question/template alone exceeds 16384 tokens")
+                    raise ValueError(f"LongBench {task} question/template alone exceeds 16384 tokens")
         ids = encode(tokenizer, prompt)
         source_id = record["_id"]
         rows.append({
@@ -180,7 +180,7 @@ def prepare_longbench(tokenizer, output, task, archive):
             "truncated": original_length > 16384,
         })
     if len(rows) != 200:
-        raise ValueError("LongBench Qasper did not supply the full 200 examples")
+        raise ValueError(f"LongBench {task} did not supply the full 200 examples")
     write_jsonl(output / f"longbench-{task}.jsonl", rows)
     return {
         "source": "https://huggingface.co/datasets/zai-org/LongBench",

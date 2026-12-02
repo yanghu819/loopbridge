@@ -2,10 +2,11 @@
 # Prefill m < decode n on the tasks where more prefill loops hurt: one adapter per model, cells S12 S14 S24 and S44,
 # same tasks and settings as the existing runs (4-shot MATH-500 and RULER on Ouro-2.6B; 3-shot BBH on Ouro-1.4B and
 # Ouro-1.4B-Thinking). One sequential queue per a2 GPU (lm1.sh / bench3.sh are resumable).
-M=/dev/shm/big-small-ouro; R=$M/runs; cd $R
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
 X26=$R/X26-S-universal/checkpoint-48m.pt; O14=$R/O14-S-universal/checkpoint-48m.pt; T14=$R/T14-S-universal/checkpoint-48m.pt
 math() { ./lm1.sh $1 o26x-$2-math - "path=$M/model-2.6b,condition=$2,checkpoint=$X26,max_length=16384" "--tasks minerva_math500 --num_fewshot 4"; }
-ruler() { cd /root/big-small; MODEL=$M/model-2.6b DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh X26-$2f $2 $X26 $1 1; cd $R; }
+ruler() { cd $REPO_ROOT; MODEL=$M/model-2.6b DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh X26-$2f $2 $X26 $1 1; cd $R; }
 bbh() { local mp=$M/model-1.4b ck=$O14 n=O14x; [ $3 = T ] && mp=$M/model-1.4b-think ck=$T14 n=T14x
         ./lm1.sh $1 $n-$2-bbh - "path=$mp,condition=$2,max_length=16384,checkpoint=$ck" "--tasks bbh_cot_fewshot --limit 60"; }
 q() { local g=$1; shift; ( for j in "$@"; do eval "$j"; done ) > /dev/null 2>&1 < /dev/null & }

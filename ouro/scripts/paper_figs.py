@@ -119,33 +119,28 @@ def _load_inkling_teaser_data():
 
 def fig_tps_teaser():
     """Figure 1 (Page-1 Hero): Two spacious, zero-jargon panels spanning 10x in scale:
-    Top (a): Ouro-2.6B 11-Benchmark Average across all 16 (m, n) prefill/decode pairs (promoted from old Fig 3),
-             with measured overall end-to-end throughput (tok/s, batch 1, 1x B300) displayed cleanly under n=1..4.
+    Top (a): Ouro-2.6B 11-Benchmark Average at sub-native n in {1, 2} (m=4 prefill vs. Original n/n & 4/4 ceiling),
+             with measured overall end-to-end speedup (tok/s & wall time, batch 1, 1x B300).
     Bottom (b): 10x scale-up to 26.4B Thinking Machines Inkling-2 (TML-d24-varloop in vLLM, official top_p=1.0
-                3-benchmark avg@4: GPQA, GraphWalks 256K, MRCR 512K): pure 2-series Pareto frontier (LoopBridge vs. Original n/n)."""
+                3-benchmark avg@4: GPQA, GraphWalks 256K, MRCR 512K): pure 2-series Pareto frontier."""
     rows = PN.get("aligned_cells", [])
     if not rows:
         return drop("fig_tps_teaser")
     INKL = _load_inkling_teaser_data()
 
-    # Exact 11-benchmark averages across all 16 (m, n) pairs
-    avg_cell = {f"native{n}": float(np.mean([r[f"native{n}"] for r in rows])) for n in range(1, 5)}
-    for m in range(1, 5):
-        for n in range(1, 5):
-            avg_cell[f"a{m}{n}"] = float(np.mean([r[f"a{m}{n}"] for r in rows]))
+    # Exact 11-benchmark averages for Original 1/1, 2/2, 4/4 and LoopBridge 4/1, 4/2
+    avg_cell = {f"native{n}": float(np.mean([r[f"native{n}"] for r in rows])) for n in (1, 2, 4)}
+    for n in (1, 2):
+        avg_cell[f"a4{n}"] = float(np.mean([r[f"a4{n}"] for r in rows]))
 
-    # Exact measured overall end-to-end throughput (tok/s) across the 4 CoT tasks for n=1..4
+    # Exact measured overall end-to-end throughput (tok/s) across the 4 CoT tasks
     def e2e_tps(cond):
         rs = [_time(t, cond) for t in TIMED]
         if None in rs:
             return None
         return sum(r["out_tokens"] for r in rs) / sum(r["total_s"] for r in rs)
 
-    tps_n = {n: e2e_tps(f"native{n}st") for n in range(1, 5)}
-    tps_base = tps_n[4]
-
-    M_COLS = ["#FBD8C8", "#F7AC88", "#F1824F", OURS]
-    M_EDGE = ["#D49A7E", "#D67E56", "#C85C2D", "#B54417"]
+    tps_base = e2e_tps("native4st")
 
     fig, (ax0, ax1) = plt.subplots(
         2, 1, figsize=(3.36, 4.18), gridspec_kw=dict(height_ratios=[1.16, 1.00])
@@ -340,40 +335,8 @@ def fig0():
     save(fig, "fig0_method")
 
 
-def fig2():
-    """Ouro-2.6B-Thinking: average accuracy over the eight benchmarks of Figure 11 against decode throughput
-    (paper_numbers.json, think_frontier)."""
-    F = {r["config"]: (r["tokens_per_s"], r["avg"]) for r in PN.get("think_frontier", [])}
-    if len(F) < 5:
-        return
-    nat = [(*F["native 4/4"], "4/4"), (*F["native 2/2"], "2/2", -11)]
-    o22, o42 = F["adapter 2/2"], F["adapter 4/2"]
-    fig, ax = plt.subplots(figsize=(3.3, 2.45))
-    frontier(ax, nat, [(*o22, "2/2", -11), (*o42, "4/2", 6)], "", lines=False)
-    ax.plot([p[0] for p in nat], [p[1] for p in nat], "-", color=NAT_LIGHT, lw=1.4, zorder=2)
-    ax.annotate("", xy=(o42[0], o42[1] - 0.25), xytext=(o22[0], o22[1] + 0.25),
-                arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.4, mutation_scale=9), zorder=4)
-    ax.text(o42[0] + 8, (o22[1] + o42[1]) / 2, f"+{round(o42[1], 1) - round(o22[1], 1):.1f}", fontsize=7.5,
-            color=OURS, fontweight="bold", ha="left", va="center")
-    x, y = F["distilled 2/2"]
-    ax.scatter([x], [y], s=26, color=DIST, marker="^", zorder=4)
-    ax.annotate("Distilled 2/2\n(baseline)", (x, y), xytext=(-6, 7), textcoords="offset points", fontsize=7.0,
-                color=DIST, ha="center", va="bottom", linespacing=1.05)
-    ax.set_xlim(80, 470)
-    lo, hi = ax.get_ylim()
-    ax.set_ylim(lo - 0.55, hi + 0.25)
-    ax.set_xlabel("decode tokens/s, best batch, 8K prompt", fontsize=8)
-    ax.set_ylabel("average accuracy (%)", fontsize=8)
-    h = [plt.Line2D([], [], color=OURS, marker="s", ms=4.2, lw=0, ls="none"),
-         plt.Line2D([], [], color=NAT_LIGHT, marker="o", ms=4.0, lw=1.4)]
-    fig.legend(h, ["Ours (LoopBridge, one cache)", "Original n/n (tied)"], loc="upper center", ncol=2, fontsize=7.0,
-               bbox_to_anchor=(0.54, 1.005), handlelength=1.4, columnspacing=0.9, frameon=False)
-    fig.subplots_adjust(left=0.16, right=0.97, bottom=0.18, top=0.87)
-    save(fig, "fig2_frontier")
-
-
 def fig_equal():
-    """Ouro-2.6B-Thinking: clean 2-panel summary — (a) 8-bench macro average at n=2 vs Orig 4/4 ceiling,
+    """Figure 7 (Appendix D): Ouro-2.6B-Thinking clean 2-panel summary — (a) 8-bench macro average at n=2 vs Orig 4/4 ceiling,
     and (b) per-benchmark gain over Original 2/2 sorted descending with stars where LB 4/2 matches/beats Orig 4/4."""
     E = {e["bench"]: e for e in PN["equal_aligned"] if e.get("model", "2.6B-T") == "2.6B-T"}
     benches = ["GSM8K", "MATH-500", "MMLU-Pro", "ARC-C", "BBH", "HumanEval+", "MBPP+", "HELMET"]
@@ -389,10 +352,10 @@ def fig_equal():
     vals = [m_n2, m_d2, m_lb]
     cols = [NAT_LIGHT, DIST, OURS]
     labs = ["Orig 2/2\n(tied)", "Distilled 2/2\n(same budget)", "LoopBridge 4/2\n(ours, ~2× fast)"]
-    bars = ax1.bar(xs, vals, width=0.56, color=cols, edgecolor="white", lw=0.6, zorder=3)
+    ax1.bar(xs, vals, width=0.56, color=cols, edgecolor="white", lw=0.6, zorder=3)
     ax1.axhline(m_n4, color=NAT, ls=":", lw=1.15, zorder=2)
     ax1.text(-0.38, m_n4 + 0.35, f"Original 4/4 ceiling ({m_n4:.1f}%, 1.0×)", fontsize=6.2, color=NAT, fontweight="bold", ha="left", va="bottom")
-    for x, v, is_ours in zip(xs, vals, [False, False, True]):
+    for x, v in zip(xs, vals):
         ax1.text(x, v - 0.65, f"{v:.1f}%", ha="center", va="top", fontsize=7.2,
                  fontweight="bold", color="white", zorder=5)
     ax1.annotate(f"+{m_lb - m_n2:.1f} vs 2/2 · 86% of 4/4 gap", (2.0, m_lb + 0.15), xytext=(0.95, 76.3),
@@ -686,33 +649,6 @@ def _time(task, cond, model="Ouro-2.6B"):
                  and r.get("model", "Ouro-2.6B") == model), None)
 
 
-def fig_time():
-    """Appendix A: per-task prefill vs decode wall-time split (summed over 200 batch-1 requests)
-    comparing Original 1/1 and LoopBridge 4/1 side-by-side so the 4-pass prefill share (up to 4.7% on GSM8K) is transparent."""
-    rows = [(t, _time(t, "native1st"), _time(t, "a4x1pm")) for t in TIMED]
-    rows = [(t, r1, r4) for t, r1, r4 in rows if r1 and r4]
-    if not rows:
-        return drop("fig_time")
-    rows.sort(key=lambda tr: tr[1]["prefill_share"])
-    fig, ax = plt.subplots(figsize=(3.35, 0.52 * len(rows) + 0.62))
-    bh = 0.34
-    for y, (t, r1, r4) in enumerate(rows):
-        for dy, r, col, tag in ((+0.19, r1, NAT, "1/1"), (-0.19, r4, OURS, "4/1")):
-            p = r["prefill_share"]
-            ax.barh(y + dy, p, color=col, height=bh, zorder=3)
-            ax.barh(y + dy, 100 - p, left=p, color="#E4E4E4", height=bh, zorder=2)
-            ax.text(p + 1.5, y + dy, f"{tag}: {p:.1f}%", va="center", ha="left", fontsize=6.4, color=col if tag == "4/1" else INK, fontweight="bold" if tag == "4/1" else "normal", zorder=4)
-            ax.text(98.5, y + dy, f"{r['total_s']:.1f}s", va="center", ha="right", fontsize=6.3, color=NAT, zorder=4)
-    ax.set_yticks(range(len(rows))); ax.set_yticklabels([t for t, _, _ in rows], fontsize=7.6)
-    ax.set_xlim(0, 100); ax.set_xticks([0, 25, 50, 75, 100]); ax.set_xticklabels(["0", "25", "50", "75", "100%"])
-    ax.set_xlabel("share of summed wall time (200 batch-1 reqs)", fontsize=7.4)
-    ax.spines["left"].set_visible(False); ax.tick_params(axis="y", length=0)
-    ax.legend([plt.Rectangle((0, 0), 1, 1, color=NAT), plt.Rectangle((0, 0), 1, 1, color=OURS), plt.Rectangle((0, 0), 1, 1, color="#E4E4E4")],
-              ["Orig 1/1 prefill", "LB 4/1 prefill", "decode"],
-              loc="lower center", bbox_to_anchor=(0.48, 1.01), ncol=3, fontsize=6.6, handlelength=1.0, columnspacing=0.9)
-    save(fig, "fig_time")
-
-
 def fig_depth():
     """Appendix B: full prefill depth sweep up to m = 16 (honestly showing the m = 12, 16 off-manifold collapse
     on both m<=4 and wide m<=16 adapters!). Unified palette: Orange (n=1) & Charcoal (n=2)."""
@@ -746,45 +682,8 @@ def fig_depth():
     save(fig, "fig_depth")
 
 
-DEPTH_MAIN = ["GSM8K", "MMLU-Pro", "HumanEval+", "RULER-16K"]   # math, knowledge, code, long context
-
-
-def fig_sametime():
-    """Figure 9 (Appendix A): paired comparison at one decode loop over the 800 timed requests (batch 1, one B300, two
-    passes): Original 1/1, Distilled 1/1 baseline, and LoopBridge 4/1 with folded maps."""
-    tasks = [t for t in TIMED if _time(t, "native1st")]
-    bars = [("Original 1/1\n(tied)", "native1st", NAT_LIGHT), ("Distilled 1/1\n(baseline)", "D1st", DIST),
-            ("LoopBridge 4/1\n(ours)", "a4x1pm", OURS)]
-    pts = []
-    for lab, cond, col in bars:
-        rs = [_time(t, cond) for t in tasks]
-        if not tasks or None in rs:
-            return drop("fig_sametime")
-        pts.append((lab, float(np.mean([r["quality"] for r in rs])), float(np.mean([r["total_s"] for r in rs])), col))
-    fig, ax = plt.subplots(figsize=(3.3, 2.0))
-    x = np.arange(len(pts))
-    ax.bar(x, [p[1] for p in pts], width=0.52, color=[p[3] for p in pts], zorder=3)
-    for xi, (lab, q, t, col) in zip(x, pts):
-        ax.text(xi, q + 0.8, f"{q:.1f}", ha="center", va="bottom", fontsize=8.5, color=INK, fontweight="bold")
-        if col == OURS:   # gain over Original (grey) and over Distilled (blue), as the difference of the shown values
-            ax.text(xi, q + 10.6, f"+{round(q, 1) - round(pts[0][1], 1):.1f}", ha="center", va="bottom", fontsize=7.8, color=NAT,
-                    fontweight="bold", bbox=dict(fc="white", ec="none", alpha=0.85, pad=0.25), zorder=5)
-            ax.text(xi, q + 5.8, f"+{round(q, 1) - round(pts[1][1], 1):.1f}", ha="center", va="bottom", fontsize=7.8, color=DIST,
-                    fontweight="bold")
-    ax.hlines(pts[0][1], x[0] - 0.26, x[-1] + 0.26, color=NAT, lw=0.7, ls=(0, (2, 2)), alpha=0.6, zorder=4)
-    ax.hlines(pts[1][1], x[1] - 0.26, x[-1] + 0.26, color=DIST, lw=0.7, ls=(0, (2, 2)), alpha=0.6, zorder=4)
-    ax.set_xticks(x); ax.set_xticklabels([f"{lab}\n{t:.1f} s" for lab, q, t, col in pts], fontsize=7.0)
-    ax.set_ylabel("accuracy (%)"); ax.set_ylim(0, 66)
-    ax.set_yticks([0, 20, 40, 60])
-    ax.set_xlim(-0.55, len(pts) - 0.45)
-    ax.spines["bottom"].set_color(NAT); ax.tick_params(axis="x", length=0)
-    ax.grid(axis="y", color="#EDEDED", lw=0.5); ax.set_axisbelow(True)
-    save(fig, "fig_sametime")
-
-
 def fig_batched(name="fig_batched"):
-    """Unified Appendix K wall-time frontier across batch 1, batch 8, and batch 32 (absorbs old Fig 5 so batch-1
-    and continuous-batching wall-time frontiers live cleanly in one 3-panel figure with zero duplication)."""
+    """Figure 9 (Appendix K): unified wall-time frontier across batch 1, batch 8, and batch 32."""
     B = PN.get("batched_serving", {})
     tasks = [t for t in TIMED if _time(t, "native1st")]
     sizes = [b for b in (8, 32) if all(f"{c}@{b}" in B for c in ("native1st", "a4x1pm", "D1st", "native2st"))]
@@ -1057,7 +956,7 @@ def tab_build():
     (OUT / "tab_build.tex").write_text("\n".join(lines) + "\n")
 
 if __name__ == "__main__":
-    # Zero-duplication figure set (Fig 1-2 + deduplicated appendix figures) + 16 generated tables
+    # Zero-duplication Ouro figure set (Fig 1-2 + Appendix Figs 5-7, 9-11) + 17 generated tables
     fig_tps_teaser(); fig0(); fig_aligned(); fig_tbatched(); fig_lev()
     fig_depth(); fig_equal(); fig_batched()
     tab_main(include_distilled=False, name="tab_main_pareto"); tab_main(include_distilled=True, name="tab_main"); tab_build(); tab_tokens(); tab_lr(); tab_time(); tab_prefilltrn(); tab_plateau(); tab_depthwide()

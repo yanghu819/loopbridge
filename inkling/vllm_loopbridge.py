@@ -401,7 +401,6 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
     cfg_pairing = cfg.get("pass_pairing")
     mt_policy = cfg.get("multi_turn_policy", "reprefill")  # reprefill, d0, suffix_fold, inc_clean, inc_exact
 
-    from vllm.distributed import tensor_model_parallel_all_reduce
     from vllm.forward_context import get_forward_context
     from vllm.models.inkling2.nvidia import attention as ink_attn_mod
     from vllm.models.inkling2.nvidia import loop as ink_loop_mod
@@ -1057,10 +1056,12 @@ def ensure_sitecustomize_bootstrap(repo_root: Path) -> Path:
     spawned V1 EngineCore subprocesses whenever `LOOPBRIDGE_VLLM_CFG` is set, preventing silent
     fallback to unpatched vanilla vLLM on fresh environments without `install-hook`.
     """
-    hook_dir = Path(tempfile.gettempdir()) / f"lb_vllm_sitehook_{os.getuid()}"
+    import hashlib
+    repo_str = str(repo_root.resolve())
+    repo_tag = hashlib.sha256(repo_str.encode("utf-8")).hexdigest()[:8]
+    hook_dir = Path(tempfile.gettempdir()) / f"lb_vllm_sitehook_{os.getuid()}_{repo_tag}"
     hook_dir.mkdir(parents=True, exist_ok=True)
     sc_path = hook_dir / "sitecustomize.py"
-    repo_str = str(repo_root.resolve())
     code = (
         "import importlib.util, os, sys\n"
         f"_LB_REPO = {repo_str!r}\n"
@@ -1102,8 +1103,8 @@ def main() -> None:
     p_srv.add_argument("--checkpoint", default=None)
     p_srv.add_argument("--pass-pairing", choices=("tail", "anchored"), default=None,
                        help="Override pass pairing (defaults to checkpoint system_config or 'tail')")
-    p_srv.add_argument("--enable-prefix-caching", action="store_true",
-                       help="Enable vLLM Automatic Prefix Caching (APC) for multi-turn serving")
+    p_srv.add_argument("--enable-prefix-caching", action=argparse.BooleanOptionalAction, default=None,
+                       help="Enable/disable vLLM Automatic Prefix Caching (APC); defaults to on for multi-turn APC policies and off for 'reprefill'")
     p_srv.add_argument("--multi-turn-policy", choices=("reprefill", "d0", "suffix_fold", "inc_clean", "inc_exact"), default="reprefill",
                        help="Multi-turn policy: 'reprefill' (full m-pass re-prefill, APC off), 'd0' (Turn-0 fold + APC incremental), 'suffix_fold' (APC incremental + suffix-only fold), 'inc_clean' (clean-boundary APC + in-place suffix fold), or 'inc_exact' (Policy I-exact: Global-3 Dual-View Shadow + clean-boundary APC, keeping raw m-pass prefix caches untouched at O(T) APC speed)")
     p_srv.add_argument("--port", type=int, default=8000)
@@ -1127,7 +1128,12 @@ def main() -> None:
             "(in-place folding would mutate shared APC blocks); disabling APC. Use --multi-turn-policy inc_exact for APC.",
             flush=True,
         )
-    use_apc = args.multi_turn_policy in ("d0", "suffix_fold", "inc_clean", "inc_exact")
+    if args.multi_turn_policy == "reprefill":
+        use_apc = False
+    elif args.enable_prefix_caching is not None:
+        use_apc = bool(args.enable_prefix_caching)
+    else:
+        use_apc = args.multi_turn_policy in ("d0", "suffix_fold", "inc_clean", "inc_exact")
     # Policy I-exact disables extensible-kv-cache virtual over-reservation and sizes gpu_util for
     # exact physical shadow allocation: (2n+1) Global shadow buffers out of ~(2m+2) KV pool units.
     if args.multi_turn_policy == "inc_exact":
@@ -1194,15 +1200,14 @@ def main() -> None:
             }
         )
         cmd += ["--hf-overrides", overrides]
-    cmd += [
-        "--enable-prefix-caching" if use_apc else "--no-enable-prefix-caching",
-        "--max-num-batched-tokens",
-        "16384",
-    ]
-    if args.multi_turn_policy == "inc_exact":
+    extra = list(args.extra_args or [])
+    cmd += ["--enable-prefix-caching" if use_apc else "--no-enable-prefix-caching"]
+    if "--max-num-batched-tokens" not in extra:
+        cmd += ["--max-num-batched-tokens", "16384"]
+    if args.multi_turn_policy == "inc_exact" and "--no-enable-extensible-kv-cache" not in extra:
         cmd += ["--no-enable-extensible-kv-cache"]
-    if args.extra_args:
-        cmd += args.extra_args
+    if extra:
+        cmd += extra
 
     print(f"[LoopBridge-vLLM] Exec: {' '.join(cmd)}", flush=True)
     os.execvpe(cmd[0], cmd, env)

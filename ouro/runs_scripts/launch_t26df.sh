@@ -2,7 +2,8 @@
 # launch_t26df.sh GPUS PORT: the Ouro-2.6B-Thinking distillation control with the first answer token supervised
 # (arm D, --first-target; otherwise as launch_t26d.sh), once all of GPUS are idle; then its eight Table 7 benchmarks,
 # queued for grid_worker.sh with the settings of eval_t26d.sh (run names T26-Df-*, T26x-Df-*, T26ne-Df-helmet).
-G=$1; PORT=$2; M=/dev/shm/big-small-ouro; R=$M/runs; N=T26-Df-native22; Q=$R/t26df_q.txt; MP=$M/model-2.6b-think; cd $R
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+G=$1; PORT=$2; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; N=T26-Df-native22; Q=$R/t26df_q.txt; MP=$M/model-2.6b-think; cd $R
 idle() { for g in ${G//,/ }; do [ -z "$(nvidia-smi -i $g --query-compute-apps=pid --format=csv,noheader)" ] || return 1; done; }
 until idle && sleep 120 && idle; do sleep 120; done
 echo "$(date +%T) $N on $G"
@@ -16,6 +17,6 @@ MA="path=$MP,condition=D,checkpoint=$CK,max_length=16384"
   echo "./lm1.sh \$GPU T26x-Df-arc - \"$MA\" \"--tasks arc_challenge --num_fewshot 25\""
   echo "./lm1.sh \$GPU T26x-Df-bbh - \"$MA\" \"--tasks bbh_cot_fewshot --limit 60\""
   echo "./lm1.sh \$GPU T26x-Df-code - \"$MA\" \"--tasks humaneval_local,mbpp_plus_instruct_local --confirm_run_unsafe_code\""
-  echo "cd /root/big-small && NO_EMPTY=1 MODEL=$MP DATA=$M/bench-mini BENCHES=helmet BATCH=65536 ./ouro/runs_scripts/bench3.sh T26ne-Df-helmet D $CK \$GPU 1"
+  echo "cd $REPO_ROOT && NO_EMPTY=1 MODEL=$MP DATA=$M/bench-mini BENCHES=helmet BATCH=65536 ./ouro/runs_scripts/bench3.sh T26ne-Df-helmet D $CK \$GPU 1"
 } | flock $Q.lock sh -c "cat >> $Q"
 for g in ${G//,/ }; do setsid nohup ./grid_worker.sh $g $Q > /dev/null 2>&1 < /dev/null & done

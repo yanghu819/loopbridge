@@ -98,7 +98,12 @@ def _make_ultralong_verbatim_recall(
     p_ids = tok.encode(p_str, add_special_tokens=False)
     if len(p_ids) < 15000 or len(p_ids) > 54000:
         return None
-    meta = {"verify_type": "recall", "expected_prefix": rand_prefix, "expected_code": target_code}
+    meta = {
+        "verify_type": "recall",
+        "expected_prefix": rand_prefix,
+        "expected_code": target_code,
+        "expected_snippet": target_snippet[:48],
+    }
     return p_ids, f"ultralong_recall_k{k}_n{needle_turns}", meta
 
 
@@ -892,37 +897,44 @@ def cmd_rollout_vllm(args) -> None:
                         args.timeout,
                     )
                     if not txt or len(txt) < 16:
-                        return None
+                        continue
                     if args.rollout_mode == "teacher":
                         # Teacher trajectories must terminate cleanly with visible text
                         if fr == "length":
-                            return None
+                            continue
                         if "<|content_text|>" not in txt and "<|content_invoke_tool_json|>" not in txt:
-                            return None
+                            continue
                         # Exact ground-truth / solution verification when prompt carries verify_type metadata
                         vtype = row.get("verify_type")
                         if vtype and "<|content_text|>" in txt:
                             vis = txt.split("<|content_text|>", 1)[1].split("<|content_model_end_sampling|>", 1)[0]
                             if vtype == "recall":
-                                if row.get("expected_prefix", "") not in vis or row.get("expected_code", "") not in vis:
-                                    return None
+                                exp_snip = row.get("expected_snippet", "")
+                                if (
+                                    row.get("expected_prefix", "") not in vis
+                                    or row.get("expected_code", "") not in vis
+                                    or (exp_snip and exp_snip not in vis)
+                                ):
+                                    continue
                             elif vtype == "bfs":
                                 import re as _re
                                 exp = set(row.get("expected_nodes") or [])
                                 tail = vis.split("Final Answer:")[-1] if "Final Answer:" in vis else vis[-600:]
-                                found = set(_re.findall(r"\b[a-z0-9]{5}\b", tail))
-                                if not exp or found != exp:
-                                    return None
+                                m_br = _re.search(r"\[([^\]]*)\]", tail)
+                                scope = m_br.group(1) if m_br else tail
+                                found = set(_re.findall(r"\b[a-z0-9]{5}\b", scope))
+                                if not exp or (found != exp if m_br else not exp.issubset(found)):
+                                    continue
                             elif vtype == "code":
                                 if "```" not in vis:
-                                    return None
+                                    continue
                     # Re-encode exact raw text (preserving special tokens) + append EOS if stopped naturally
                     suffix_ids = tok.encode(txt, add_special_tokens=False)
                     if fr != "length" and tok.eos_token_id is not None:
                         if not suffix_ids or suffix_ids[-1] != tok.eos_token_id:
                             suffix_ids.append(int(tok.eos_token_id))
                     if len(suffix_ids) < 24:
-                        return None
+                        continue
                     if len(suffix_ids) > max_tok:
                         suffix_ids = suffix_ids[:max_tok]
                     return {

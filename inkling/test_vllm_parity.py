@@ -82,7 +82,9 @@ def main() -> None:
     parser.add_argument("--checkpoint", type=Path, default=None)
     parser.add_argument("--pass-pairing", choices=("tail", "anchored"), default=None)
     parser.add_argument("--steps", type=int, default=32)
-    parser.add_argument("--device", default="cuda:1")
+    parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--min-top1-match", type=float, default=0.90,
+                        help="Minimum mean decode top-1 agreement required (set 0 to disable assertion)")
     args = parser.parse_args()
 
     tok = AutoTokenizer.from_pretrained(str(args.model), local_files_only=True)
@@ -136,6 +138,9 @@ def main() -> None:
     mean_eq = sum(r["decode_top1_eq"] for r in report) / len(report)
     mean_gap = sum(r["mean_top1_lp_gap"] for r in report) / len(report)
     print(json.dumps({"mean_decode_top1_eq": round(mean_eq, 4), "mean_lp_gap": round(mean_gap, 5)}), flush=True)
+    if args.min_top1_match > 0:
+        assert all(r["step0_match"] == 1 for r in report), f"Step-0 prefill mismatch: {report}"
+        assert mean_eq >= args.min_top1_match, f"Mean decode top-1 agreement {mean_eq:.4f} < {args.min_top1_match}"
 
 
 if __name__ == "__main__":

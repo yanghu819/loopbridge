@@ -43,7 +43,7 @@ def continuation(runner, row):
             logits, cache = runner.decode(y.view(1, 1), cache)
     return dict(id=row["id"], target_tokens=len(losses), nll=sum(losses) / len(losses),
                 nll_sum=sum(losses), first_token_nll=losses[0],
-                remaining_tokens_nll=sum(losses[1:]) / (len(losses) - 1))
+                remaining_tokens_nll=(sum(losses[1:]) / (len(losses) - 1)) if len(losses) > 1 else None)
 
 
 @torch.inference_mode()
@@ -109,7 +109,7 @@ def benchmark(runner, batch_rows, context):
                   decode_step_ms_p90=float(np.quantile(milliseconds, .9)),
                   generated_tokens_per_second=16 * 256 / elapsed,
                   step_ms=milliseconds,
-                  timing_scope="Synchronized wall time of full B16 step including argmax, model, head, and KV append; no Graph/compile; median is not divided by16.")
+                  timing_scope="Synchronized wall time of full B16 step including argmax, model, head, and KV append; no Graph/compile; median is not divided by 16.")
     del ids, logits, cache
     gc.collect()
     torch.cuda.empty_cache()

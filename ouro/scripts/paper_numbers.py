@@ -144,7 +144,7 @@ CMP += [
                         ("2.6B-T prefill 4 vs 1 (decode 1)", "T26ne-S41-helmet", "T26ne-S11-helmet"),
                         ("1.4B-T prefill 4 vs 1 (decode 1)", "T14ne-S41-helmet", "T14ne-S11-helmet"))
       for cat in ("rag", "rerank", "icl", "recall")],
-    *[("Equal decode cost", f"2.6B-T prefill 4/decode 2 vs native {n}/{n} {bench}", ka.format(c="S42", r=f"T26x"),
+    *[("Equal decode cost", f"2.6B-T prefill 4/decode 2 vs native {n}/{n} {bench}", ka.format(c="S42", r="T26x"),
        kb.format(n=n), None)
       for n in (2, 4)
       for bench, ka, kb in (
@@ -378,6 +378,7 @@ def keys():
     ks |= {main_key("GSM8K", kind, c).replace(GF, GFLEX) for _, kind, c in MAIN_ROWS}
     ks |= {sweep_key(b, m, n, w) for b in MAIN_BENCH for m in SWEEP_M for n in (1, 2) for w in (False, True)}
     ks |= {key.format(c=c) for _, key in THINK_SWEEP for m in (1, 2, 3, 4, 6, 8) for c in (f"a{m}x2", f"a{m}2")}
+    ks |= {"L:O14x-native4-math:boxed", "L:O14x-native4-math:exact_match"}   # Appendix H 1.4B MATH-500 strict vs final-answer check
     return sorted({k.partition("#")[0] for k in ks if not k.startswith("L:none-")})   # placeholders of absent rows
 
 
@@ -487,13 +488,20 @@ RATIOS = [("2.6B-T GSM8K prefill 4/decode 2 vs native 4/4", "think", "gsm", "S42
           ("2.6B-T GSM8K answer once vs per-loop answer banks (prefill 4/decode 2, batch 1)", "think", "gsm", "O42sb", "S42sb", None)]
 
 
+_E2E_CACHE = {}
+
+
 def e2e(model, task, cond):
     """Per-answer records of one configuration; the first record of every file is a warm-up and is dropped."""
-    out = {}
-    for f in sorted(E2E.glob(f"{model}-{cond}-{task}*.jsonl")):
-        rows = [json.loads(line) for line in open(f)][1:]
-        out.update({r["id"]: r for r in rows})
-    return out
+    key = (model, task, cond)
+    if key not in _E2E_CACHE:
+        out = {}
+        for f in sorted(E2E.glob(f"{model}-{cond}-{task}*.jsonl")):
+            with open(f) as fh:
+                rows = [json.loads(line) for line in fh][1:]
+            out.update({r["id"]: r for r in rows})
+        _E2E_CACHE[key] = out
+    return _E2E_CACHE[key]
 
 
 def smaller_model(e2e_rows, equal_rows):
@@ -730,22 +738,31 @@ def lev():
     questions (as Lev: unanswerable and report-only rows have uniform targets and a placeholder label), paired bootstrap
     over record groups (as Lev's analysis/adaptive_depth.py)."""
     _rows_cache = {}
+    _corr_cache = {}
     def rows(d):
         if d not in _rows_cache:
             f = sorted((LEV / d).glob("*.json"))
             _rows_cache[d] = None if not f else {(r["id"], r.get("question")): r for r in json.loads(f[0].read_text())["rows"]
                                                   if not r.get("unanswerable") and not r.get("report_only")}
         return _rows_cache[d]
+    def corr_for(d, k):
+        ck = (d, k)
+        if ck not in _corr_cache:
+            R = rows(d)
+            _corr_cache[ck] = {i: float(int(np.argmax(r["logits"][k - 1])) == r["label"]) for i, r in R.items()}
+        return _corr_cache[ck]
     out = []
     for label, a, b in LEV_CMP:
         A, B = rows(a), rows(b)
         if A is None or B is None:
             print(f"Lev          {label:52s} MISSING"); continue
         ids = sorted(set(A) & set(B), key=str)
+        grp = {i: A[i]["group"] for i in ids}
         for k in range(1, len(A[ids[0]]["logits"]) + 1):
-            ca = {i: float(int(np.argmax(A[i]["logits"][k - 1])) == A[i]["label"]) for i in ids}
-            cb = {i: float(int(np.argmax(B[i]["logits"][k - 1])) == B[i]["label"]) for i in ids}
-            r = {x: (round(v, 3) if isinstance(v, float) else v) for x, v in boot(ca, cb, groups={i: A[i]["group"] for i in ids}).items()}
+            ca_all, cb_all = corr_for(a, k), corr_for(b, k)
+            ca = {i: ca_all[i] for i in ids}
+            cb = {i: cb_all[i] for i in ids}
+            r = {x: (round(v, 3) if isinstance(v, float) else v) for x, v in boot(ca, cb, groups=grp).items()}
             out.append(dict(label=label, depth=k, **r))
             print(f"Lev          {label:52s} d={k} {r['diff']:+5.1f} [{r['lo']:+.1f}, {r['hi']:+.1f}] ({r['a']:.1f} vs {r['b']:.1f})")
     # both directions (Section 4.5, Table lev): every trained prefill count m against the control at every decision
@@ -1058,15 +1075,19 @@ TIME_TASKS = {"gsmfull": "GSM8K", "math0shot": "MATH-500", "bbh": "BBH", "mmlupr
 
 
 _REPLAY_CACHE = None
+_REPLAY_MEM = {}
+_TIMED_REQ_CACHE = {}
 
 
 def replay_score(item, text, target):
-    """replay_score_uncached, memoised on disk when REPLAY_CACHE names a JSON file (pn_sync sets it on the pipeline box:
-    math_verify over tens of thousands of served answers otherwise dominates the compute time)."""
+    """replay_score_uncached, memoised in memory (and on disk when REPLAY_CACHE names a JSON file)."""
     global _REPLAY_CACHE
     path = os.environ.get("REPLAY_CACHE")
     if not path:
-        return replay_score_uncached(item, text, target)
+        mk = (item, text, str(target))
+        if mk not in _REPLAY_MEM:
+            _REPLAY_MEM[mk] = replay_score_uncached(item, text, target)
+        return _REPLAY_MEM[mk]
     if _REPLAY_CACHE is None:
         import atexit
         if os.path.exists(path):
@@ -1124,20 +1145,29 @@ def time_breakdown_rows():
 def timed_requests(cond, model="Ouro-2.6B"):
     """Per-request (score, total seconds) of one timed configuration over the four timed tasks of the base model, each
     request's time averaged over the clean passes (clean, clean3), as in time_breakdown; {} if a task is missing."""
+    ck = (cond, model)
+    if ck in _TIMED_REQ_CACHE:
+        return _TIMED_REQ_CACHE[ck]
     out = {}
     for task in TIME_TASKS:
         for i, block in enumerate(TIME_BLOCKS):
             use = [E2E / f"{p}-{cond}-{task}.jsonl" for p in block]
-            passes = [[json.loads(l) for l in open(f)] for f in use if f.exists()]
+            passes = []
+            for f in use:
+                if f.exists():
+                    with open(f) as fh:
+                        passes.append([json.loads(l) for l in fh])
             passes = [p for p in passes if len(p) >= 100]
             if not passes:
                 if i == 0:
+                    _TIMED_REQ_CACHE[ck] = {}
                     return {}
                 continue
             by_id = [{r["id"]: r for r in p} for p in passes]
             for r in passes[0]:
                 t = float(np.mean([b[r["id"]]["total_s"] for b in by_id if r["id"] in b]))
                 out[f"{task}/{r['id']}"] = (replay_score(r["id"], r["text"], r["target"]), t)
+    _TIMED_REQ_CACHE[ck] = out
     return out
 
 

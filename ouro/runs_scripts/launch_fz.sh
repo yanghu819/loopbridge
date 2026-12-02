@@ -3,7 +3,7 @@
 # Control for "the map is what makes shallow writing over deep KV work": the universal single-bank loop adapter (arm S, same
 # data, budget, seed and cell sampling) with the per-loop KV maps frozen at identity (--freeze-maps), i.e. LoRA-only direct
 # sharing of the last prefill loop's KV. Then GSM8K / MMLU full and RULER 4K-16K (520) for S41 S11 S42 S22.
-NEED=${1:-3}; M=/dev/shm/big-small-ouro; R=$M/runs; cd $R; N=X26-Sfz-universal
+NEED=${1:-3}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=X26-Sfz-universal
 got=""
 while [ $(echo $got | wc -w) -lt $NEED ]; do
   for g in 0 1 2 3 4 5 6 7; do

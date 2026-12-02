@@ -296,11 +296,11 @@ def evaluate(args):
         data = rows(args.data / f"{bench}.jsonl")[args.shard_index::args.num_shards]
         path = args.output / f"{bench}.jsonl"
         done = done_rows(path)
-        path.write_text("".join(json.dumps(r) + "\n" for r in done.values()))
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in done.values()))
         todo = [row for row in data if row["id"] not in done]
         with path.open("a") as h, torch.inference_mode():
             if args.batch_tokens and bench != "mmlu":
-                todo.sort(key=lambda r: len(r["prompt_ids"]) + r["max_new_tokens"])
+                todo.sort(key=lambda r: -(len(r["prompt_ids"]) + r["max_new_tokens"]))
                 i = 0
                 while i < len(todo):
                     span = len(todo[i]["prompt_ids"]) + todo[i]["max_new_tokens"]

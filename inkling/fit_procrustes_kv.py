@@ -50,7 +50,7 @@ def _get_layer_kv_per_pass(cache, layer_id: int, num_passes: int, is_loop: bool,
 
 
 @torch.no_grad()
-def fit_procrustes_map(X_sum_xt_x: torch.Tensor, X_sum_xt_y: torch.Tensor, x_norm2: torch.Tensor, y_norm2: torch.Tensor) -> torch.Tensor:
+def fit_procrustes_map(X_sum_xt_y: torch.Tensor, x_norm2: torch.Tensor, y_norm2: torch.Tensor) -> torch.Tensor:
     """Closed-form Orthogonal Procrustes + global scale per head (Plato's Key).
 
     Given stacked row vectors X [N, D] (source m-pass) and Y [N, D] (target n-pass),
@@ -237,8 +237,8 @@ def main() -> None:
     for kp, j in enumerate(paired):
         for li in range(n_loop):
             if args.method == "procrustes":
-                Wk = fit_procrustes_map(None, k_xy_loop[kp, li].cpu(), k_x2_loop[kp, li].cpu(), k_y2_loop[kp, li].cpu())
-                Wv = fit_procrustes_map(None, v_xy_loop[kp, li].cpu(), v_x2_loop[kp, li].cpu(), v_y2_loop[kp, li].cpu())
+                Wk = fit_procrustes_map(k_xy_loop[kp, li].cpu(), k_x2_loop[kp, li].cpu(), k_y2_loop[kp, li].cpu())
+                Wv = fit_procrustes_map(v_xy_loop[kp, li].cpu(), v_x2_loop[kp, li].cpu(), v_y2_loop[kp, li].cpu())
                 ps = 0 if (args.pass_pairing == "anchored" and m < max_m and j == 0) else (slot_offset + j)
                 kl[kp, li, ps] = (Wk - eye_d).to(kl.device)
                 vl[kp, li, ps] = (Wv - eye_d).to(vl.device)
@@ -256,8 +256,8 @@ def main() -> None:
                     vl[kp, li, ps] = wv_sub.to(vl.device)
 
     for li in range(n_post):
-        Wk = fit_procrustes_map(None, k_xy_post[li].cpu(), k_x2_post[li].cpu(), k_y2_post[li].cpu())
-        Wv = fit_procrustes_map(None, v_xy_post[li].cpu(), v_x2_post[li].cpu(), v_y2_post[li].cpu())
+        Wk = fit_procrustes_map(k_xy_post[li].cpu(), k_x2_post[li].cpu(), k_y2_post[li].cpu())
+        Wv = fit_procrustes_map(v_xy_post[li].cpu(), v_x2_post[li].cpu(), v_y2_post[li].cpu())
         kp_t[li] = (Wk - eye_d).to(kp_t.device)
         vp_t[li] = (Wv - eye_d).to(vp_t.device)
 

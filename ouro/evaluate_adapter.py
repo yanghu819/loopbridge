@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import gc
 import glob
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -182,7 +183,6 @@ def done_rows(path):
 @torch.inference_mode()
 def quality(args, runner, tokenizer, destination):
     counts = {}
-    gsm_manifest = json.loads((args.gsm_data / "manifest.json").read_text()) if "gsm8k" in args.datasets else None
     for dataset in args.datasets:
         source = source_rows(dataset, args.data, args.gsm_data, args.full_data)[args.shard_index::args.num_shards]
         # Rows finished by another (e.g. stalled) shard over the same ids are left to that shard.
@@ -286,18 +286,18 @@ def main():
     parser.add_argument("--model-path", required=True)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--full-data", type=Path)
-    parser.add_argument("--gsm-data", type=Path, default=Path("/dev/shm/big-small-ouro/gsm8k"))
+    parser.add_argument("--gsm-data", type=Path, default=Path(os.environ.get("OURO_DATA_DIR", "/dev/shm/big-small-ouro")) / "gsm8k")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--condition", required=True)
     parser.add_argument("--checkpoint", type=Path)
-    parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS[:5]))
+    parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=[d for d in DATASETS[:5] if d != "gsm8k"])
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--timing", action="store_true", help="Only controlled timing, after quality evaluation; use same physical GPU for all conditions")
     parser.add_argument("--resume", action="store_true", help="Reuse the shard directory and skip rows already written there")
     parser.add_argument("--skip-dirs", nargs="*", default=[], help="Shard directory globs whose finished rows this run skips")
     args = parser.parse_args()
-    if not args.condition.startswith(("native", "p")) and args.checkpoint is None:
+    if not args.condition.startswith(("native", "raw", "ali", "zero", "p")) and args.checkpoint is None:
         parser.error(f"Adapter condition {args.condition!r} requires --checkpoint")
     if not 0 <= args.shard_index < args.num_shards:
         parser.error("Require 0 <= shard-index < num-shards")

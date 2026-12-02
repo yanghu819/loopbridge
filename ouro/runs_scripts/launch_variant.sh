@@ -18,7 +18,8 @@
 #   lora:   X26-a-lora, all 16 cells as the main adapter but identity maps (--freeze-maps): isolates the maps in the
 #           aligned layout (red-team round 2); main-table benchmarks at 4/1 and 4/2 (X26lo-a4<n>-<task>). With RANK=80
 #           (X26-a-lora-r80, X26lor80-...) it has as many trainable parameters as LoopBridge (review 11-13).
-W=$1; GPUS=$2; PORT=$3; M=/dev/shm/big-small-ouro; R=$M/runs; cd $R
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+W=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
 case $W in
   wide) N=X26-a-wide; P=X26w; FLAGS=""
         export OURO_CELLS=$(for m in 1 2 3 4 6 8 12 16; do for n in 1 2 3 4; do printf "%sx%s," $m $n; done; done | sed 's/,$//') ;;
@@ -50,7 +51,7 @@ for c in a41 a42; do
   lm arc "--tasks arc_challenge --num_fewshot 25"; lm mmlupro "--tasks mmlu_pro --limit 30"
   lm hellaswag "--tasks hellaswag --num_fewshot 10"; lm winogrande "--tasks winogrande --num_fewshot 5"
   lm evalplus "--tasks humanevalplus_chat_local,mbppplus_chat_local"
-  ls bench/$P-${c}f/s*/ruler16k.jsonl > /dev/null 2>&1 || echo "cd /root/big-small && MODEL=$M/model-2.6b DATA=$M/bench BENCHES='ruler16k' $EPRE./ouro/runs_scripts/bench3.sh $P-${c}f $c $CK \$GPU 1"
+  ls bench/$P-${c}f/s*/ruler16k.jsonl > /dev/null 2>&1 || echo "cd $REPO_ROOT && MODEL=$M/model-2.6b DATA=$M/bench BENCHES='ruler16k' $EPRE./ouro/runs_scripts/bench3.sh $P-${c}f $c $CK \$GPU 1"
 done | flock $Q.lock sh -c "cat >> $Q"
 # workers must not inherit OURO_LORA_RANK (exported above for training): they also run other runs' queue lines, which
 # carry their own prefix (11-13: rank-80 workers failed 24 seed-3 sweep jobs with a rank mismatch)

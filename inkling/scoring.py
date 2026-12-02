@@ -18,7 +18,6 @@ import re
 import string
 import subprocess
 import sys
-import tempfile
 import warnings
 
 _WARNED_NO_MATH_VERIFY = False

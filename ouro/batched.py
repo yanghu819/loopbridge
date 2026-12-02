@@ -102,7 +102,7 @@ def loopmap_forward(system, samples, device):
         hidden, _ = backbone(system.reader, reader_in, cache, system.decode_steps, full.long())
     student_logp = system.reader.lm_head(hidden).float().log_softmax(-1)
     teacher_all = torch.cat((first.float().log_softmax(-1)[:, None], teacher_logp), dim=1)
-    keep = torch.cat((smask[:, :1], smask[:, 1:]), dim=1).bool()
+    keep = smask.bool()
     kl = F.kl_div(student_logp, teacher_all, reduction="none", log_target=True).sum(-1)
     kl_sum = kl[keep].sum()
     with torch.no_grad():
@@ -150,7 +150,7 @@ def loopmap_selflive_forward(system, samples, device, faithful=False, gamma=0.1)
         return out.last_hidden_state
 
     teacher_all = torch.cat((first.float().log_softmax(-1)[:, None], teacher_logp), dim=1)
-    keep = torch.cat((smask[:, :1], smask[:, 1:]), dim=1).bool()
+    keep = smask.bool()
 
     def kl_of(hidden):
         logp = system.reader.lm_head(hidden).float().log_softmax(-1)

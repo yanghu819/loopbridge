@@ -31,6 +31,7 @@ from pathlib import Path
 import re
 import string
 import threading
+import time
 from time import perf_counter
 import urllib.request
 
@@ -286,8 +287,19 @@ def _post_completion(
         method="POST",
     )
     t0 = perf_counter()
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
+    body = None
+    last_err: Exception | None = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            break
+        except Exception as e:
+            last_err = e
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+    if body is None:
+        raise last_err if last_err is not None else RuntimeError("completion request failed")
     wall_s = perf_counter() - t0
     choice = body["choices"][0]
     raw_text = choice.get("text", "")
@@ -326,8 +338,19 @@ def _post_chat_completion(
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
+    body = None
+    last_err: Exception | None = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            break
+        except Exception as e:
+            last_err = e
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+    if body is None:
+        raise last_err if last_err is not None else RuntimeError("chat completion request failed")
     msg = body["choices"][0]["message"]
     return str(msg.get("content") or "")
 
@@ -781,6 +804,8 @@ def main() -> None:
 
     bc_root = Path(args.bc_root)
     if args.grade_dirs:
+        if not args.urls or not args.model:
+            ap.error("--grade-dirs requires both --urls and --model")
         for gd in args.grade_dirs:
             jp = Path(gd) / "browsecomp_plus.jsonl"
             if jp.exists():
@@ -794,6 +819,9 @@ def main() -> None:
         print(f"[BC+] Index smoke test OK: q0={queries[0]['query_id']} top1_docid={hits[0]['docid']} score={hits[0]['score']}", flush=True)
         return
 
+    if not args.urls or not args.model or not args.output:
+        ap.error("--urls, --model, and --output are required unless --build-index-only is set")
+
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(args.model)
 
@@ -806,11 +834,15 @@ def main() -> None:
     done_ids: set[str] = set()
     all_rows: list[dict] = []
     if out_jsonl.exists():
-        for l in out_jsonl.open():
-            if l.strip():
-                r = json.loads(l)
-                done_ids.add(str(r["query_id"]))
-                all_rows.append(r)
+        with out_jsonl.open() as fh:
+            for l in fh:
+                if l.strip():
+                    try:
+                        r = json.loads(l)
+                    except json.JSONDecodeError:
+                        continue
+                    done_ids.add(str(r["query_id"]))
+                    all_rows.append(r)
 
     todo = [(i, q) for i, q in enumerate(queries) if str(q["query_id"]) not in done_ids]
     total = len(queries)

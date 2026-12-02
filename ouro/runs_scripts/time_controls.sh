@@ -4,12 +4,13 @@
 # prompt banks at prefill (a<m>x<n>pm, no per-step map work), the fixed-prefill-4 LoRA control (identity maps, same
 # folded path; files f4x<n>pm), the rank-80 distilled 1/1 and 2/2 (merged; files D<n>r80st) and Original 3/3.
 # Output: runs/e2e/<OUT>-<name>-<task>.jsonl (env OUT, default clean).
-M=/dev/shm/big-small-ouro; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; cd $R; O=${OUT:-clean}
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; cd $R; O=${OUT:-clean}
 A=$R/X26-a-universal/checkpoint-48m.pt; F=$R/X26-a-fixed4-lora/checkpoint-48m.pt
 E80=$R/X26-E48fr80-p1d1/checkpoint-48m.pt; D80=$R/X26-D48fr80-p2d2/checkpoint-48m.pt; P=${PROMPTS:-$R/e2e/prompts}
 job() {  # COND CKPT NAME [ENV]
   for t in gsmfull math bbh mmlupro; do
-    echo "cd /root/big-small && $4 CUDA_VISIBLE_DEVICES=\$GPU HF_HUB_OFFLINE=1 PYTHONPATH=/root/big-small environments/ouro/.venv/bin/python ouro/scripts/time_requests.py $M/model-2.6b $1 $2 $P/X26-a41-$t 100 $R/e2e/$O-$3-$t.jsonl > $R/e2e/$O-$3-$t.log 2>&1"
+    echo "cd $REPO_ROOT && $4 CUDA_VISIBLE_DEVICES=\$GPU HF_HUB_OFFLINE=1 PYTHONPATH=$REPO_ROOT environments/ouro/.venv/bin/python ouro/scripts/time_requests.py $M/model-2.6b $1 $2 $P/X26-a41-$t 100 $R/e2e/$O-$3-$t.jsonl > $R/e2e/$O-$3-$t.log 2>&1"
   done
 }
 {

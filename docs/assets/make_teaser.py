@@ -25,16 +25,12 @@ THEMES = {
     "light": dict(
         out="teaser_horizontal.png",
         bg="#FFFFFF", ours="#EB6834", dist="#2A78D6", nat="#4D4D4D", nat_light="#9A9A9A",
-        ink="#1A1A1A", spine="#4D4D4D", grid="#EDEDED", pill="#FFFFFF", teal="#1D5C63",
-        m_cols=["#FBD8C8", "#F7AC88", "#F1824F", "#EB6834"],
-        m_edge=["#D49A7E", "#D67E56", "#C85C2D", "#B54417"],
+        ink="#1A1A1A", spine="#4D4D4D", grid="#EDEDED", teal="#1D5C63",
     ),
     "dark": dict(
         out="teaser_horizontal_dark.png",
         bg="#0D1117", ours="#F27A49", dist="#60A5FA", nat="#CBD5E1", nat_light="#64748B",
-        ink="#F8FAFC", spine="#475569", grid="#1E293B", pill="#0D1117", teal="#5EEAD4",
-        m_cols=["#4A2A1E", "#7C3D24", "#B85328", "#F27A49"],
-        m_edge=["#6B3D2C", "#9E5233", "#D96A3B", "#FFA07A"],
+        ink="#F8FAFC", spine="#475569", grid="#1E293B", teal="#5EEAD4",
     ),
 }
 

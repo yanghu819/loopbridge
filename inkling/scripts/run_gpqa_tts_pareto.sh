@@ -71,26 +71,33 @@ if not os.path.exists(hi_link):
     os.symlink(src_path, hi_link)
 PYEOF
 
+SERVER_PIDS=()
 kill_vllm() {
-  pkill -9 -f "vllm serve|vllm_loopbridge serve|VLLM::EngineCore" 2>/dev/null || true
-  for _ in $(seq 1 40); do
-    local busy
-    busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null | grep -c '[0-9]' || true)
-    [ "$busy" -eq 0 ] && break
-    sleep 2
+  for pid in "${SERVER_PIDS[@]}"; do
+    kill "${pid}" 2>/dev/null || true
   done
+  wait 2>/dev/null || true
+  SERVER_PIDS=()
+  sleep 2
 }
+trap kill_vllm EXIT
 
 wait_ports() {
   local label="$1"
+  local deadline=$((SECONDS + 480))
   for g in 0 1 2 3 4 5 6 7; do
-    for _ in $(seq 1 240); do
-      if curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; then
-        echo "[$(date +%H:%M:%S)] ${label} GPU $g READY"; break
+    until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do
+      if [ -n "${SERVER_PIDS[$g]:-}" ] && ! kill -0 "${SERVER_PIDS[$g]}" 2>/dev/null; then
+        echo "ERROR: ${label} vLLM server on GPU ${g} exited prematurely; inspect ${LOG_DIR}/tts_${label}_gpu${g}.log" >&2
+        exit 1
+      fi
+      if (( SECONDS >= deadline )); then
+        echo "ERROR: timed out waiting for ${label} GPU ${g}" >&2
+        exit 1
       fi
       sleep 2
     done
-    curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null
+    echo "[$(date +%H:%M:%S)] ${label} GPU $g READY"
   done
 }
 
@@ -117,6 +124,7 @@ run_tts_arm() {
         --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 147456 --gpu-memory-utilization 0.90 \
         --hf-overrides "{\"text_config\": {\"loop_config\": {\"num_passes\": 3, \"core_start\": 6, \"core_end\": 18, \"gate_rank\": 64, \"is_varloop\": true}, \"loop_num_passes\": ${m}}}" \
         > "$LOG_DIR/tts_${label}_gpu${g}.log" 2>&1 &
+      SERVER_PIDS+=($!)
     done
   else
     local extra=()
@@ -127,6 +135,7 @@ run_tts_arm() {
         --model "$M_VL" --mode "$mode" --m "$m" --n "$n" "${extra[@]}" \
         --port $((8000+g)) --max-model-len 147456 --gpu-memory-utilization 0.90 \
         > "$LOG_DIR/tts_${label}_gpu${g}.log" 2>&1 &
+      SERVER_PIDS+=($!)
     done
   fi
   wait_ports "tts_${label}"

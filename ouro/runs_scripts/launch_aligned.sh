@@ -6,7 +6,8 @@
 # env CELLS: other cells of the map (default a41 a42 a43 a44 a22 a33); benchmarks already on this box are skipped.
 # Training seeds of the aligned adapter: ARM=a seed_main.sh.
 # env TOK=12: a shorter run (X26-a-12m, run names X26a12-<cell>-...) to compare with the arm-S ablation X26-S-12m.
-GPUS=$1; PORT=$2; T=${TOK:-48}; M=/dev/shm/big-small-ouro; R=$M/runs; Q=$R/aligned_q.txt; cd $R
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+GPUS=$1; PORT=$2; T=${TOK:-48}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/aligned_q.txt; cd $R
 if [ $T = 48 ]; then N=X26-a-universal; P=X26; else N=X26-a-${T}m; P=X26a$T; fi
 [ -f $R/$N/TRAIN_DONE ] || [ -f $R/$N/checkpoint-${T}m.pt ] || DATA=$M/mix-data-48m ./run_mix2.sh $N a $GPUS $PORT ${T}000000 --micro 1 || exit 1
 CK=$(ls $R/$N/checkpoint-*.pt | tail -1)
@@ -18,6 +19,6 @@ for c in ${CELLS:-a41 a42 a43 a44 a22 a33}; do
   lm arc "--tasks arc_challenge --num_fewshot 25"; lm mmlupro "--tasks mmlu_pro --limit 30"
   lm hellaswag "--tasks hellaswag --num_fewshot 10"; lm winogrande "--tasks winogrande --num_fewshot 5"
   lm evalplus "--tasks humanevalplus_chat_local,mbppplus_chat_local"
-  ls bench/$P-${c}f/s*/ruler16k.jsonl > /dev/null 2>&1 || echo "cd /root/big-small && MODEL=$M/model-2.6b DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh $P-${c}f $c $CK \$GPU 1"
+  ls bench/$P-${c}f/s*/ruler16k.jsonl > /dev/null 2>&1 || echo "cd $REPO_ROOT && MODEL=$M/model-2.6b DATA=$M/bench BENCHES='ruler4k ruler8k ruler16k' ./ouro/runs_scripts/bench3.sh $P-${c}f $c $CK \$GPU 1"
 done | flock $Q.lock sh -c "cat >> $Q"
 for g in ${GPUS//,/ }; do setsid nohup ./grid_worker.sh $g $Q 2 > /dev/null 2>&1 < /dev/null & done

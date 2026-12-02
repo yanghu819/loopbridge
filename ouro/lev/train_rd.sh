@@ -1,10 +1,11 @@
 #!/bin/bash
 # Continue Lev's LoRA under the untied forward (state: READ prefill loops; branches: 1..4 loops reading the state's last-loop KV)
 M=$1; BASE=$2; REV=$3; G=$4; STEPS=$5; OUT=$6; READ=${7:-4}; SEED=${8:-0}
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LEV_ROOT="${LEV_ROOT:-/root/levwork/lev}"
 LEV_WORK="${LEV_WORK:-/dev/shm/levwork}"
 LEV_PYTHON="${LEV_PYTHON:-python3}"
-LEV_EVAL="${LEV_EVAL:-${LEV_ROOT}/../lev_rdws_eval.py}"
+LEV_EVAL="${LEV_EVAL:-${SCRIPT_DIR}/lev_rdws_eval.py}"
 cd "$LEV_ROOT"
 export HF_HOME="${HF_HOME:-${LEV_WORK}/hf}" CUDA_VISIBLE_DEVICES=$G LEV_ROOT PYTHONPATH="$LEV_ROOT" LEV_MODULE=kev.train LEV_READ=$READ
 "$LEV_PYTHON" "$LEV_EVAL" --base $BASE --base_revision $REV --data "${LEV_WORK}/s31.jsonl" \

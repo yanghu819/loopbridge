@@ -4,7 +4,7 @@
 # exemplars. Runs that already exist on this box are skipped. Two jobs per GPU.
 # env SIZE=14: the same for Ouro-1.4B (run names O14x-<cell>-math0shot). env SKIP="S11 S22": cells queued elsewhere.
 # env ARM=a: the aligned loop adapter (X26-a-universal) at prefill 1-4, decode 1-2 (run names X26-a<m><n>-math0shot).
-M=/dev/shm/big-small-ouro; R=$M/runs; Q=$R/math0_q.txt; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/math0_q.txt; cd $R
 if [ "${SIZE:-26}" = 14 ]; then MP=$M/model-1.4b; CK=$R/O14-S-universal/checkpoint-48m.pt; P=O14x
 else MP=$M/model-2.6b; CK=$R/X26-S-universal/checkpoint-48m.pt; P=o26x; fi
 CELLS="native1 native2 native3 native4 S11 S21 S31 S41 S12 S22 S32 S42 S13 S23 S33 S43 S14 S24 S34 S44"

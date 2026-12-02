@@ -79,13 +79,21 @@ def single_bank_attention(module, query, key, value, attention_mask, scaling=Non
     hkv = key.shape[1]
     scaling = scaling if scaling is not None else dim**-0.5
     q = query.view(b, hkv, hq // hkv, dim)
-    if maps is None:  # native baseline: plain query on its own loop's static bank
-        out_p, lse_p = _flash(query, cache.prompt_keys[bank], cache.prompt_values[bank], scaling)
-        out_s, lse_s = _flash(query, key, value, scaling)
-        top = torch.maximum(lse_p, lse_s)
-        w_p, w_s = (lse_p - top).exp()[..., None], (lse_s - top).exp()[..., None]
-        out = (w_p * out_p.float() + w_s * out_s.float()) / (w_p + w_s)
-        return out.to(query.dtype).transpose(1, 2).contiguous(), None
+    if maps is None:  # native baseline or pre-folded prompt bank: plain query on its own loop's static bank
+        if FUSED and hq == hkv:
+            out_p, lse_p = _flash(query, cache.prompt_keys[bank], cache.prompt_values[bank], scaling)
+            out_s, lse_s = _flash(query, key, value, scaling)
+            top = torch.maximum(lse_p, lse_s)
+            w_p, w_s = (lse_p - top).exp()[..., None], (lse_s - top).exp()[..., None]
+            out = (w_p * out_p.float() + w_s * out_s.float()) / (w_p + w_s)
+            return out.to(query.dtype).transpose(1, 2).contiguous(), None
+        score_p = (q @ cache.prompt_keys[bank].transpose(-1, -2)).float() * scaling
+        score_s = (q @ key.transpose(-1, -2)).float() * scaling
+        top = torch.maximum(score_p.amax(-1, keepdim=True), score_s.amax(-1, keepdim=True))
+        w_p, w_s = (score_p - top).exp(), (score_s - top).exp()
+        norm = w_p.sum(-1, keepdim=True) + w_s.sum(-1, keepdim=True)
+        out = ((w_p.to(value.dtype) @ cache.prompt_values[bank]).float() + (w_s.to(value.dtype) @ value).float()) / norm
+        return out.to(query.dtype).reshape(b, hq, 1, dim).transpose(1, 2).contiguous(), None
     a, s = maps.k_rot[loop, layer, :, 0, None], maps.k_rot[loop, layer, :, 1, None]  # [H, 1, D/2]
     q1, q2 = q.float().chunk(2, dim=-1)
     q_prompt = torch.cat((q1 * (1 + a) + q2 * s, q2 * (1 + a) - q1 * s), dim=-1).to(query.dtype)

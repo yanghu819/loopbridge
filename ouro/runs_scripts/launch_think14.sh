@@ -3,13 +3,14 @@
 # Thinking 1.4B). Reuses mix-think-48m when the tokenizer is identical to 2.6B-Thinking's, else rebuilds it.
 # Reserves GPUS from the dispatcher, trains, frees them, then queues the thinking evals (GSM8K 4 shards + MATH-500 shard 0)
 # for native 1/1, 2/2, 4/4 and prefill 1 / decode 1, prefill 4 / decode 1, prefill 2 / decode 2, prefill 4 / decode 2.
-GPUS=$1; M=/dev/shm/big-small-ouro; R=$M/runs; cd $R; N=T14-S-universal; MOD=$M/model-1.4b-think
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+GPUS=$1; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=T14-S-universal; MOD=$M/model-1.4b-think
 echo " ${GPUS//,/ }" >> /dev/shm/reserved_gpus
 until grep -q THINK14_DONE /dev/shm/dlthink14.log; do sleep 60; done
 DATA=$M/mix-think-48m
 if ! cmp -s $MOD/tokenizer.json $M/model-2.6b-think/tokenizer.json; then
   DATA=$M/mix-think14-48m
-  [ -f $DATA/manifest.json ] || (cd /root/big-small && PYTHONPATH=. environments/ouro/.venv/bin/python ouro/scripts/prepare_think_mix.py $M/mix-data-48m $DATA $MOD)
+  [ -f $DATA/manifest.json ] || (cd $REPO_ROOT && PYTHONPATH=. environments/ouro/.venv/bin/python ouro/scripts/prepare_think_mix.py $M/mix-data-48m $DATA $MOD)
 fi
 for g in ${GPUS//,/ }; do
   until [ "$(nvidia-smi -i $g --query-compute-apps=pid --format=csv,noheader | wc -l)" = 0 ]; do sleep 60; done

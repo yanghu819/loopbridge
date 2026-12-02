@@ -9,8 +9,12 @@ import os
 import signal
 import sys
 
-# ouro/ holds evaluate.py, which would shadow HF `evaluate` (code_eval metric); import ouro.* via PYTHONPATH instead
-sys.path = [p for p in sys.path if os.path.abspath(p or ".") != os.path.dirname(os.path.abspath(__file__))]
+# ouro/ holds evaluate.py, which would shadow HF `evaluate` (code_eval metric); strip ouro/ and ensure repo root is on sys.path
+_this_dir = os.path.dirname(os.path.abspath(__file__))
+_repo_root = os.path.dirname(_this_dir)
+sys.path = [p for p in sys.path if os.path.abspath(p or ".") != _this_dir]
+if _repo_root not in sys.path:
+    sys.path.insert(0, _repo_root)
 
 faulthandler.register(signal.SIGUSR1, all_threads=True)  # `kill -USR1 <pid>` dumps every Python stack to stderr
 

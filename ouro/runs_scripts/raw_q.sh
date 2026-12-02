@@ -6,7 +6,8 @@
 # env CELLS: a subset of the conditions (also ali<m><n>: decode loop k reads prefill loop m-n+k, evaluate_adapter.RawRunner);
 # env ONLY: one task (e.g. ONLY=hellaswag) to add to an earlier queue.
 # env SIZE=14: Ouro-1.4B (run names O14x-raw<m><n>-<task>, RULER O14-raw<m><n>f; GSM8K and MMLU subsets as its task map).
-M=/dev/shm/big-small-ouro; R=$M/runs; Q=$R/raw_q.txt; cd $R
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/raw_q.txt; cd $R
 if [ "${SIZE:-26}" = 14 ]; then MP=$M/model-1.4b; P=O14x; B=O14; GSM="gsm --limit 400"; MMLU="mmlu --limit 20"
 else MP=$M/model-2.6b; P=X26; B=X26; GSM=gsmfull; MMLU=mmlufull; fi
 for c in ${CELLS:-raw21 raw31 raw41 raw22 raw42 raw44}; do
@@ -18,6 +19,6 @@ for c in ${CELLS:-raw21 raw31 raw41 raw22 raw42 raw44}; do
   lm winogrande "--tasks winogrande --num_fewshot 5"
   case $c in raw41|raw42|ali41|ali42) lm hellaswag "--tasks hellaswag --num_fewshot 10"
     lm evalplus "--tasks humanevalplus_chat_local,mbppplus_chat_local" ;; esac
-  [ -z "$ONLY" ] && echo "cd /root/big-small && MODEL=$MP DATA=$M/bench BENCHES='ruler4k ruler16k' ./ouro/runs_scripts/bench3.sh $B-${c}f $c - \$GPU 1"
+  [ -z "$ONLY" ] && echo "cd $REPO_ROOT && MODEL=$MP DATA=$M/bench BENCHES='ruler4k ruler16k' ./ouro/runs_scripts/bench3.sh $B-${c}f $c - \$GPU 1"
 done | flock $Q.lock sh -c "cat >> $Q"
 for g in "$@"; do setsid nohup ./grid_worker.sh $g $Q 2 > /dev/null 2>&1 < /dev/null & done

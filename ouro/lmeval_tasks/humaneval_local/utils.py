@@ -11,7 +11,6 @@ except Exception as e:
 
 
 def pass_at_k(references: list[str], predictions: list[list[str]], k: list[int] = None):
-    global compute_
     assert k is not None
     if isinstance(k, int):
         k = [k]

@@ -5,16 +5,17 @@
 # time_batch.sh (batch 8 and 32: three passes). Prompts: runs/e2e/prompts/X26-a41-math0shot (copy of the lm-eval run).
 # Output: runs/e2e/{clean,clean3}-<name>-math0shot.jsonl and {batch,batchb,batchc}<B>-<name>-math0shot.jsonl.
 # Run on an otherwise idle box, one job per GPU.
-M=/dev/shm/big-small-ouro; R=$M/runs; Q=$R/tmath0_q.txt; mkdir -p $R/e2e; cd $R; P=$R/e2e/prompts/X26-a41-math0shot
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/tmath0_q.txt; mkdir -p $R/e2e; cd $R; P=$R/e2e/prompts/X26-a41-math0shot
 A=$R/X26-a-universal/checkpoint-48m.pt; F=$R/X26-a-fixed4-lora/checkpoint-48m.pt
 E=$R/X26-E48f-p1d1/checkpoint-48m.pt; D=$R/X26-D48f-p2d2/checkpoint-48m.pt
 E80=$R/X26-E48fr80-p1d1/checkpoint-48m.pt; D80=$R/X26-D48fr80-p2d2/checkpoint-48m.pt
-PY="CUDA_VISIBLE_DEVICES=\$GPU HF_HUB_OFFLINE=1 PYTHONPATH=/root/big-small environments/ouro/.venv/bin/python"
+PY="CUDA_VISIBLE_DEVICES=\$GPU HF_HUB_OFFLINE=1 PYTHONPATH=$REPO_ROOT environments/ouro/.venv/bin/python"
 one() {  # PASS COND CKPT NAME [ENV]: batch 1
-  echo "cd /root/big-small && $5 $PY ouro/scripts/time_requests.py $M/model-2.6b $2 $3 $P 100 $R/e2e/$1-$4-math0shot.jsonl > $R/e2e/$1-$4-math0shot.log 2>&1"
+  echo "cd $REPO_ROOT && $5 $PY ouro/scripts/time_requests.py $M/model-2.6b $2 $3 $P 100 $R/e2e/$1-$4-math0shot.jsonl > $R/e2e/$1-$4-math0shot.log 2>&1"
 }
 bat() {  # PASS COND CKPT NAME B [ENV]: continuous batching
-  echo "cd /root/big-small && $6 $PY ouro/scripts/batch_requests.py $M/model-2.6b $2 $3 $P 100 $5 $R/e2e/$1$5-$4-math0shot.jsonl > $R/e2e/$1$5-$4-math0shot.log 2>&1"
+  echo "cd $REPO_ROOT && $6 $PY ouro/scripts/batch_requests.py $M/model-2.6b $2 $3 $P 100 $5 $R/e2e/$1$5-$4-math0shot.jsonl > $R/e2e/$1$5-$4-math0shot.log 2>&1"
 }
 pass1() {  # PASS
   for d in 1 2 3 4; do one $1 native${d}st - native${d}st; done

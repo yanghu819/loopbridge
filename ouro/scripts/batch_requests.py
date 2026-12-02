@@ -193,7 +193,6 @@ def serve(order, slots, record, cap=None):
     torch.cuda.synchronize()
     wall = time.perf_counter() - t0
     del CACHE
-    CACHE = None
     torch.cuda.empty_cache()
     return wall
 

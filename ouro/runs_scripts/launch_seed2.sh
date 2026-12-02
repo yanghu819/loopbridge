@@ -3,7 +3,7 @@
 # Training-seed robustness of the universal single-bank loop adapter (arm S, Ouro-2.6B): same data and recipe as
 # X26-S-universal, --seed 2 (LoRA init + per-micro-batch cell sampling). Then the paper's key within-loop adapter
 # comparisons on full sets: GSM8K (1,319, 3-shot CoT), MMLU (14,042, 5-shot), RULER 4K/8K/16K (520 each) for S41 S11 S42 S22.
-NEED=${1:-4}; M=/dev/shm/big-small-ouro; R=$M/runs; cd $R; N=X26-S-seed2
+NEED=${1:-4}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=X26-S-seed2
 got=""
 while [ $(echo $got | wc -w) -lt $NEED ]; do
   for g in 0 1 2 3 4 5 6 7; do

@@ -117,17 +117,6 @@ def compute_arm_tts(seed_files: list[tuple[str, Path]], label: str) -> dict:
     return res
 
 
-def paired_bootstrap(a: dict[str, float], b: dict[str, float], R: int = 5000, seed: int = 0) -> dict:
-    qids = sorted(set(a.keys()) & set(b.keys()))
-    d = np.array([(a[q] - b[q]) * 100.0 for q in qids], dtype=float)
-    rng = np.random.default_rng(seed)
-    idx = rng.integers(0, len(d), size=(R, len(d)))
-    means = d[idx].mean(axis=1)
-    lo, hi = np.percentile(means, [2.5, 97.5])
-    pval = 2.0 * min(float((means <= 0).mean()), float((means >= 0).mean()))
-    return {"delta_pp": round(float(d.mean()), 2), "ci95": [round(float(lo), 2), round(float(hi), 2)], "p": round(pval, 4)}
-
-
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", action="append", required=True, help="arm_key=s42:path1,s101:path2,...")

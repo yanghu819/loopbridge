@@ -3,7 +3,7 @@
 # greedy; tasks humanevalplus_chat_local / mbppplus_chat_local; native 4/4 reproduces Ouro's reported scores within
 # 1-3 points). Score afterwards with ouro/scripts/score_evalplus.py. SET: 26 (Ouro-2.6B cells, natives, distilled
 # controls; 26x: only the controls on this box) | 14 (Ouro-1.4B cells and natives) | T26 / T14 (the Thinking configurations of Table 7 and its 1.4B counterpart). Two jobs per GPU.
-S=$1; shift; M=/dev/shm/big-small-ouro; R=$M/runs; Q=$R/evalplus_q.txt; cd $R
+S=$1; shift; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/evalplus_q.txt; cd $R
 CELLS="native1 native2 native3 native4 S11 S21 S31 S41 S12 S22 S32 S42 S13 S23 S33 S43 S14 S24 S34 S44"
 case $S in
   26|26x) MP=$M/model-2.6b; CK=$R/X26-S-universal/checkpoint-48m.pt; P=o26x

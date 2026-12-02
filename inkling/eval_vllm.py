@@ -119,10 +119,14 @@ def main():
         out_path = args.output / f"{bench}.jsonl"
         done: dict[str, dict] = {}
         if out_path.exists():
-            for line in out_path.open():
-                if line.strip():
-                    rec = json.loads(line)
-                    done[rec["id"]] = rec
+            with out_path.open() as fh:
+                for line in fh:
+                    if line.strip():
+                        try:
+                            rec = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        done[rec["id"]] = rec
             out_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in done.values()))
 
         todo = [j for j in jobs if j[0] not in done]

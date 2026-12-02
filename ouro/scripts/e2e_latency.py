@@ -107,8 +107,6 @@ with torch.inference_mode(), open(out, "w") as f:
             if nxt in stop:
                 reason = "eos"
                 break
-            if len(out_ids) == max_new:  # cap reached: no further decode step
-                break
             if bench_row:
                 started = started or bool(tok.decode([nxt], skip_special_tokens=True).strip())
                 if started:
@@ -116,14 +114,17 @@ with torch.inference_mode(), open(out, "w") as f:
                     if any(u in cur_txt for u in gold.get("until", [])):
                         reason = "stop"
                         break
+            if len(out_ids) == max_new:  # cap reached: no further decode step
+                break
             logits, cache = runner.decode(torch.tensor([[nxt]], device="cuda"), cache)
             nxt = pick(logits)
         torch.cuda.synchronize(); gen = time.perf_counter() - t0
         text = tok.decode(out_ids, skip_special_tokens=True)
         if isinstance(gold, dict):
             text = text.lstrip()
-            for u in gold.get("until", []):
-                text = text.split(u)[0]
+            hits = [text.index(u) for u in gold.get("until", []) if u in text]
+            if hits:
+                text = text[:min(hits)]
         rec = dict(id=idx, cond=cond, prompt_tokens=len(ids), new_tokens=len(out_ids), stop=reason, ttft_s=round(ttft, 4),
                    gen_s=round(gen, 3), total_s=round(ttft + gen, 3), ms_per_token=round(1000 * gen / max(1, len(out_ids)), 2),
                    correct=score(gold, text))
