@@ -81,13 +81,13 @@ $1.64\times$), $r{=}0$ 4/2 gains $+3.1$ ($p{=}0.061$, $1.63\times$, $-37\%$ cost
 \centering
 \includegraphics[width=0.96\textwidth]{../figs/fig_tps_teaser.pdf}
 \caption{\textbf{Asymmetric looping ($m/n$, $m{>}n$) shifts the accuracy--speed Pareto frontier across benchmark averages}
-(single GPU; higher speedup = proportionally lower inference cost; up and right = better).
-(a)~\emph{26.4B single-turn 3-bench avg} (\texttt{top\_p=1.0} avg@4: GPQA, GraphWalks~256K, MRCR~512K; 128K $B{=}4$
-decode): 4/2 (+LoRA) $+5.3^\ast$ ($1.73\times$ vs.\ $1.72\times$), 4/1 (+LoRA) $+16.1^\ast$ ($2.72\times$ vs.\ $2.68\times$).
-(b)~\emph{26.4B agents 2-bench avg} (BrowseComp-Plus avg@2 \& $\tau^2$-bench avg@4; 29,944 eps; geom.\ mean wall
-speedup): $r{=}0$ 4/3 matches 4/4 (62.0\% vs.\ 62.1\%, $1.32\times$), $r{=}0$ 4/2 $+3.2$ ($1.82\times$), 4/1 (+LoRA) $+11.3$ ($2.09\times$).
-(c)~\emph{Ouro-2.6B 11-bench avg} (E2E decode speedup): 4/2 $+5.4$ ($2.12\times$, $2.0\times$ wall), 4/1 $+14.0$
-($4.11\times$, $3.1\times$ wall; full grid: Figure~\ref{fig:grid}, Table~\ref{tab:alignedcells}).}
+(single GPU; dotted line: Original~4/4 ceiling at $1.0\times$; higher speedup = lower cost; up/right = better).
+(a)~\emph{26.4B single-turn 3-bench avg} ($n{\le}2$; \texttt{top\_p=1.0} avg@4: GPQA, GraphWalks~256K, MRCR~512K; 128K
+$B{=}4$ decode): 4/2 (+LoRA) $+5.3^\ast$ ($1.73\times$), 4/1 (+LoRA) $+16.1^\ast$ ($2.72\times$).
+(b)~\emph{26.4B agents 2-bench avg} ($n{\le}3$; BrowseComp-Plus avg@2 \& $\tau^2$-bench avg@4; 29,944 eps; geom.\ mean
+wall): $r{=}0$ 4/3 matches 4/4 (62.0\% vs.\ 62.1\%, $1.32\times$), $r{=}0$ 4/2 $+3.2$ ($1.82\times$), 4/1 $+11.3$ ($2.09\times$).
+(c)~\emph{Ouro-2.6B 11-bench avg} ($n{\le}2$; E2E decode): 4/2 $+5.4$ ($2.12\times$), 4/1 $+14.0$ ($4.11\times$).
+Native 3/3 saturates at 97--99\% of 4/4 on (a,c); full 1/1--4/4 grids in Tables~\ref{tab:inkling_pareto}--\ref{tab:main} \& Figure~\ref{fig:grid}.}
 \label{fig:teaser}
 \end{figure*}
 
@@ -283,7 +283,7 @@ APC), alongside isolated single-GPU live vLLM systems benchmarks;
 (Section~\ref{sec:main}).
 
 \paragraph{Timing, statistics, and controls.} Main-body results compare \emph{LoopBridge~$m/n$} directly with official
-\emph{Original~$n/n$} using isolated single-GPU wall-clock timing and 95\% task-clustered paired bootstrap CIs (5,000
+\emph{Original~$n/n$} using isolated single-GPU wall-clock timing on an NVIDIA GPU and 95\% task-clustered paired bootstrap CIs (5,000
 resamples, seed~0). Tied knowledge distillation (KD) controls, causal factorials, fixed-depth Mini rescues, controlled
 \texttt{top\_p=0.95} 5-task sweeps, and full alignment audits appear in Appendices~\ref{app:eval}, \ref{app:variants},
 \ref{app:inkling}, and~\ref{app:multiturn}.
@@ -518,7 +518,7 @@ sparse-MoE, Thinking, decision, and multi-turn agents.
 \section*{Limitations}
 \label{sec:limits}
 
-All latency numbers are measured on a single datacenter GPU family up to batch~32. Asymmetric prefill trades extra prefill
+All latency numbers are measured on a single GPU family up to batch~32. Asymmetric prefill trades extra prefill
 work for faster decoding: under extreme cold prefill-heavy batching ($L{=}240\text{K}$ [$245{,}760$ tokens], $B{=}32$,
 $\text{out}{=}64$; 3,840:1 prompt-to-output ratio), chunked-prefill queueing removes the decode gain ($0.98$--$1.01\times$
 batch wall time vs.\ Original~4/4, $0.56$--$0.57\times$ vs.\ 2/2, and $0.68$--$0.70\times$ interleaved decode speed
@@ -1006,7 +1006,7 @@ trailing on HumanEval+ ($-2.9$, $n{=}70$) and GSM8K ($-3.3$, $n{=}1{,}316$).
 
 \paragraph{Optimization.} We train using AdamW ($(\beta_1,\beta_2)=(0.9,0.95)$, no weight decay). Peak learning rate is
 $10^{-4}$ with 2\% linear warm-up and cosine decay to $10^{-5}$, with gradient clipping at 1.0. We use a global batch of
-24 sequences with a bfloat16 backbone (4.2 hours on 8 datacenter GPUs for LoopBridge seed~1, and 6.75 hours on 4 GPUs for
+24 sequences with a bfloat16 backbone (4.2 hours on 8 GPUs for LoopBridge seed~1, and 6.75 hours on 4 GPUs for
 the one-cache variant; 1--8 GPUs across runs). The depth-sweep adapter (Appendix~\ref{app:plateau}, Figure~\ref{fig:depthfull}) uses the same data,
 tokens, batch, teacher, and seed, differing only in the trained pairs $m\in\{1,2,3,4,6,8,12,16\}$ and $n\le4$.
 
@@ -1567,7 +1567,7 @@ $+2.22$\ci{0.23}{4.10}; under the 13-gram word criterion, 196/503 LBv2 items sha
 subset of \texttt{v5\_onpolicy\_t4}) and a matched $m{=}2$ control (\texttt{KV-Only~2/2}, identical
 \texttt{v5\_onpolicy\_t4} and $r{=}0$, 2.36M active params out of 4.46M allocated in the 4-slot \texttt{ParameterDict}
 since 2 slots remain identically zero at $m{=}2$), optimizing only the global-3 cross-pass KV maps (4.46M for 4/2, 6.55M
-for 4/3; \texttt{-\/-lora-rank 0 -\/-no-router -\/-no-attnres -\/-no-rel-sink}) in 2.1--2.2~h on 8 datacenter GPUs;
+for 4/3; \texttt{-\/-lora-rank 0 -\/-no-router -\/-no-attnres -\/-no-rel-sink}) in 2.1--2.2~h on 8 GPUs;
 (ii)~\emph{Controlled 24M comparisons (v1)}: identical 24M KL-token budget over the 15.04M-unique-token
 \texttt{train\_inkling\_v3} corpus (forward-KL from frozen 3/3 teacher, $r{=}64$, $34.6\text{--}39.9$M params for
 LoopBridge vs.\ $43.7\text{--}47.4$M for tied Distilled baselines, 77.8\% natural prompts $+$ 22.2\% programmatic
@@ -2132,7 +2132,7 @@ Original 1/1 (unpatched vLLM) & 148.9 & 0.0 (0\%) & 2.50 & 2.63 & 5.49 (1.89) & 
 \bottomrule
 \end{tabular}
 \caption{\textbf{Isolated 8-GPU single-GPU-per-arm live vLLM systems \& physical VRAM hero matrix.}
-All 8 arms execute simultaneously on dedicated single datacenter GPUs (GPUs 0--7, identical
+All 8 arms execute simultaneously on dedicated single GPUs (GPUs 0--7, identical
 \texttt{max\_model\_len=262144}, \texttt{-\/-enable-prefix-caching}, \texttt{max\_num\_batched\_tokens=16384},
 \texttt{-\/-no-enable-extensible-kv-cache}, and \texttt{gpu\_memory\_utilization=0.55}, with LB~4/3 auto-capped at
 \texttt{0.52} by \texttt{inc\_exact}'s physical shadow headroom formula); Original~1/1--4/4 run 100\% unpatched official
