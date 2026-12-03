@@ -9,13 +9,15 @@
 <br/>
 
 [![Paper PDF](https://img.shields.io/badge/Paper-PDF-EB6834?style=flat&logo=adobeacrobatreader&logoColor=white)](paper/loopbridge.pdf)
+[![Hugging Face Checkpoints](https://img.shields.io/badge/Hugging%20Face-Checkpoints-FFD21E?style=flat&logo=huggingface&logoColor=black)](https://huggingface.co/yanghu819/LoopBridge)
+[![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-FFD21E?style=flat&logo=huggingface&logoColor=black)](https://huggingface.co/datasets/yanghu819/LoopBridge-Data)
 [![ModelScope Checkpoints](https://img.shields.io/badge/ModelScope-Checkpoints-624AFF?style=flat)](https://modelscope.cn/models/torushy/LoopBridge)
 [![ModelScope Dataset](https://img.shields.io/badge/ModelScope-Dataset-624AFF?style=flat)](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
 [![Reproducibility](https://img.shields.io/badge/Reproducible-0--diff%20verified-0F766E?style=flat&logo=checkmarx&logoColor=white)](REPRODUCE.md)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12%20%C2%B7%20PyTorch-334155?style=flat&logo=pytorch&logoColor=white)](environments/ouro/pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-334155?style=flat)](LICENSE)
 
-[**Paper PDF**](paper/loopbridge.pdf) · [**Checkpoints (ModelScope)**](https://modelscope.cn/models/torushy/LoopBridge) · [**Data (ModelScope)**](https://modelscope.cn/datasets/torushy/LoopBridge-Data) · [**Results**](#results) · [**How It Works**](#how-loopbridge-works) · [**Quick Start**](#quick-start) · [**Reproduce**](REPRODUCE.md) · [**Citation**](#citation)
+[**Paper PDF**](paper/loopbridge.pdf) · [**Checkpoints (HF**](https://huggingface.co/yanghu819/LoopBridge) / [**ModelScope)**](https://modelscope.cn/models/torushy/LoopBridge) · [**Data (HF**](https://huggingface.co/datasets/yanghu819/LoopBridge-Data) / [**ModelScope)**](https://modelscope.cn/datasets/torushy/LoopBridge-Data) · [**Results**](#results) · [**How It Works**](#how-loopbridge-works) · [**Quick Start**](#quick-start) · [**Reproduce**](REPRODUCE.md) · [**Citation**](#citation)
 
 </div>
 
@@ -79,7 +81,7 @@ Evaluated in Thinking Machines' Day-0 vLLM engine under their exact unified unca
 
 - **Clean Specialization (`r=0` KV Bridge vs. Statically Merged LoRA) & Operating Regime (`n ≤ 2`):** On **multi-turn agents at `n ≥ 2`**, the ultra-compact **`0.017–0.025%` (`4.46–6.55M` params) frozen-decoder KV bridge (`r=0`, zero base-weight edits)** alone suffices—preserving post-trained tool-use behavior without weight drift (e.g., `r=0` LB 4/2 edges LoRA 4/2 on `τ²-bench` 73.0% vs. 71.9% and ties it on BrowseComp-Plus avg@2 43.9% vs. 44.0%, `p=0.90`). Across both Ouro-2.6B and `TML-d24-varloop`, native `3/3` already reaches `97–99%` of `4/4` (leaving `~1–2.5 pp` headroom), making **`n ≤ 2` (`m = 4`)** LoopBridge's high-ROI sweet spot (`+5.3` to `+14.0 pp` at `1.7–4.1×` speed), while `n = 3` can bypass the adapter on single-turn long-context (zero-parameter `TF 4/3 Anchored` recovers `88.7%` MRCR / `78.4%` avg matching `3/3`, confirming `<=52K` NoPE key drift in trained `4/3`; on `τ²-bench`, `r=0` LB 4/3 matches full 4/4 at `1.30×`). On **single-turn long-context `n=2`, un-gated `n=1`, and fixed-depth backbones** (Ouro-2.6B, `Inkling-2-Mini`), adding statically merged decode LoRA boosts accuracy with **`<0.3%` E2E latency difference** (verified live: 11.37 vs. 11.40 s at 128K 5-turn).
 - **Exact `m = 4` Optimum:** Pushing prefill past the pretrained loop horizon (`m = 5`) degrades long-context and agentic accuracy across both Original `5/5` (GW `65.2 → 63.2%`, MRCR `95.5 → 92.2%`) and LB `5/3` (GW `62.4 → 60.1%`, BC+ `48.8 → 46.6%`, `τ²` `75.4 → 74.8%`).
-- **All verified 26.4B & Ouro checkpoints** are released on [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
+- **All verified 26.4B & Ouro checkpoints** are released on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
 
 <details>
 <summary><b>Appendix Controls &amp; Diagnostic Sweeps (65K-cap 31-arm 5×avg@4 = 133,424 rollouts, tied-KD controls, 2×2 factorials &amp; 512–256K decode curve)</b></summary>
@@ -280,15 +282,22 @@ uv run --with numpy --with matplotlib python ouro/scripts/paper_figs.py
 uv run --with numpy --with matplotlib python inkling/make_figs.py
 ```
 
-### 3. Download released checkpoints & distillation data (ModelScope)
+### 3. Download released checkpoints & distillation data (Hugging Face & ModelScope)
 
-All **24 core LoopBridge adapters** (8 Ouro + 16 26.4B sparse-MoE, including all Table 1 flagship checkpoints: `4/3 r=0`, `4/2 r=0`, `4/2 +LoRA`, `4/1 +LoRA (v8 hybrid & v3)`, `3/1 +LoRA`, `4/2 V-only`, `4/3 V-only`, `5/3 r=0`, `4/3 +LoRA`, and `Universal 0%-synth`, every file SHA256-verified) and all **9 dataset archives** (**6 GPQA-free, 13-gram-decontaminated 26.4B Inkling-2/VarLoop corpora** + **1 Ouro 48M training mix** [post-hoc 13-gram audited in Appendix G] + **2 Ouro evaluation sets** [`bench`, `bench-mini`]) are publicly hosted on ModelScope:
+All **24 core LoopBridge adapters** (8 Ouro + 16 26.4B sparse-MoE, including all Table 1 flagship checkpoints: `4/3 r=0`, `4/2 r=0`, `4/2 +LoRA`, `4/1 +LoRA (v8 hybrid & v3)`, `3/1 +LoRA`, `4/2 V-only`, `4/3 V-only`, `5/3 r=0`, `4/3 +LoRA`, and `Universal 0%-synth`, every file SHA256-verified) and all **9 dataset archives** (**6 GPQA-free, 13-gram-decontaminated 26.4B Inkling-2/VarLoop corpora** + **1 Ouro 48M training mix** [post-hoc 13-gram audited in Appendix G] + **2 Ouro evaluation sets** [`bench`, `bench-mini`]) are publicly hosted with byte-exact SHA256 parity on both **Hugging Face** and **ModelScope**:
 
-- **Adapter Checkpoints (24):** [`torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge) (`ouro-2.6b`, `ouro-2.6b-thinking`, `ouro-1.4b`, `ouro-1.4b-thinking`, `tml-d24-varloop`, `inkling-2-mini`)
-- **Distillation & Eval Data (9):** [`torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data) (`mix-data-48m`, `bench`, `bench-mini`, `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-varloop-v8-hybrid-t4`, `train-inkling-v3`, `train-mini-v4-gkd`)
+- **Adapter Checkpoints (24):** [Hugging Face (`yanghu819/LoopBridge`)](https://huggingface.co/yanghu819/LoopBridge) · [ModelScope (`torushy/LoopBridge`)](https://modelscope.cn/models/torushy/LoopBridge) (`ouro-2.6b`, `ouro-2.6b-thinking`, `ouro-1.4b`, `ouro-1.4b-thinking`, `tml-d24-varloop`, `inkling-2-mini`)
+- **Distillation & Eval Data (9):** [Hugging Face (`yanghu819/LoopBridge-Data`)](https://huggingface.co/datasets/yanghu819/LoopBridge-Data) · [ModelScope (`torushy/LoopBridge-Data`)](https://modelscope.cn/datasets/torushy/LoopBridge-Data) (`mix-data-48m`, `bench`, `bench-mini`, `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-varloop-v8-hybrid-t4`, `train-inkling-v3`, `train-mini-v4-gkd`)
 - **Base Models (ModelScope / HF):** [Ouro-2.6B](https://modelscope.cn/models/bytedance-community/Ouro-2.6B) · [Ouro-2.6B-Thinking](https://modelscope.cn/models/bytedance-community/Ouro-2.6B-Thinking) · [Ouro-1.4B](https://modelscope.cn/models/bytedance-community/Ouro-1.4B) · [Ouro-1.4B-Thinking](https://modelscope.cn/models/bytedance-community/Ouro-1.4B-Thinking) · [TML-d24-varloop-research](https://huggingface.co/thinkingmachines/TML-d24-varloop-research) · [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
 
 ```bash
+# Hugging Face
+pip install -U huggingface_hub
+hf download yanghu819/LoopBridge --local-dir ./checkpoints
+hf download --repo-type dataset yanghu819/LoopBridge-Data --local-dir ./loopbridge-data
+for f in ./loopbridge-data/*.tar.gz; do tar -xzf "$f" -C ./loopbridge-data; done
+
+# ModelScope mirror (Mainland China)
 pip install modelscope
 modelscope download --model torushy/LoopBridge --local_dir ./checkpoints
 modelscope download --dataset torushy/LoopBridge-Data --local_dir ./loopbridge-data

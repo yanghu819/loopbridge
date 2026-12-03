@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Reproduce flagship 26.4B VarLoop LoopBridge adapter training (8x NVIDIA B300 / H200).
-# Download & extract datasets first:
-#   modelscope download --dataset torushy/LoopBridge-Data --local_dir ./data_ms
+# Reproduce flagship 26.4B VarLoop LoopBridge adapter training (8x NVIDIA GPU).
+# Download & extract datasets first (Hugging Face or ModelScope mirror):
+#   hf download --repo-type dataset yanghu819/LoopBridge-Data --local-dir ./data_ms
+#   # or: modelscope download --dataset torushy/LoopBridge-Data --local_dir ./data_ms
 #   for f in ./data_ms/*.tar.gz; do tar -xzf "$f" -C ./data_ms; done
 # Usage:
 #   MODEL_VL=/path/to/tml-d24-varloop DATA_DIR=./data_ms OUT_DIR=./runs bash inkling/scripts/train_flagship_arms.sh [arm]
 #   arm in: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 4_1_v8 | 4_2_v7_vonly | 4_3_v8_vonly | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1
 #
-# Output dir -> ModelScope (`torushy/LoopBridge/tml-d24-varloop/`) directory mapping:
+# Output dir -> HF (`yanghu819/LoopBridge/tml-d24-varloop/`) / ModelScope (`torushy/LoopBridge/tml-d24-varloop/`) directory mapping:
 #   vl_lb_4_1_v8_hybrid_jsd03        -> loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt  (Table 1 flagship LB 4/1)
 #   vl_lb_4_1_24m                    -> loopbridge-4x1-24m/checkpoint-24m.pt            (controlled v3 LB 4/1)
 #   vl_lb_4_2_kvonly_12m             -> loopbridge-4x2-kvonly-12m/checkpoint-12m.pt     (Table 1 LB 4/2 r=0)

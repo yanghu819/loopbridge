@@ -22,12 +22,12 @@ isolated single-GPU Day-0 vLLM timing logs (`inkling/results/`), all figures, an
 and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` redraw every figure. The environment is pinned in
 `environments/ouro/` (`pyproject.toml`, `uv.lock`).
 
-## Public release on ModelScope
+## Public release on Hugging Face & ModelScope
 
-All **24 core LoopBridge adapter checkpoints** (8 Ouro adapters SHA256-matched to `ouro/results/provenance/training/` plus **16 26.4B sparse-MoE adapters** for `TML-d24-varloop-research` and `Inkling-2-Mini` — covering every Table 1 flagship arm including `loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-v8-hybrid-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-4x2-v7-vonly-32m`, `loopbridge-4x3-v8-vonly-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, and `loopbridge-univ-0synth-18m`, every file SHA256-verified in `inkling/results/provenance.json` and in `SHA256SUMS.txt` on ModelScope) and all **9 SHA256-verified dataset archives** (**6 GPQA-free, 13-gram-decontaminated 26.4B corpora**: `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-varloop-v8-hybrid-t4`, `train-inkling-v3`, `train-mini-v4-gkd`; **1 Ouro 48M training mix** `mix-data-48m` [post-hoc 13-gram audited in Appendix G]; and **2 Ouro eval sets** `bench`, `bench-mini`) are publicly available on ModelScope:
+All **24 core LoopBridge adapter checkpoints** (8 Ouro adapters SHA256-matched to `ouro/results/provenance/training/` plus **16 26.4B sparse-MoE adapters** for `TML-d24-varloop-research` and `Inkling-2-Mini` — covering every Table 1 flagship arm including `loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-v8-hybrid-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-4x2-v7-vonly-32m`, `loopbridge-4x3-v8-vonly-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, and `loopbridge-univ-0synth-18m`, every file SHA256-verified in `inkling/results/provenance.json` and in `SHA256SUMS.txt` on both hosts) and all **9 SHA256-verified dataset archives** (**6 GPQA-free, 13-gram-decontaminated 26.4B corpora**: `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-varloop-v8-hybrid-t4`, `train-inkling-v3`, `train-mini-v4-gkd`; **1 Ouro 48M training mix** `mix-data-48m` [post-hoc 13-gram audited in Appendix G]; and **2 Ouro eval sets** `bench`, `bench-mini`) are publicly available with byte-exact SHA256 parity on both Hugging Face and ModelScope:
 
-- **Checkpoints (24):** [`https://modelscope.cn/models/torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge)
-- **Data (9):** [`https://modelscope.cn/datasets/torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
+- **Checkpoints (24):** [Hugging Face (`yanghu819/LoopBridge`)](https://huggingface.co/yanghu819/LoopBridge) · [ModelScope (`torushy/LoopBridge`)](https://modelscope.cn/models/torushy/LoopBridge)
+- **Data (9):** [Hugging Face (`yanghu819/LoopBridge-Data`)](https://huggingface.co/datasets/yanghu819/LoopBridge-Data) · [ModelScope (`torushy/LoopBridge-Data`)](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
 
 ## Private cold archive
 

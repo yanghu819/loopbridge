@@ -50,11 +50,11 @@ cd environments/ouro && uv sync --extra eval && cd ../..   # core Ouro runtime +
 
 The pinned `environments/ouro/pyproject.toml` / `uv.lock` covers the core PyTorch/Transformers/RULER/LongBench runtime, and `--extra eval` installs `lm-eval`, `evalplus`, `math-verify`, and `matplotlib` (for CPU-only verification of every paper number and figure, `uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro` and `uv run --with numpy --with matplotlib python ouro/scripts/paper_figs.py` require no GPU or `uv sync`). For the 26.4B sparse-MoE Day-0 vLLM runtime, see `environments/inkling/requirements.txt`.
 
-- **Released LoopBridge Checkpoints (ModelScope, public, SHA256-verified — 24 adapters):**
-  [`https://modelscope.cn/models/torushy/LoopBridge`](https://modelscope.cn/models/torushy/LoopBridge)
-  (8 Ouro adapters: `ouro-2.6b/loopbridge`, `loopbridge-wide`, `loopbridge-onecache`; `ouro-2.6b-thinking/loopbridge`, `loopbridge-onecache`; `ouro-1.4b/loopbridge`, `loopbridge-onecache`; `ouro-1.4b-thinking/loopbridge-onecache`; plus **16 26.4B sparse-MoE adapters**: flagship `tml-d24-varloop/loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-v8-hybrid-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-4x2-v7-vonly-32m`, `loopbridge-4x3-v8-vonly-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, `loopbridge-univ-0synth-18m`, `loopbridge-3x2-v2-48m`, `loopbridge-3x1-v2-48m`; and `inkling-2-mini/loopbridge-3x2-v2-48m`, `loopbridge-3x2-24m`, `loopbridge-3x1-24m`; SHA256s archived in `inkling/results/provenance.json` and in `SHA256SUMS.txt` on ModelScope).
-- **Prepared Distillation & Eval Data (ModelScope, public, SHA256-verified — 9 archives):**
-  [`https://modelscope.cn/datasets/torushy/LoopBridge-Data`](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
+- **Released LoopBridge Checkpoints (Hugging Face & ModelScope, public, SHA256-verified — 24 adapters):**
+  [Hugging Face (`yanghu819/LoopBridge`)](https://huggingface.co/yanghu819/LoopBridge) · [ModelScope (`torushy/LoopBridge`)](https://modelscope.cn/models/torushy/LoopBridge)
+  (8 Ouro adapters: `ouro-2.6b/loopbridge`, `loopbridge-wide`, `loopbridge-onecache`; `ouro-2.6b-thinking/loopbridge`, `loopbridge-onecache`; `ouro-1.4b/loopbridge`, `loopbridge-onecache`; `ouro-1.4b-thinking/loopbridge-onecache`; plus **16 26.4B sparse-MoE adapters**: flagship `tml-d24-varloop/loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-v8-hybrid-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-4x2-v7-vonly-32m`, `loopbridge-4x3-v8-vonly-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, `loopbridge-univ-0synth-18m`, `loopbridge-3x2-v2-48m`, `loopbridge-3x1-v2-48m`; and `inkling-2-mini/loopbridge-3x2-v2-48m`, `loopbridge-3x2-24m`, `loopbridge-3x1-24m`; byte-exact SHA256s archived in `inkling/results/provenance.json` and `SHA256SUMS.txt` on both Hugging Face and ModelScope).
+- **Prepared Distillation & Eval Data (Hugging Face & ModelScope, public, SHA256-verified — 9 archives):**
+  [Hugging Face (`yanghu819/LoopBridge-Data`)](https://huggingface.co/datasets/yanghu819/LoopBridge-Data) · [ModelScope (`torushy/LoopBridge-Data`)](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
   (6 GPQA-free, 13-gram-decontaminated 26.4B Inkling-2/VarLoop corpora: `train-varloop-v5-onpolicy-t4.tar.gz`, `train-varloop-v5-t4.tar.gz`, `train-varloop-v5-nosynth-t4.tar.gz`, `train-varloop-v8-hybrid-t4.tar.gz`, `train-inkling-v3.tar.gz`, `train-mini-v4-gkd.tar.gz`; plus 1 Ouro 48M training mix `mix-data-48m.tar.gz` [post-hoc 13-gram audited in Appendix G] and 2 Ouro evaluation sets `bench.tar.gz`, `bench-mini.tar.gz`).
 - **Base Models (Hugging Face / ModelScope):**
   `ByteDance/Ouro-2.6B` ([ModelScope](https://modelscope.cn/models/bytedance-community/Ouro-2.6B)),
@@ -145,9 +145,12 @@ python3 inkling/audit_dark_memory_and_geometry.py dark_memory
 PYTHONPATH=. uv run --with numpy --with math-verify --with pytest python inkling/test_scorers.py
 uv run --with numpy --with matplotlib python inkling/make_figs.py
 
-# 2. Download all 24 checkpoints & 9 dataset archives from ModelScope (and extract .tar.gz)
-modelscope download --model torushy/LoopBridge --local_dir ./checkpoints
-modelscope download --dataset torushy/LoopBridge-Data --local_dir ./data_ms
+# 2. Download all 24 checkpoints & 9 dataset archives from Hugging Face (or ModelScope mirror) and extract .tar.gz
+hf download yanghu819/LoopBridge --local-dir ./checkpoints
+hf download --repo-type dataset yanghu819/LoopBridge-Data --local-dir ./data_ms
+# ModelScope mirror:
+#   modelscope download --model torushy/LoopBridge --local_dir ./checkpoints
+#   modelscope download --dataset torushy/LoopBridge-Data --local_dir ./data_ms
 for f in ./data_ms/*.tar.gz; do tar -xzf "$f" -C ./data_ms; done
 
 # 3. Prepare exact official 256K-1M evaluation splits directly from HuggingFace
