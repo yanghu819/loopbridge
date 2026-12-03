@@ -97,7 +97,7 @@ def main():
         os.symlink((args.base_data / "fineweb_train.bin").resolve(), fw)
     manifest = json.loads((args.base_data / "manifest.json").read_text())
     manifest.pop("math_continuation", None)
-    manifest.update(prefix_tokens_override=7680, mix=dict(
+    manifest.update(prefix_tokens_override=args.max_prompt, mix=dict(
         sources={n: dict(pool=len(pools[n]), passes=cursor[n] / max(1, len(pools[n]))) for n in pools},
         kl_tokens=dict(used), tokenizer=args.model_path, fractions=frac,
         fineweb_windows=[args.fineweb_start, fineweb - 1], samples=len(rows), max_target=args.max_target,

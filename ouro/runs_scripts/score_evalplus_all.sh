@@ -3,7 +3,7 @@
 # evalplus_*_chat.jsonl yet or a newer sample file, with ouro/scripts/score_evalplus.py (CPU; runs model-written code
 # in evalplus's sandbox). Run after new code evaluations land; paper_numbers.py export reads the scored files.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-R=/dev/shm/big-small-ouro/runs; M="${M:-/dev/shm/big-small-ouro}"; cd $R/lmeval/out
+M="${M:-/dev/shm/big-small-ouro}"; R="$M/runs"; cd "$R/lmeval/out"
 todo=""
 for d in */; do
   d=${d%/}

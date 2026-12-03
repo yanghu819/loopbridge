@@ -14,7 +14,7 @@ else
   N=X14-E48f-p1d1-s$S; C=E; L=O14x-E48fs$S; B=O14-E48fs${S}f
   [ -f $R/$N/checkpoint-48m.pt ] || { SIZE=14 SEED=$S ./launch_x26_distill.sh E $GPUS $PORT first || exit 1; }
 fi
-CK=$R/$N/checkpoint-48m.pt; Q=$R/seed14${A}$S\_q.txt
+CK=$R/$N/checkpoint-48m.pt; Q=$R/seed14${A}${S}_q.txt
 MA="path=$M/model-1.4b,condition=$C,checkpoint=$CK,max_length=16384"
 lm() { ls lmeval/out/$L-$1/*/results_* > /dev/null 2>&1 || echo "./lm1.sh \$GPU $L-$1 - \"$MA\" \"$2\""; }
 { lm math0shot "--tasks minerva_math500 --num_fewshot 0"; lm gsm "--tasks gsm8k_cot --num_fewshot 3 --limit 400"

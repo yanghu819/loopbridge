@@ -3,7 +3,11 @@ data from the ModelScope mirror csv (AI-ModelScope/gpqa) instead of the gated HF
 import os, re, shutil
 from pathlib import Path
 M = os.environ.get("M", "/dev/shm/big-small-ouro")
-T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks/gpqa")
+try:
+    import lm_eval
+    T = Path(lm_eval.__file__).resolve().parent / "tasks" / "gpqa"
+except ImportError:
+    T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks/gpqa")
 O = Path(__file__).resolve().parents[1] / "lmeval_tasks"
 for kind, subset in (("cot_n_shot", "diamond"), ("n_shot", "main"), ("n_shot", "diamond")):
     out = O / f"gpqa_{kind}_local"; out.mkdir(parents=True, exist_ok=True)

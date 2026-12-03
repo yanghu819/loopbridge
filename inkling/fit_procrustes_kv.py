@@ -114,10 +114,13 @@ def main() -> None:
 
     t0 = perf_counter()
     dev = torch.device(args.device)
-    rows = [json.loads(l) for l in args.data.open() if l.strip()]
+    with args.data.open() as fh:
+        rows = [json.loads(l) for l in fh if l.strip()]
     rng = random.Random(args.seed)
     rng.shuffle(rows)
     chosen = [r["prefix_ids"][: args.max_prompt_len] for r in rows if len(r["prefix_ids"]) >= 64][: args.num_prompts]
+    if not chosen:
+        raise ValueError(f"No prompts with >=64 tokens found in {args.data}")
     print(f"[Procrustes-KV] Loaded {len(chosen)} unlabeled prompts (max_len={args.max_prompt_len})", flush=True)
 
     base = load_inkling_model(args.model_path, device=dev)

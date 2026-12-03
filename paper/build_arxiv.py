@@ -59,7 +59,7 @@ def main():
         for f in figs:
             t.add(OUT / "figs" / f.name, arcname=f"figs/{f.name}")
     pages = re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", str(OUT / "main.pdf")], capture_output=True,
-                                                          text=True).stdout).group(1)
+                                                          text=True, check=True).stdout).group(1)
     abstract = tex[tex.index("\\begin{abstract}") + 16:tex.index("\\end{abstract}")]
     (OUT / "ARXIV_SUBMISSION.md").write_text(SUBMISSION.format(title=title, pages=pages, figs=n_figs, url=URL, abstract=plain(abstract)))
     print("wrote", OUT / "arxiv.tar.gz", (OUT / "arxiv.tar.gz").stat().st_size, "bytes;", pages, "pages")

@@ -1,6 +1,6 @@
 """Build multi-length OpenAI MRCR v2 8-needle evaluation splits for effective-capacity decay curves.
 
-Extracts exact 100-item official o200k_base context-length bins from `openai/mrcr` 8-needle parquets
+Extracts 98–100-item official o200k_base context-length bins from `openai/mrcr` 8-needle parquets
 (identical chat template & SequenceMatcher scoring to `prepare_official_exact.py`):
   - `mrcr_8n_16k_32k.jsonl`  : (16,384,  32,768]
   - `mrcr_8n_32k_64k.jsonl`  : (32,768,  65,536]

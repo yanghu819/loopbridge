@@ -3,7 +3,11 @@ already-downloaded parquet files instead of the Hub (datasets offline mode canno
 import os, re, shutil
 from pathlib import Path
 M = os.environ.get("M", "/dev/shm/big-small-ouro")
-T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks")
+try:
+    import lm_eval
+    T = Path(lm_eval.__file__).resolve().parent / "tasks"
+except ImportError:
+    T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks")
 O = Path(__file__).resolve().parents[1] / "lmeval_tasks"
 HE = f"{M}/hf-lmeval/hub/datasets--openai--openai_humaneval/snapshots/7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544/openai_humaneval/test-00000-of-00001.parquet"
 MB = f"{M}/hf-lmeval/hub/datasets--evalplus--mbppplus/snapshots/b2d74c91837c3f2a20c1299ae98133cbe7cfa077/data/test-00000-of-00001-d5781c9c51e02795.parquet"

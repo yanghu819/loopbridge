@@ -101,9 +101,17 @@ class Verifier:
 
 
 def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
-    # 1. No draft/placeholder markers in published LaTeX source
+    # 1. No draft/placeholder markers or disallowed hardware SKU names in published LaTeX source
     for bad in ("TODO:", "FIXME:", "TBD"):
         v.check_true(f"clean_text:{bad}", bad not in tex, f"Found draft marker {bad!r} in main.tex")
+    for sku in ("B300", "Blackwell", "H100", "H200", "A100", "B200", "NVFP4", "datacenter"):
+        v.check_true(
+            f"hw_scrub:{sku}",
+            re.search(rf"\b{re.escape(sku)}\b", tex, re.I) is None,
+            f"Found disallowed hardware term {sku!r} in main.tex",
+        )
+    nvidia_prose = re.findall(r"(?<!-)\bNVIDIA\b(?!-smi)", tex, re.I)
+    v.eq("hw_single_nvidia_mention", len(nvidia_prose), 1)
 
     # 2. All \label{fig:*} and \label{tab:*} must be referenced; zero broken \ref
     all_labels = set(re.findall(r"\\label\{([^}]+)\}", tex))
@@ -836,6 +844,165 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
     mt_i = json.loads((RES_DIR / "multiturn_systems_iex_b300.json").read_text())["arms"]
     v.check_true("multiturn_b300_nonempty", len(mt_b) >= 5, f"got {len(mt_b)}")
     v.check_true("multiturn_iex_nonempty", len(mt_i) >= 5, f"got {len(mt_i)}")
+    sc_r64 = next(s for s in mt_b["vl_lb_4_2_policy_r"]["scenarios"] if s["scenario"] == "L0=65536_LU=2048_LA=128_T=8")
+    sc_44 = next(s for s in mt_b["vl_orig_4_4_apc"]["scenarios"] if s["scenario"] == "L0=65536_LU=2048_LA=128_T=8")
+    v.eq("multiturn_policy_r_64k_ratio", r_hu(sc_44["median_sum_total_ms"] / sc_r64["median_sum_total_ms"], 2), 0.52)
+    v.check_true("multiturn_policy_r_in_tex", "$0.52\\times$" in tex, "Expected $0.52\\times$ Policy R in main.tex")
+    v.eq("multiturn_iex_apc_42", round(mt_i["vl_lb_4_2_policy_iex"]["apc"]["hit_rate_pct"], 2), 83.74)
+    v.eq("multiturn_iex_apc_43", round(mt_i["vl_lb_4_3_policy_iex"]["apc"]["hit_rate_pct"], 2), 83.74)
+    v.check_true("multiturn_iex_apc_in_tex", "83.74\\% APC" in tex, "Expected 83.74% APC in main.tex")
+
+    # 5. Table 23(b) N=200 rows (eval_browsecomp_plus_v2.json & eval_browsecomp_agent_tts.json)
+    bc_v2 = json.loads((RES_DIR / "eval_browsecomp_plus_v2.json").read_text())["arms"]
+    t23_rows = _parse_rows(_extract_table_block(tex, "tab:browsecomp"))
+    t23_n200 = [r for r in t23_rows if r[1] == "200"]
+    v.eq("tab23_n200_row_count", len(t23_n200), 3)
+    d22 = bc_v2["vl_distilled_2_2_apc"]
+    v.eq("tab23_n200:d22:apc", _floats(t23_n200[0][2])[0], r_hu(d22["apc_hit_rate_pct"], 1))
+    v.eq("tab23_n200:d22:acc", _floats(t23_n200[0][3])[0], round(d22["graded_summary"]["judge_acc_pct"], 2))
+    v.eq("tab23_n200:d22:em", _floats(t23_n200[0][4])[0], round(d22["graded_summary"]["exact_match_pct"], 2))
+    v.eq("tab23_n200:d22:rec", _floats(t23_n200[0][5])[0], round(d22["graded_summary"]["gold_doc_recall_pct"], 2))
+    v.eq("tab23_n200:d22:empty", _floats(t23_n200[0][6])[0], d22["graded_summary"]["empty_responses"])
+    v.eq("tab23_n200:d22:lat", _floats(t23_n200[0][7])[0], round(d22["summary"]["mean_llm_s"], 2))
+    for pi, pak in enumerate(("vl_lb_4_2_kv_policy_d0", "vl_lb_4_2_kv_policy_ic", "vl_lb_4_2_kv_policy_ri")):
+        pa = bc_v2[pak]
+        v.eq(f"tab23_n200:{pak}:acc", _floats(t23_n200[1][3])[pi], round(pa["graded_summary"]["judge_acc_pct"], 1))
+        v.eq(f"tab23_n200:{pak}:empty", _floats(t23_n200[1][6])[pi], pa["graded_summary"]["empty_responses"])
+        v.eq(f"tab23_n200:{pak}:lat", _floats(t23_n200[1][7])[pi], round(pa["summary"]["mean_llm_s"]))
+    sc200 = json.loads((RES_DIR / "eval_browsecomp_agent_tts.json").read_text())["prefill_scout_n200"]
+    for si, sak in enumerate(("bc200_tf_4_3_anchored", "bc200_tf_5_3_anchored", "bc200_tf_6_3_anchored")):
+        v.eq(f"tab23_n200:{sak}:acc", _floats(t23_n200[2][3])[si], round(sc200[sak]["judge_acc_pct"], 1))
+        v.eq(f"tab23_n200:{sak}:em", _floats(t23_n200[2][4])[si], round(sc200[sak]["exact_match_pct"], 1))
+        v.eq(f"tab23_n200:{sak}:lat", _floats(t23_n200[2][7])[si], round(sc200[sak]["mean_llm_s"]))
+
+    # 6. Table 22 extra speed claims: TF 4/3 & 4/2 (<=0.8% at L>=64K) and LB 3/2 v2 (<=2.2% all cells)
+    def load_sse_map(stem: str) -> dict[tuple[int, int], float]:
+        out: dict[tuple[int, int], float] = {}
+        for suf in ("short", "long"):
+            p = RES_DIR / f"vllm_sse_vl_{stem}_{suf}.json"
+            if p.exists():
+                for r in json.loads(p.read_text())["results"]:
+                    out[(r["L"], r["B"])] = r["agg_decode_tok_s"]
+        return out
+
+    for a_stem, b_stem, min_l, lim in (
+        ("vl_tf_4_3_anchored", "vl_lb_4_3_kvonly_12m", 65536, 0.8),
+        ("vl_tf_4_2_anchored", "vl_lb_4_2_kvonly_12m", 65536, 0.8),
+        ("vl_lb_3_2_v2_48m", "vl_orig_2_2", 0, 2.2),
+    ):
+        ma, mb = load_sse_map(a_stem), load_sse_map(b_stem)
+        diffs = [abs(ma[k] - mb[k]) / mb[k] * 100.0 for k in set(ma) & set(mb) if k[0] >= min_l]
+        v.check_true(f"tab22_extra:{a_stem}_vs_{b_stem}", max(diffs) <= lim, f"max diff {max(diffs):.2f}% > {lim}%")
+
+    # 7. Table 25 caption/body extras: APC 78.82%/79.39%, B=4 64K 5t, 240K B=32, physical KV pools
+    hero = json.loads((RES_DIR / "eval_b300_systems_hero.json").read_text())["arms"]
+    t25 = _extract_table_block(tex, "tab:mt_systems")
+    for ak in ("vl_orig_4_4", "vl_lb_4_2_kv", "vl_lb_4_1"):
+        m64 = next(r for r in hero[ak]["matrix_c_multiturn_apc"] if r["init_len"] == 65536 and r["batch"] == 1)
+        m128 = next(r for r in hero[ak]["matrix_c_multiturn_apc"] if r["init_len"] == 131072 and r["batch"] == 1)
+        v.eq(f"tab25_apc64:{ak}", round(m64["apc_hit_rate_pct"], 2), 78.82)
+        v.eq(f"tab25_apc128:{ak}", round(m128["apc_hit_rate_pct"], 2), 79.39)
+    b4_44 = next(r["mean_session_wall_s"] for r in hero["vl_orig_4_4"]["matrix_c_multiturn_apc"] if r["init_len"] == 65536 and r["batch"] == 4)
+    b4_41 = next(r["mean_session_wall_s"] for r in hero["vl_lb_4_1"]["matrix_c_multiturn_apc"] if r["init_len"] == 65536 and r["batch"] == 4)
+    b4_42 = next(r["mean_session_wall_s"] for r in hero["vl_lb_4_2_kv"]["matrix_c_multiturn_apc"] if r["init_len"] == 65536 and r["batch"] == 4)
+    b4_43 = next(r["mean_session_wall_s"] for r in hero["vl_lb_4_3_kv"]["matrix_c_multiturn_apc"] if r["init_len"] == 65536 and r["batch"] == 4)
+    v.check_true("tab25_b4_64k_vals", f"{b4_41:.2f} / {b4_42:.2f} / {b4_43:.2f}~s" in t25 and f"{b4_44:.2f}~s" in t25, "B=4 64K 5t mismatch")
+    v.check_true("tab25_b4_64k_spd", f"${b4_44/b4_43:.2f}$--${b4_44/b4_41:.2f}\\times$" in t25, "B=4 64K 5t speedup mismatch")
+    pools = [hero[ak]["vram"]["available_kv_gib"] for ak in ("vl_lb_4_3_kv", "vl_lb_4_2_kv", "vl_lb_4_2_onpolicy", "vl_lb_4_1")]
+    pool_str = "/".join(f"${p:.1f}$" for p in pools) + "~GiB"
+    v.check_true("tab25_kv_pool_order", pool_str in t25, f"Expected {pool_str!r} in Table 25 caption")
+    c240_44 = next(r["agg_out_tok_s"] for r in hero["vl_orig_4_4"]["matrix_a_cold"] if r["prompt_len"] == 245760 and r["batch"] == 32)
+    c240_ratios = [
+        next(r["agg_out_tok_s"] for r in hero[ak]["matrix_a_cold"] if r["prompt_len"] == 245760 and r["batch"] == 32) / c240_44
+        for ak in ("vl_lb_4_3_kv", "vl_lb_4_2_kv", "vl_lb_4_2_onpolicy", "vl_lb_4_1")
+    ]
+    v.check_true("tab25_240k_b32_range", min(c240_ratios) >= 0.975 and max(c240_ratios) <= 1.015, f"got {c240_ratios}")
+
+    # 8. 2-fold split-half dark-memory CV (N=71 5-Bench & N=50 Pure-4)
+    sys.path.insert(0, str(REPO_ROOT))
+    from inkling.audit_dark_memory_and_geometry import BENCH_5, BENCH_PURE4, compute_dark_memory_cv
+
+    ea4 = json.loads((RES_DIR / "eval_official_exact_avg4.json").read_text())
+    dm5 = compute_dark_memory_cv(ea4, BENCH_5)
+    dm4 = compute_dark_memory_cv(ea4, BENCH_PURE4)
+    v.eq("dark_mem_n71", dm5["n_item_folds"], 71)
+    v.eq("dark_mem_n50", dm4["n_item_folds"], 50)
+    for tag, token in [
+        ("dm5_o22", f"{dm5['heldout_acc_pct']['vl_native_2_2']:.1f}\\%"),
+        ("dm5_o44", f"{dm5['heldout_acc_pct']['vl_native_4_4']:.1f}\\%"),
+        ("dm5_kv22_rec", f"{dm5['gap_recovery_pct']['vl_kvonly_2_2_t4_12m']:.1f}\\%"),
+        ("dm5_tftail_rec", f"{dm5['gap_recovery_pct']['vl_tf_4_2_tail']:.1f}\\%"),
+        ("dm5_nosynth_rec", f"{dm5['gap_recovery_pct']['vl_lb_4_2_kvonly_nosynth_12m']:.1f}\\%"),
+        ("dm5_tfanch_rec", f"{dm5['gap_recovery_pct']['vl_tf_4_2_anchored']:.1f}\\%"),
+        ("dm5_proc_rec", f"{dm5['gap_recovery_pct']['vl_procrustes_4_2']:.1f}\\%"),
+        ("dm5_cr_rec", f"{dm5['gap_recovery_pct']['vl_crossridge_4_2']:.1f}\\%"),
+        ("dm5_lb42_acc", f"{dm5['heldout_acc_pct']['vl_lb_4_2_kvonly_12m']:.1f}\\%"),
+        ("dm5_lb42_rec", f"{dm5['gap_recovery_pct']['vl_lb_4_2_kvonly_12m']:.1f}\\%"),
+        ("dm4_lb42_rec", f"{dm4['gap_recovery_pct']['vl_lb_4_2_kvonly_12m']:.1f}\\%"),
+        ("dm4_tfanch_rec", f"{dm4['gap_recovery_pct']['vl_tf_4_2_anchored']:.1f}\\%"),
+        ("dm4_proc_rec", f"{dm4['gap_recovery_pct']['vl_procrustes_4_2']:.1f}\\%"),
+    ]:
+        v.check_true(f"dark_mem_tex:{tag}", token in tex, f"Expected {token!r} in main.tex")
+
+    # 9. Matched-context Table 22 CoT wall-clock estimates (Appendix N)
+    ex1 = json.loads((RES_DIR / "eval_official_exact.json").read_text())
+    vv1 = json.loads((RES_DIR / "eval_vllm_varloop.json").read_text())
+    for bk in ("gpqa_diamond_high", "livecodebench_v6_high"):
+        if bk in vv1.get("vl_native_1_1", {}):
+            ex1["vl_native_1_1"][bk] = vv1["vl_native_1_1"][bk]
+    b5_l1 = [("gpqa_diamond_high", 512), ("livecodebench_v6_high", 512), ("mrcr_8n_256k_512k", 262144), ("graphwalks_bfs_256k", 131072), ("longbench_v2_1m", 65536)]
+    b5_lb = [("gpqa_diamond_high", 512, 16), ("livecodebench_v6_high", 512, 16), ("mrcr_8n_256k_512k", 262144, 2), ("graphwalks_bfs_256k", 131072, 4), ("longbench_v2_1m", 65536, 4)]
+    sse_by_arm = {
+        "vl_lb_3_1_24m": load_sse_map("vl_lb_3_1_24m"),
+        "vl_lb_3_1_v2_48m": load_sse_map("vl_lb_3_1_24m"),
+        "vl_distilled_1_1_24m": load_sse_map("vl_orig_1_1"),
+        "vl_native_1_1": load_sse_map("vl_orig_1_1"),
+        "vl_native_2_2": load_sse_map("vl_orig_2_2"),
+    }
+    cot_b1 = {a: sum(ex1[a][bk]["mean_gen_tok"] / sse_by_arm[a][(L, 1)] for bk, L in b5_l1) / 5.0 for a in sse_by_arm}
+    cot_bat = {a: sum(ex1[a][bk]["mean_gen_tok"] / sse_by_arm[a][(L, B)] for bk, L, B in b5_lb) / 5.0 for a in sse_by_arm}
+    v.check_true("cot_b1_line", f"{cot_b1['vl_lb_3_1_24m']:.1f}~s vs.\\ {cot_b1['vl_distilled_1_1_24m']:.1f}~s / {cot_b1['vl_native_1_1']:.1f}~s [3/1~v2: {cot_b1['vl_lb_3_1_v2_48m']:.1f}~s]" in tex, "Matched-L B=1 CoT wall-clock mismatch")
+    v.check_true("cot_bat_line", f"{cot_bat['vl_lb_3_1_24m']:.1f}~s vs.\\ {cot_bat['vl_distilled_1_1_24m']:.1f}~s / {cot_bat['vl_native_1_1']:.1f}~s" in tex and f"({cot_bat['vl_lb_3_1_v2_48m']:.1f}~s)" in tex and f"Original~2/2 ({cot_bat['vl_native_2_2']:.1f}~s)" in tex, "Matched-L batched CoT wall-clock mismatch")
+
+    # 10. Teaser (Fig. 1), Cost-per-solved (Fig. 17), tau2 token overhead (~11-12%), and provenance.json times/params
+    fig1 = _extract_figure_block(tex, "fig:teaser")
+    bc2 = json.loads((RES_DIR / "eval_browsecomp_plus_v2_avg2.json").read_text())["arms"]
+    t2 = json.loads((RES_DIR / "eval_tau2_bench_qwen235b_avg4.json").read_text())["arms"]
+    ag_acc = lambda k: 0.5 * (bc2[k]["avg2_judge_acc_pct"] + t2[k]["avg4_pass_all_pct"])
+    ag_spd = lambda k: ((bc2["vl_orig_4_4_apc"]["mean_llm_s"] / bc2[k]["mean_llm_s"]) * (t2["vl_orig_4_4_apc"]["mean_llm_s"] / t2[k]["mean_llm_s"])) ** 0.5
+    v.check_true("fig1_agents_43", f"{ag_acc('vl_lb_4_3_kv_policy_iex'):.1f}\\% vs.\\ {ag_acc('vl_orig_4_4_apc'):.1f}\\%, ${ag_spd('vl_lb_4_3_kv_policy_iex'):.2f}\\times$" in fig1, "Fig 1b 4/3 mismatch")
+    v.check_true("fig1_agents_42", f"$+{ag_acc('vl_lb_4_2_kv_policy_iex') - ag_acc('vl_orig_2_2_apc'):.1f}$ (${ag_spd('vl_lb_4_2_kv_policy_iex'):.2f}\\times$)" in fig1, "Fig 1b 4/2 mismatch")
+    v.check_true("fig1_agents_41", f"$+{ag_acc('vl_lb_4_1_v8_policy_iex') - ag_acc('vl_orig_1_1_apc'):.1f}$ (${ag_spd('vl_lb_4_1_v8_policy_iex'):.2f}\\times$)" in fig1, "Fig 1b 4/1 mismatch")
+
+    fig17 = _extract_figure_block(tex, "fig:cost_per_solved")
+    cps_bc = lambda k: bc2[k]["mean_llm_s"] / (bc2[k]["avg2_judge_acc_pct"] / 100.0)
+    cps_t2 = lambda k: t2[k]["mean_llm_s"] / (t2[k]["avg4_pass_all_pct"] / 100.0)
+    for tag, tok_s in [
+        ("cps_bc_u", f"({round(cps_bc('vl_orig_1_1_apc'))} vs.\\ {round(cps_bc('vl_orig_2_2_apc'))}~s/solved)"),
+        ("cps_bc_41", f"({round(cps_bc('vl_lb_4_1_v8_policy_iex'))} vs.\\ {round(cps_bc('vl_orig_4_4_apc'))}~s/solved)"),
+        ("cps_bc_42", f"({round(cps_bc('vl_lb_4_2_kv_policy_iex'))}~s/solved)"),
+        ("cps_t2_u", f"{cps_t2('vl_orig_1_1_apc'):.1f} vs.\\ {cps_t2('vl_orig_2_2_apc'):.1f}~s/solved"),
+        ("cps_t2_42", f"{cps_t2('vl_lb_4_2_kv_policy_iex'):.1f}~s/solved"),
+        ("cps_t2_44", f"{cps_t2('vl_orig_4_4_apc'):.1f}~s"),
+        ("cps_t2_42lora", f"{cps_t2('vl_lb_4_2_onpolicy_iex'):.1f}~s/solved"),
+        ("cps_t2_41", f"({cps_t2('vl_lb_4_1_v8_policy_iex'):.1f}~s"),
+    ]:
+        v.check_true(tag, tok_s in fig17, f"Expected {tok_s!r} in fig:cost_per_solved")
+    tok_ratio_vs_22 = (t2["vl_lb_4_1_v8_policy_iex"]["mean_gen_tokens"] / t2["vl_orig_2_2_apc"]["mean_gen_tokens"] - 1.0) * 100.0
+    tok_ratio_vs_42 = (t2["vl_lb_4_1_v8_policy_iex"]["mean_gen_tokens"] / t2["vl_lb_4_2_kv_policy_iex"]["mean_gen_tokens"] - 1.0) * 100.0
+    v.check_true("tau2_n1_tok_overhead", 11.0 <= tok_ratio_vs_22 <= 12.5 and 11.0 <= tok_ratio_vs_42 <= 12.5,
+                 f"got +{tok_ratio_vs_22:.1f}% vs 2/2, +{tok_ratio_vs_42:.1f}% vs 4/2")
+
+    prov_runs = json.loads((RES_DIR / "provenance.json").read_text())["training_runs"]
+    el_42 = prov_runs["vl_lb_4_2_lora64_t4_12m"]["result.json"]["elapsed_sec"]
+    el_43 = prov_runs["vl_lb_4_3_onpolicy_12m"]["result.json"]["elapsed_sec"]
+    el_d22 = prov_runs["vl_distilled_2_2_t4_12m"]["result.json"]["elapsed_sec"]
+    el_d11 = prov_runs["vl_distilled_1_1_24m"]["result.json"]["elapsed_sec"]
+    v.check_true("prov_train_12m_times", f"{el_42/3600:.2f}~h" in tex and f"{el_43/3600:.2f}~h" in tex and f"{el_d22/3600:.2f}~h" in tex and f"${el_d22/el_42:.2f}\\times$" in tex, "Logged 12M training times mismatch")
+    v.check_true("prov_train_d11_min", f"{el_d11/60:.1f}m train" in tex, "Logged Distilled 1/1 training minutes mismatch")
+    for rk, expected_m in (("vl_distilled_2_2_t4_12m", 46.9), ("vl_distilled_1_1_24m", 43.7), ("vl_lb_4_2_lora64_t4_12m", 40.6), ("vl_lb_4_2_onpolicy_24m", 66.8), ("distilled_2_2_v3", 47.4)):
+        tp = prov_runs[rk]["setup.json"]["trainable_parameters"] / 1e6
+        v.eq(f"prov_params:{rk}", round(tp, 1), expected_m)
 
 
 def main() -> None:

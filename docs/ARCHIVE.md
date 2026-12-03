@@ -1,9 +1,9 @@
 # Archive
 
 The Ouro phase finished on 2026-11-19 and the 26.4B sparse-MoE Day-0 vLLM phase (31-arm controlled `5×avg@4` sweep,
-unified official `top_p=1.0` single-turn frontier, 16K–512K MRCR capacity decay, 1×B300 hardware Pareto & `≤80 GiB` H100 check,
+unified official `top_p=1.0` single-turn frontier, 16K–512K MRCR capacity decay, single-GPU hardware Pareto & `≤80 GiB` VRAM check,
 parallel test-time scaling on GPQA `Maj@1..8` & BrowseComp-Plus `SymConf@1..4`, full `BrowseComp-Plus avg@2` [16,600 core eps],
-external `Qwen3-235B` `τ²-bench avg@4` [13,344 eps], and isolated `1×B300` live vLLM hero systems matrix) finished on 2026-12-02. The 8-GPU B300 boxes' tmpfs working
+external `Qwen3-235B` `τ²-bench avg@4` [13,344 eps], and isolated single-GPU live vLLM hero systems matrix) finished on 2026-12-02. The 8-GPU nodes' tmpfs working
 directories (`/dev/shm`) are archived to ModelScope once all results and winning checkpoints are verified. This file
 says what survived, and where.
 
@@ -17,7 +17,7 @@ source tree snapshots from the training boxes are archived as they stood when th
 Everything the paper's numbers are made of: the source, the launcher for every run the paper uses, the Ouro per-item scores
 (`ouro/results/items/`), per-request timings (`ouro/results/e2e/`), Lev outputs (`ouro/results/lev/`), and provenance records
 (`ouro/results/provenance/`), plus the complete 26.4B sparse-MoE official-exact `avg@4` & `avg@1` per-item records and
-isolated single-GPU Day-0 vLLM Blackwell timing logs (`inkling/results/`), all figures, and the LaTeX source.
+isolated single-GPU Day-0 vLLM timing logs (`inkling/results/`), all figures, and the LaTeX source.
 `python ouro/scripts/paper_numbers.py compute` and `python inkling/make_figs.py` recompute every printed value on a CPU,
 and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` redraw every figure. The environment is pinned in
 `environments/ouro/` (`pyproject.toml`, `uv.lock`).

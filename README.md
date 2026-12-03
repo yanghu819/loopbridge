@@ -111,15 +111,15 @@ Evaluated in Thinking Machines' Day-0 vLLM engine under their exact unified unca
 | `TML-d24-varloop` (`@1`) | Orig 1/1 / TF 3/1 | 0 | 74.7 / 72.7 | 39.4 / 40.6 | 20.7 / 19.5 | 20.0 / 14.4 | 48.9 / 56.7 | 29.9 / 30.2 | 40.8 / 40.8 | 2.76× (642 tok/s) |
 | `TML-d24-varloop` (`@4`) | Distilled 1/1 (24M ctrl) | 43.7M | 73.1 | 45.0 | 24.3 | 28.0 | 53.2 | 35.2 | 44.7 | 2.76× |
 | `TML-d24-varloop` (`@4`) | LB 3/1, no KV / 1-pass KV (24M ablations) | 32.8 / 33.6M | **74.1** / 71.7 | 44.4 / 43.7 | 26.7 / 29.6 | 39.1 / **42.9** | 60.2 / **60.6** | 42.0 / **44.4** | 48.9 / 49.7 | 2.76× |
-| `TML-d24-varloop` (`@4`) | **LoopBridge 3/1 (24M ctrl, 3.55× faster train)** | **34.6M** | 73.7 | **45.4** | **31.4\*** | 39.0\* | **60.6\*** | 43.7\* | **50.0\*** | **2.76× (641 tok/s)** |
+| `TML-d24-varloop` (`@4`) | **LoopBridge 3/1 (24M ctrl, 21% fewer params)** | **34.6M** | 73.7 | **45.4** | **31.4\*** | 39.0\* | **60.6\*** | 43.7\* | **50.0\*** | **2.76× (641 tok/s)** |
 | `Inkling-2-Mini` (`@4`) | Original 3/3 (teacher, symmetric 57K cap) | 0 | 84.3 | 78.6 | 50.3 | 58.5 | 65.7 | 58.2 | 67.5 | 1.00× (295 tok/s) |
 | `Inkling-2-Mini` (`@4`) | Distilled 2/2 (24M ctrl) | 47.4M | 81.1 | 65.0 | 17.1 | 39.6 | 57.4 | 38.0 | 52.0 | 1.36× (401 tok/s) |
-| `Inkling-2-Mini` (`@4`) | **LoopBridge 3/2 (24M ctrl, 4.5× faster train)** | **39.9M** | 81.1 | **65.4** | **28.8\*** | **50.7\*** | **62.7\*** | **47.4\*** | **57.7\*** | **1.37× (403 tok/s)** |
+| `Inkling-2-Mini` (`@4`) | **LoopBridge 3/2 (24M ctrl, 16% fewer params)** | **39.9M** | 81.1 | **65.4** | **28.8\*** | **50.7\*** | **62.7\*** | **47.4\*** | **57.7\*** | **1.37× (403 tok/s)** |
 | `Inkling-2-Mini` (`@1`) | TF 3/2 Anchored (93.2% trunc collapse) | 0 | 3.0 | 2.9 | 0.2 | 0.0 | 4.8 | 1.7 | 2.2 | 1.37× |
-| `Inkling-2-Mini` (`@1`) | Orig 2/2 / TF 3/2 Tail / Procrustes 3/2 (GPQA) | 0 / 0.79M‡ | 5.6 / 5.6 / 11.1 | – | – | – | – | – | – | 1.37× |
+| `Inkling-2-Mini` (`@1`) | Orig 2/2 / TF 3/2 Tail / Procrustes 3/2 (GPQA) | 0 / 0 / 0.79M‡ | 5.6 / 5.6 / 11.1 | – | – | – | – | – | – | 1.37× |
 | `Inkling-2-Mini` (`@1`) | **LoopBridge 3/2 v2 (48M hybrid, `r=128`)** | **65.8M** | **82.8** | **66.9** | **29.9** | 49.0 | **63.0** | **47.3** | **58.3** | **1.37× (403 tok/s)** |
 
-<sub><i>(`@4`): 31 archived full 5×avg@4 arms = 133,424 rollouts (24 variable-depth n≥2 arms = 103,296; 3 Inkling-2-Mini arms = 12,912; 4 TML-varloop n=1 control/ablation arms = 17,216); TF 5/2 Anchored = 67.8%. §One single 11.01M (0.042%, 42.0 MiB fp32) 0%-synthetic multi-depth adapter trained 18M tokens (6M/cell) serves 4/3 (73.8%), 4/2 (68.4%), and 3/2 (69.8%, <code>+2.93 [+1.39, +4.46]</code> p=0.0004 and <code>+4.64 [+2.43, +6.91]</code> 3-Long p&lt;1e-4 vs Orig 2/2; <code>+1.79 [+0.42, +3.17]</code> p=0.013 vs 0%-nosynth KV-Only 2/2; <code>+2.34 [+0.60, +4.13]</code> LBv2 p=0.0072 vs Distilled 2/2) without reloading. ‡Non-identity active params out of 4.46M allocated in the 4-slot <code>ParameterDict</code> (2.36M for <code>KV-Only 2/2</code>; 0.79M non-identity [1.31M 1→1 slots] for anchored <code>Procrustes</code>). Matched LoRA twins: 12M <code>r=64 LB 4/2</code> (40.6M, 2.13h) and 24M <code>r=128 LB 4/2</code> (66.8M) tie <code>r=0 LB 4/2 KV</code> (<code>LoRA - KV</code>: <code>-0.03</code> p=0.98 and <code>+0.17</code> p=0.81). 2×2 causal factorial: <code>LB 4/2 KV</code> vs. matched <code>KV-Only 2/2</code> = <code>+2.65 [+1.14, +4.16]</code> 5-Bench (<code>p&lt;1e-3</code>); matched 12M <code>0% nosynth LB 4/2</code> vs. <code>KV-Only 2/2 0% nosynth</code> = directional <code>+0.70 [-0.93, +2.27]</code> (p=0.40; 3-Long <code>+1.90</code> p=0.12), exposing an <code>m × synth</code> interaction (<code>+1.96 pp</code>). †LoopBridge 4/2 KV-Only clears zero vs. Orig 2/2 under both 95% and strict k=3 Holm-Bonferroni 98.33% clustered CIs (<code>+2.78 [+0.82, +4.67]</code> 5-Bench, <code>+4.29 [+1.37, +7.18]</code> 3-Long, <code>+9.54 [+2.91, +16.49]</code> MRCR 512K) plus uncloned 1M LBv2 (<code>+1.99 [+0.25, +3.73]</code>; <code>+3.34 [+0.98, +5.78]</code> on strictly 13-gram-clean N=307). Controlled 24M sweeps at full 5×avg@4 (*95% CI, both <code>p&lt;1e-4</code>): <code>+5.70 [+4.10, +7.34]</code> 5-Bench / <code>+9.36 [+6.95, +11.84]</code> 3-Long on Mini 3/2; <code>+5.31 [+3.53, +7.14]</code> 5-Bench / <code>+8.50 [+5.83, +11.23]</code> 3-Long on VarLoop 3/1 (KV-map ladder: <code>48.9 → 49.7 → 50.0</code> 5-Bench; <code>26.7 → 29.6 → 31.4</code> MRCR, <code>+4.70 [+0.84, +8.53]</code>, p=0.017).</i></sub>
+<sub><i>(`@4`): 31 archived full 5×avg@4 arms = 133,424 rollouts (24 variable-depth n≥2 arms = 103,296; 3 Inkling-2-Mini arms = 12,912; 4 TML-varloop n=1 control/ablation arms = 17,216); TF 5/2 Anchored = 67.8%. §One single 11.01M (0.042%, 42.0 MiB fp32) 0%-synthetic multi-depth adapter trained 18M tokens (6M/cell) serves 4/3 (73.8%), 4/2 (68.4%), and 3/2 (69.8%, <code>+2.93 [+1.39, +4.46]</code> p=0.0004 and <code>+4.64 [+2.43, +6.91]</code> 3-Long p&lt;1e-4 vs Orig 2/2; <code>+1.79 [+0.42, +3.17]</code> p=0.013 vs 0%-nosynth KV-Only 2/2; <code>+2.34 [+0.60, +4.13]</code> LBv2 p=0.0072 vs Distilled 2/2) without reloading. ‡Non-identity active params (2.36M / 4.46M allocated in the 4-slot <code>ParameterDict</code> for <code>KV-Only 2/2</code>; 4.98M in the 6-slot <code>ParameterDict</code> for <code>KV-Only 3/3</code>; 0.79M non-identity [1.31M 1→1 slots] for anchored <code>Procrustes</code>). Matched LoRA twins: 12M <code>r=64 LB 4/2</code> (40.6M, 2.13h) and 24M <code>r=128 LB 4/2</code> (66.8M) tie <code>r=0 LB 4/2 KV</code> (<code>LoRA - KV</code>: <code>-0.03</code> p=0.98 and <code>+0.17</code> p=0.81). 2×2 causal factorial: <code>LB 4/2 KV</code> vs. matched <code>KV-Only 2/2</code> = <code>+2.65 [+1.14, +4.16]</code> 5-Bench (<code>p&lt;1e-3</code>); matched 12M <code>0% nosynth LB 4/2</code> vs. <code>KV-Only 2/2 0% nosynth</code> = directional <code>+0.70 [-0.93, +2.27]</code> (p=0.40; 3-Long <code>+1.90</code> p=0.12), exposing an <code>m × synth</code> interaction (<code>+1.96 pp</code>). †LoopBridge 4/2 KV-Only clears zero vs. Orig 2/2 under both 95% and strict k=3 Holm-Bonferroni 98.33% clustered CIs (<code>+2.78 [+0.82, +4.67]</code> 5-Bench, <code>+4.29 [+1.37, +7.18]</code> 3-Long, <code>+9.54 [+2.91, +16.49]</code> MRCR 512K) plus uncloned 1M LBv2 (<code>+1.99 [+0.25, +3.73]</code>; <code>+3.34 [+0.98, +5.78]</code> on strictly 13-gram-clean N=307). Controlled 24M sweeps at full 5×avg@4 (*95% CI, both <code>p&lt;1e-4</code>): <code>+5.70 [+4.10, +7.34]</code> 5-Bench / <code>+9.36 [+6.95, +11.84]</code> 3-Long on Mini 3/2; <code>+5.31 [+3.53, +7.14]</code> 5-Bench / <code>+8.50 [+5.83, +11.23]</code> 3-Long on VarLoop 3/1 (KV-map ladder: <code>48.9 → 49.7 → 50.0</code> 5-Bench; <code>26.7 → 29.6 → 31.4</code> MRCR, <code>+4.70 [+0.84, +8.53]</code>, p=0.017).</i></sub>
 
 <p align="center">
   <img src="paper/figs/fig_inkling_speed.png" alt="Isolated single-GPU Day-0 vLLM pure decode speedup across 512 to 256K tokens" width="76%">
@@ -145,7 +145,7 @@ In multi-turn chat and tool-use agents, turn *t*−1's shallow-decoded answer *A
 <p align="center">
   <img src="paper/figs/fig_cost_per_solved.png" alt="Total compute per solved agentic task on BrowseComp-Plus and tau2-bench" width="94%">
   <br/>
-  <sub><b>Total compute per solved task (expected LLM-s / solved = mean LLM latency / solve rate, log scale; up &amp; left = higher accuracy at lower total cost).</b> Naive symmetric compression to Original 1/1 triggers a cost <i>U-turn</i>—costing <b>+18%</b> more per solved task than 2/2 on BrowseComp-Plus (155 vs. 132 s) and <b>+30%</b> more on τ²-bench (15.4 vs. 11.9 s)—whereas LoopBridge cuts compute-to-solve vs. Original 4/4 by <b>53%</b> on BrowseComp-Plus (<code>LB 4/1</code>: 100 vs. 212 s; <code>LB 4/2</code>: 118 s, −44%) and <b>37%</b> on τ²-bench (<code>LB 4/2</code>: 11.5 vs. 18.4 s; <code>LB 4/1</code>: 13.8 s, −25%).</sub>
+  <sub><b>Total compute per solved task (expected LLM-s / solved = mean LLM latency / solve rate; up &amp; left = higher accuracy at lower total cost).</b> Naive symmetric compression to Original 1/1 triggers a cost <i>U-turn</i>—costing <b>+18%</b> more per solved task than 2/2 on BrowseComp-Plus (155 vs. 132 s) and <b>+30%</b> more on τ²-bench (15.4 vs. 11.9 s)—whereas LoopBridge cuts compute-to-solve vs. Original 4/4 by <b>53%</b> on BrowseComp-Plus (<code>LB 4/1</code>: 100 vs. 212 s; <code>LB 4/2</code>: 118 s, −44%) and <b>37%</b> on τ²-bench (<code>LB 4/2</code>: 11.5 vs. 18.4 s; <code>LB 4/1</code>: 13.8 s, −25%).</sub>
 </p>
 
 ### Ouro-2.6B (11-Benchmark Average & Batch-1 Serving)
@@ -323,23 +323,24 @@ loopbridge/
 │   └── results/                # Per-item scores (items/), timing (e2e/, throughput-sb4/), lev/, provenance/
 ├── inkling/
 │   ├── model.py                # 26.4B sparse-MoE NoPE global-3 KV maps + decode LoRA + AttnRes adapters
-│   ├── vllm_loopbridge.py      # Zero-overhead Day-0 vLLM Blackwell integration (merged decode LoRA + prefill/multi-turn KV fold)
-│   ├── train_inkling.py        # 8x B300 DDP length-bucketed KL / generalized JSD trainer
+│   ├── vllm_loopbridge.py      # Zero-overhead Day-0 vLLM integration (merged decode LoRA + prefill/multi-turn KV fold)
+│   ├── train_inkling.py        # 8-GPU DDP length-bucketed KL / generalized JSD trainer
 │   ├── prepare_data_v3.py      # Controlled 24M on-policy v3 distillation corpus builder (13-gram decontaminated)
 │   ├── prepare_data_v4_gkd.py  # Hybrid verified SFT + on-policy OPD + 16K-52K v4 corpus builder
 │   ├── prepare_official_exact.py # Official 256K-1M evaluation split builder (GPQA, LCB v6, MRCR, GraphWalks, LBv2)
 │   ├── eval_vllm.py            # Multi-replica Day-0 vLLM official evaluator
 │   ├── bench_vllm_timing.py    # Strictly isolated single-GPU SSE decode & E2E microbenchmark (512..256K)
-│   ├── bench_b300_hero.py      # Isolated 8-GPU 1x B300 live vLLM systems & physical VRAM hero matrix (Policy I-exact)
-│   ├── bench_multiturn_systems.py # Isolated 1x B300 live Policy I-exact vs Policy R crossover grid
+│   ├── bench_b300_hero.py      # Isolated 8-GPU single-GPU-per-arm live vLLM systems & physical VRAM hero matrix (Policy I-exact)
+│   ├── bench_multiturn_systems.py # Isolated single-GPU live Policy I-exact vs Policy R crossover grid
 │   ├── eval_browsecomp_plus.py # Official BrowseComp-Plus avg@2 (N=830x2, 100K-doc BM25 + external Qwen3-32B-FP8 blind judge)
 │   ├── eval_tau2_bench.py      # Official tau2-bench avg@4 (N=278x4, external Qwen3-235B user simulator & judge)
 │   ├── scoring.py              # Exact official benchmark scorers (+ test_scorers.py, test_model.py, test_vllm_parity.py)
-│   ├── verify_paper_numbers.py # Automated zero-tolerance paper-to-repo provenance & table cell verifier (1,336 checks)
+│   ├── audit_dark_memory_and_geometry.py # Reproducible split-half dark-memory CV (N=71/50), KV-map SVD geometry, & overlap audit
+│   ├── verify_paper_numbers.py # Automated zero-tolerance paper-to-repo provenance & table cell verifier (1,424 checks)
 │   ├── make_figs.py            # Recomputes 26.4B & multi-turn paired bootstrap CIs & draws Figures 3, 4, 12–17
 │   ├── scripts/                # Portable launchers (train_flagship_arms, run_official_topp1, run_pareto_frontier_suite, run_gpqa_tts_pareto, browsecomp, tau2, hero)
 │   ├── licenses/               # Third-party attribution notices for vLLM, BrowseComp-Plus, tau2-bench, MRCR/GW, LCB
-│   └── results/                # Official top_p=1.0 align, MRCR decay, 1xB300 hardware Pareto, GPQA TTS, BrowseComp avg@2, Qwen3-235B tau2 avg@4, hero, provenance.json
+│   └── results/                # Official top_p=1.0 align, MRCR decay, hardware Pareto, GPQA TTS, BrowseComp avg@2, Qwen3-235B tau2 avg@4, hero, provenance.json
 ├── paper/
 │   ├── loopbridge.pdf          # Compiled 43-page arXiv preprint (<=8-page ACL main body + Appendices A-P)
 │   ├── latex/                  # Single-source ACL LaTeX & bibliography

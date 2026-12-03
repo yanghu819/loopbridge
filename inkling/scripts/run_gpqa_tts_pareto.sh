@@ -65,10 +65,12 @@ for name, pref in [("gpqa_diamond_low", pref_low), ("gpqa_diamond_medium", pref_
             f.write(json.dumps(nr) + "\n")
     print(f"Wrote {out_p} ({len(rows)} rows)")
 
-# Symlink gpqa_diamond_high.jsonl for convenience
+# Symlink gpqa_diamond_high.jsonl for convenience (resolve absolute path so relative DATA_ORIG works)
 hi_link = os.path.join(out_dir, "gpqa_diamond_high.jsonl")
-if not os.path.exists(hi_link):
-    os.symlink(src_path, hi_link)
+src_abs = os.path.abspath(src_path)
+if os.path.lexists(hi_link):
+    os.unlink(hi_link)
+os.symlink(src_abs, hi_link)
 PYEOF
 
 SERVER_PIDS=()

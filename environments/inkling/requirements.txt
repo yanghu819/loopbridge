@@ -1,5 +1,5 @@
 # Core dependencies for 26.4B Inkling-2-Mini & VarLoop LoopBridge training, serving, evaluation & verification.
-# Serving requires Thinking Machines' Day-0 Blackwell vLLM runtime (`vllm.models.inkling2`, Python 3.12, PyTorch 2.5+ CUDA 12.x/13.0)
+# Serving requires Thinking Machines' Day-0 vLLM runtime (`vllm.models.inkling2`, Python 3.12, PyTorch 2.5+ CUDA 12.x/13.0)
 # and an Inkling-2-capable `transformers` release (`transformers.models.inkling2_loop`, e.g. transformers>=5.24).
 torch>=2.5.0
 transformers>=5.24.0

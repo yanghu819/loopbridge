@@ -227,32 +227,6 @@ def mrcr_score(response: str, answer: str, random_string_to_prepend: str) -> flo
     return float(SequenceMatcher(None, resp, ans).ratio())
 
 
-def extract_inkling_tool_calls(raw_text: str) -> list[tuple[str, dict]]:
-    """Parse native Inkling-2-Mini tool invocations from raw model output (with special tokens)."""
-    calls: list[tuple[str, dict]] = []
-    # Pattern: <|message_model|>tool_name<|content_invoke_tool_json|>{"name":...,"args":{...}}<|end_message|>
-    pat = re.compile(
-        r"<\|content_invoke_tool_json\|>\s*(\{.*?\})\s*(?:<\|end_message\|>|<\|content_model_end_sampling\|>|$)",
-        re.S,
-    )
-    for m in pat.finditer(raw_text):
-        blob = m.group(1).strip()
-        try:
-            obj = json.loads(blob)
-        except Exception:
-            continue
-        if isinstance(obj, dict) and isinstance(obj.get("name"), str):
-            args = obj.get("args", obj.get("arguments", {}))
-            if isinstance(args, str):
-                try:
-                    args = json.loads(args)
-                except Exception:
-                    args = {}
-            if isinstance(args, dict):
-                calls.append((obj["name"], args))
-    return calls
-
-
 def extract_python_code(text: str) -> str:
     # Prefer explicitly tagged Python blocks so trailing untagged Sample Output fences cannot hijack code extraction
     tagged = re.findall(r"```(?:python3?|py)\s*\n(.*?)```", text, re.S | re.I)

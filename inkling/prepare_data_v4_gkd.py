@@ -993,23 +993,23 @@ def cmd_build(args) -> None:
         else:
             p_str, rep = spec, 1
         src = Path(p_str)
-        src_rows = [json.loads(l) for l in src.open() if l.strip()]
+        with src.open() as fh:
+            src_rows = [json.loads(l) for l in fh if l.strip()]
         for r in src_rows:
             p_ids = r["prefix_ids"]
             s_ids = r["suffix_ids"]
             if len(p_ids) < 16 or len(s_ids) < 24:
                 continue
-            # Keep complete natural EOS without chopping answers (B300 288GB handles 52K+2560 and short+4096 cleanly)
+            # Keep complete natural EOS without chopping answers (handles 52K+2560 and short+4096 cleanly)
             if len(p_ids) > 15000 and len(s_ids) > 2560:
                 s_ids = s_ids[:2560]
             elif len(s_ids) > 4096:
                 s_ids = s_ids[:4096]
-            # Fast 13-gram audit on newly generated ultralong prompts (v3 prompts already audited, check anyway)
-            if r.get("pillar", "").startswith("ultralong_"):
-                tail_txt = tok.decode(p_ids[-1024:], skip_special_tokens=True)
-                if _has_13gram_overlap(tail_txt, forbidden):
-                    leaks += 1
-                    continue
+            # Full-prompt 13-gram decontamination audit across newly built rows
+            full_txt = tok.decode(p_ids, skip_special_tokens=True)
+            if _has_13gram_overlap(full_txt, forbidden):
+                leaks += 1
+                continue
             for copy_idx in range(rep):
                 rid = r["id"] if copy_idx == 0 else f"{r['id']}#c{copy_idx}"
                 if rid in seen_ids:
@@ -1027,6 +1027,8 @@ def cmd_build(args) -> None:
                 )
 
     assert leaks == 0, f"Detected {leaks} 13-gram eval leaks!"
+    if not rows:
+        raise ValueError("No valid training rows collected in cmd_build; check --sources paths and filters.")
     rng = random.Random(args.seed)
     rng.shuffle(rows)
 

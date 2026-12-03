@@ -130,28 +130,28 @@ def draw(theme):
         ax1, mt_ceil, mt_nat, mt_lb,
         title="(b) 26.4B Agents (n ≤ 3, 2-Bench)",
         xlabel="Agent wall speedup vs. 4/4 (×)", ylabel="2-bench avg (%)",
-        xlim=(1.18, 2.30), ylim=(34.0, 72.5),
+        xlim=(1.16, 2.34), ylim=(34.0, 75.5),
         xticks=[1.2, 1.5, 1.8, 2.1], yticks=[40, 50, 60, 70],
         nat_offs={"3/3": (0, -11.5, "center"), "2/2": (-6, -11.5, "center"), "1/1": (-8, -1.5, "right")},
     )
-    ax1.text(2.28, mt_ceil - 1.3, f"4/4 ceiling: {mt_ceil:.1f}%",
-             fontsize=6.5, color=c["nat"], fontweight="bold", ha="right", va="top")
+    ax1.text(2.32, mt_ceil + 0.7, f"4/4 ceiling: {mt_ceil:.1f}%",
+             fontsize=6.3, color=c["nat"], fontweight="bold", ha="right", va="bottom")
     ax1.annotate("", xy=(mt_lb[1][0], mt_lb[1][1] - 1.1), xytext=(mt_nat[1][0], mt_nat[1][1] + 1.1),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.05, mutation_scale=8.0), zorder=4)
     ax1.annotate("", xy=(mt_lb[2][0], mt_lb[2][1] - 1.3), xytext=(mt_nat[2][0], mt_nat[2][1] + 1.3),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.05, mutation_scale=8.0), zorder=4)
     ax1.annotate(
         f"4/3 (r=0): {mt_lb[0][1]:.1f}%\n(≈4/4, {mt_lb[0][0]:.2f}×)",
-        (mt_lb[0][0], mt_lb[0][1]), xytext=(-4, 13), textcoords="offset points",
-        fontsize=6.7, color=c["ours"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.22),
+        (mt_lb[0][0], mt_lb[0][1]), xytext=(-12, 15), textcoords="offset points",
+        fontsize=6.5, color=c["ours"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.20),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
     ax1.annotate(
         f"4/2 (r=0): {mt_lb[1][1]:.1f}%\n(+{mt_lb[1][1] - mt_nat[1][1]:.1f}, {mt_lb[1][0]:.2f}×)",
-        (mt_lb[1][0], mt_lb[1][1]), xytext=(16, 16), textcoords="offset points",
-        fontsize=6.7, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.22),
+        (mt_lb[1][0], mt_lb[1][1]), xytext=(30, 27), textcoords="offset points",
+        fontsize=6.5, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.20),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
     ax1.annotate(

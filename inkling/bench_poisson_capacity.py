@@ -52,17 +52,32 @@ async def _stream_req(
     ts: list[float] = []
     async with session.post(url, json=payload) as resp:
         resp.raise_for_status()
-        async for raw_line in resp.content:
-            line = raw_line.decode("utf-8", errors="ignore").strip()
-            if not line.startswith("data:"):
-                continue
-            body = line[5:].strip()
-            if body == "[DONE]":
+        buf = b""
+        done = False
+        async for chunk in resp.content.iter_any():
+            buf += chunk
+            while b"\n" in buf:
+                raw_line, buf = buf.split(b"\n", 1)
+                line = raw_line.decode("utf-8", errors="ignore").strip()
+                if not line.startswith("data:"):
+                    continue
+                body = line[5:].strip()
+                if body == "[DONE]":
+                    done = True
+                    break
+                try:
+                    ev = json.loads(body)
+                except json.JSONDecodeError:
+                    continue
+                choices = ev.get("choices") or []
+                if not choices or not choices[0].get("text"):
+                    continue
+                now = perf_counter()
+                if t_first is None:
+                    t_first = now
+                ts.append(now)
+            if done:
                 break
-            now = perf_counter()
-            if t_first is None:
-                t_first = now
-            ts.append(now)
     t_end = perf_counter()
     if t_first is None:
         t_first = t_end

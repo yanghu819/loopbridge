@@ -693,17 +693,28 @@ def _grade_file(
         from transformers import AutoTokenizer
         tok = AutoTokenizer.from_pretrained(judge_model)
 
-    rows = [json.loads(l) for l in jsonl_path.open() if l.strip()]
+    rows_by_id: dict[str, dict] = {}
+    with jsonl_path.open() as fh:
+        for lno, l in enumerate(fh, 1):
+            if not l.strip():
+                continue
+            try:
+                r = json.loads(l)
+                rows_by_id[str(r["query_id"])] = r
+            except (json.JSONDecodeError, KeyError):
+                print(f"[warn] Skipping malformed JSONL line {lno} in {jsonl_path}", flush=True)
+    rows = list(rows_by_id.values())
     out_p = jsonl_path.parent / "browsecomp_plus_graded.jsonl"
     done: dict[str, dict] = {}
     if out_p.exists():
-        for lno, l in enumerate(out_p.open(), 1):
-            if l.strip():
-                try:
-                    r = json.loads(l)
-                    done[str(r["query_id"])] = r
-                except json.JSONDecodeError:
-                    print(f"[warn] Skipping truncated JSONL line {lno} in {out_p}", flush=True)
+        with out_p.open() as fh:
+            for lno, l in enumerate(fh, 1):
+                if l.strip():
+                    try:
+                        r = json.loads(l)
+                        done[str(r["query_id"])] = r
+                    except (json.JSONDecodeError, KeyError):
+                        print(f"[warn] Skipping truncated JSONL line {lno} in {out_p}", flush=True)
 
     todo = [(i, r) for i, r in enumerate(rows) if str(r["query_id"]) not in done]
 
@@ -831,18 +842,26 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     out_jsonl = out_dir / "browsecomp_plus.jsonl"
 
-    done_ids: set[str] = set()
-    all_rows: list[dict] = []
+    done_by_id: dict[str, dict] = {}
+    had_corrupt_or_dup = False
     if out_jsonl.exists():
         with out_jsonl.open() as fh:
             for l in fh:
-                if l.strip():
-                    try:
-                        r = json.loads(l)
-                    except json.JSONDecodeError:
-                        continue
-                    done_ids.add(str(r["query_id"]))
-                    all_rows.append(r)
+                if not l.strip():
+                    continue
+                try:
+                    r = json.loads(l)
+                    qid = str(r["query_id"])
+                except (json.JSONDecodeError, KeyError):
+                    had_corrupt_or_dup = True
+                    continue
+                if qid in done_by_id:
+                    had_corrupt_or_dup = True
+                done_by_id[qid] = r
+        if had_corrupt_or_dup:
+            out_jsonl.write_text("".join(json.dumps(r) + "\n" for r in done_by_id.values()))
+    done_ids = set(done_by_id.keys())
+    all_rows: list[dict] = list(done_by_id.values())
 
     todo = [(i, q) for i, q in enumerate(queries) if str(q["query_id"]) not in done_ids]
     total = len(queries)

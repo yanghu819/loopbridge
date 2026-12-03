@@ -32,12 +32,15 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import http.client
 import json
 from pathlib import Path
 import re
 import sys
 import threading
+import time
 from time import perf_counter
+import urllib.error
 import urllib.request
 import uuid
 
@@ -94,8 +97,20 @@ def _post_completion(
         method="POST",
     )
     t0 = perf_counter()
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
+    body = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code < 500 or attempt == 2:
+                raise
+            time.sleep(1.5 * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError, http.client.HTTPException, OSError):
+            if attempt == 2:
+                raise
+            time.sleep(1.5 * (attempt + 1))
     wall_s = perf_counter() - t0
     choice = body["choices"][0]
     raw_text = choice.get("text", "")
@@ -141,8 +156,20 @@ def _post_chat_completion(
         method="POST",
     )
     t0 = perf_counter()
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
+    body = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code < 500 or attempt == 2:
+                raise
+            time.sleep(1.5 * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError, http.client.HTTPException, OSError):
+            if attempt == 2:
+                raise
+            time.sleep(1.5 * (attempt + 1))
     wall_s = perf_counter() - t0
     choice = body["choices"][0]
     msg = choice.get("message") or {}
@@ -973,8 +1000,8 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     out_jsonl = out_dir / "tau2_bench.jsonl"
 
-    done_ids: set[str] = set()
-    existing_rows: list[dict] = []
+    done_by_id: dict[str, dict] = {}
+    had_corrupt_or_dup = False
     if out_jsonl.exists():
         with out_jsonl.open() as fh:
             for line in fh:
@@ -983,10 +1010,17 @@ def main() -> None:
                     continue
                 try:
                     r = json.loads(line)
-                except json.JSONDecodeError:
+                    rid = str(r["id"])
+                except (json.JSONDecodeError, KeyError):
+                    had_corrupt_or_dup = True
                     continue
-                done_ids.add(r["id"])
-                existing_rows.append(r)
+                if rid in done_by_id:
+                    had_corrupt_or_dup = True
+                done_by_id[rid] = r
+        if had_corrupt_or_dup:
+            out_jsonl.write_text("".join(json.dumps(r) + "\n" for r in done_by_id.values()))
+    done_ids = set(done_by_id.keys())
+    existing_rows: list[dict] = list(done_by_id.values())
 
     work: list[tuple[str, object, int]] = []
     gidx = 0

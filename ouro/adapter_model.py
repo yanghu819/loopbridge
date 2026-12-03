@@ -32,13 +32,13 @@ def backbone(model, ids, cache, steps, attention_mask=None):
 
 
 class ReaderLoRA(nn.Module):
-    """Rank-r, alpha-r (scale 1), zero-dropout residual on a frozen reader projection; r = 16 unless env OURO_LORA_RANK
-    is set (rank ablation; set it identically for training and evaluation)."""
+    """Rank-r, alpha-r (scale 1), zero-dropout residual on a frozen reader projection; r = 16 unless rank or env
+    OURO_LORA_RANK is set (rank ablation; checkpoint metadata restores rank automatically at evaluation)."""
 
-    def __init__(self, base):
+    def __init__(self, base, rank=None):
         super().__init__()
         self.base = base
-        r = int(os.environ.get("OURO_LORA_RANK", "16"))
+        r = int(os.environ.get("OURO_LORA_RANK", "16")) if rank is None else int(rank)
         self.lora_a = nn.Parameter(torch.empty(r, base.in_features, device=base.weight.device))
         self.lora_b = nn.Parameter(torch.zeros(base.out_features, r, device=base.weight.device))
         nn.init.kaiming_uniform_(self.lora_a, a=5**0.5)
@@ -53,8 +53,8 @@ class PrefillLoRA(ReaderLoRA):
     """ReaderLoRA on a writer (prefill) projection that is active only while state["on"] (the student's prefill);
     the teacher pass (native 4/4) runs the same writer with it off."""
 
-    def __init__(self, base, state):
-        super().__init__(base)
+    def __init__(self, base, state, rank=None):
+        super().__init__(base, rank=rank)
         self.state = state
 
     def forward(self, x):
@@ -322,10 +322,12 @@ class AdapterSystem(nn.Module):
     adapter outputs or reader LoRA. Teacher answer-history KV stays private.
     """
 
-    def __init__(self, writer, reader, arm, full_ft=False, prefill_lora=False):
+    def __init__(self, writer, reader, arm, full_ft=False, prefill_lora=False, freeze_maps=False, lora_rank=None):
         super().__init__()
         self.full_ft = full_ft
         self.prefill_lora = prefill_lora
+        self.freeze_maps = freeze_maps
+        self.lora_rank = int(os.environ.get("OURO_LORA_RANK", "16")) if lora_rank is None else int(lora_rank)
         self.writer = writer.eval().requires_grad_(False)
         self.reader = reader.eval().requires_grad_(False)
         self.arm = arm
@@ -346,6 +348,10 @@ class AdapterSystem(nn.Module):
             self.prefill_steps = {"A": 4, "B": 4, "C": 1, "D": 2, "E": 1, "F": 4, "G": 4, "H": 3, "I": 4, "J": 2, "K": 3, "L": 3, "U": 4}[arm]
             self.decode_steps = {"D": 2, "G": 2, "H": 3, "I": 3, "L": 2}.get(arm, 1)
             self.adapter = None if arm in ("D", "E", "H") else PrefixAdapter(writer.config, next(writer.parameters()).device)
+        if freeze_maps:
+            if getattr(self, "loop_adapter", None) is None:
+                raise ValueError(f"freeze_maps=True requires an arm with loop_adapter (got arm={arm!r})")
+            self.loop_adapter.requires_grad_(False)
         if full_ft:
             # OverFill-style: the whole decode-side model is trained (no LoRA).
             self.reader.requires_grad_(True)
@@ -353,12 +359,12 @@ class AdapterSystem(nn.Module):
         elif arm in ("B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "U", "V", "S", "T", "M", "O", "P", "a") or arm[0] in "XZYQ":
             for layer in self.reader.model.layers:
                 for name in ("q_proj", "k_proj", "v_proj", "o_proj"):
-                    setattr(layer.self_attn, name, ReaderLoRA(getattr(layer.self_attn, name)))
+                    setattr(layer.self_attn, name, ReaderLoRA(getattr(layer.self_attn, name), rank=self.lora_rank))
         self.prefill_state = {"on": False}
         if prefill_lora:  # trainable prefill: LoRA on the writer's attention, on for the student's prefill only
             for layer in self.writer.model.layers:
                 for name in ("q_proj", "k_proj", "v_proj", "o_proj"):
-                    setattr(layer.self_attn, name, PrefillLoRA(getattr(layer.self_attn, name), self.prefill_state))
+                    setattr(layer.self_attn, name, PrefillLoRA(getattr(layer.self_attn, name), self.prefill_state, rank=self.lora_rank))
         self.capture_enabled = False
         self.raw_keys = [None] * writer.config.num_hidden_layers
         for index, layer in enumerate(writer.model.layers):  # after any wrapping, so the captured keys include the LoRA
@@ -478,7 +484,12 @@ class AdapterSystem(nn.Module):
     def load_trainable_state(self, state):
         parameters = dict(self.named_parameters())
         expected = {name for name, parameter in parameters.items() if parameter.requires_grad}
-        if set(state) != expected:
+        allowed = {frozenset(expected)}
+        if self.freeze_maps and getattr(self, "loop_adapter", None) is not None:
+            # Backward compatibility: pre-freeze checkpoints saved zero-init loop_adapter.* alongside LoRA params.
+            frozen_maps = {f"loop_adapter.{name}" for name, _ in self.loop_adapter.named_parameters()}
+            allowed.add(frozenset(expected | frozen_maps))
+        if frozenset(state) not in allowed:
             raise ValueError("Checkpoint trainable parameter names do not match its declared arm.")
         with torch.no_grad():
             for name, value in state.items():
@@ -561,11 +572,27 @@ def load_adapter_runner(model_path, checkpoint, device="cuda", dtype=torch.bfloa
     saved = torch.load(Path(checkpoint), map_location="cpu", weights_only=False)
     writer = load_model(model_path, device=device, dtype=dtype, attention=attention)
     reader = load_model(model_path, device=device, dtype=dtype, attention=attention)
-    system = AdapterSystem(writer, reader, saved["arm"], full_ft=saved.get("full_ft", False),
-                           prefill_lora=saved.get("prefill_lora", False))
+    freeze_maps = saved.get("freeze_maps")
+    if freeze_maps is None:
+        freeze_maps = bool((saved.get("args") or {}).get("freeze_maps", False))
+    lora_rank = saved.get("lora_rank")
+    if lora_rank is None:
+        for name, tensor in saved["trainable_state"].items():
+            if name.endswith(".lora_a"):
+                lora_rank = int(tensor.shape[0])
+                break
+    system = AdapterSystem(
+        writer,
+        reader,
+        saved["arm"],
+        full_ft=saved.get("full_ft", False),
+        prefill_lora=saved.get("prefill_lora", False),
+        freeze_maps=freeze_maps,
+        lora_rank=lora_rank,
+    )
     system.load_trainable_state(saved["trainable_state"])
     runner = AdapterRunner(system)
     runner.checkpoint_metadata = {
-        key: saved.get(key) for key in ("arm", "full_ft", "model_revision", "optimizer_steps", "kl_tokens", "next_sample", "cumulative", "saved_at")
+        key: saved.get(key) for key in ("arm", "full_ft", "freeze_maps", "lora_rank", "model_revision", "optimizer_steps", "kl_tokens", "next_sample", "cumulative", "saved_at")
     }
     return runner

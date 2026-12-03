@@ -25,7 +25,7 @@ import re
 import numpy as np
 
 
-_CONF_RE = re.compile(r"Confidence\s*:\s*(\d{1,3})\s*%?", re.IGNORECASE)
+_CONF_RE = re.compile(r"\*{0,2}Confidence\*{0,2}\s*:\s*\*{0,2}(\d{1,3})\s*%?\*{0,2}", re.IGNORECASE)
 
 
 def _extract_conf(row: dict) -> float:

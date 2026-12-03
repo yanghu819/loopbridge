@@ -49,7 +49,13 @@ class AdapterDataset:
         source, item, effective = map(int, self.samples[index])
         if source == 0:
             start = item * WINDOW_TOKENS
-            prefix = self.fineweb[start + PREFIX_TOKENS - self.prefix_tokens : start + PREFIX_TOKENS].tolist()
+            prefix_start = start + PREFIX_TOKENS - self.prefix_tokens
+            if prefix_start < 0:
+                raise ValueError(
+                    f"FineWeb item {item} starts at token {start}; prefix_tokens_override={self.prefix_tokens} "
+                    f"requires start + {PREFIX_TOKENS} >= {self.prefix_tokens}"
+                )
+            prefix = self.fineweb[prefix_start : start + PREFIX_TOKENS].tolist()
             suffix = self.fineweb[start + PREFIX_TOKENS : start + WINDOW_TOKENS].tolist()
             name = "fineweb"
         else:

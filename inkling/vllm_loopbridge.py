@@ -308,7 +308,9 @@ def _fold_request_kv_maps(
             continue
         blk, off = bo
         # Belt-and-suspenders block-alignment guard: never mutate any shared APC prefix block
-        s0 = ((int(start_pos) + block_size - 1) // block_size) * block_size if start_pos > 0 else 0
+        # in place; when writing to private shadow buffers (`inc_exact`), preserve exact start_pos
+        # so unaligned preemption-resume recomputed tokens are not skipped.
+        s0 = ((int(start_pos) + block_size - 1) // block_size) * block_size if (start_pos > 0 and not write_to_shadow) else int(start_pos)
         if s0 >= prompt_len:
             continue
         paired_passes = _aligned_pass_indices(m, n, pass_pairing)
@@ -370,7 +372,7 @@ def _fold_request_kv_maps(
         if bo is None:
             continue
         blk, off = bo
-        s0 = ((int(start_pos) + block_size - 1) // block_size) * block_size if start_pos > 0 else 0
+        s0 = ((int(start_pos) + block_size - 1) // block_size) * block_size if (start_pos > 0 and not write_to_shadow) else int(start_pos)
         if s0 >= prompt_len:
             continue
         chunk_sz = 32768
@@ -1149,7 +1151,7 @@ def main() -> None:
         "pass_pairing": args.pass_pairing,
         "multi_turn_policy": args.multi_turn_policy,
     }
-    cfg_file = Path(tempfile.gettempdir()) / f"lb_vllm_{args.mode}_{args.m}_{args.n}_{args.multi_turn_policy}_{args.port}.json"
+    cfg_file = Path(tempfile.gettempdir()) / f"lb_vllm_{os.getuid()}_{os.getpid()}_{args.mode}_{args.m}_{args.n}_{args.multi_turn_policy}_{args.port}.json"
     cfg_file.write_text(json.dumps(cfg, indent=2) + "\n")
 
     hook_dir = ensure_sitecustomize_bootstrap(repo_root)

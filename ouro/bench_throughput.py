@@ -40,8 +40,10 @@ def make(condition, model_path, checkpoint, merge=False):
             if sb[1] == "a":  # a<p><d>sb / a<p>x<d>sb: aligned, one static prompt bank per decode loop
                 return AlignedRunner(runner.system, p, d)
             return SingleBankRunner(runner.system, p, d)  # S<p><d>sb / O<p><d>sb
-        if len(condition) == 3 and condition[0] in "UVSWT":  # universal connector at cell (p, d), materialised banks
-            runner.system.prefill_steps, runner.system.decode_steps = int(condition[1]), int(condition[2])
+        deep = re.fullmatch(r"([UVSWTMOPa])(\d+)x(\d+)", condition)
+        if deep or (len(condition) == 3 and condition[0] in "UVSWTMOPa"):  # universal connector at cell (p, d), materialised banks
+            p, d = (int(deep[2]), int(deep[3])) if deep else (int(condition[1]), int(condition[2]))
+            runner.system.prefill_steps, runner.system.decode_steps = p, d
             return runner
         raise ValueError(f"Unsupported checkpoint timing condition: {condition!r}")
     if condition.endswith("sc"):  # native<d>sc: preallocated contiguous per-loop cache, one SDPA call (strongest native)
@@ -92,17 +94,28 @@ def main():
                         merged, last = None, None
                         for i in range(batch):
                             last, c = runner.prefill(ids[i:i + 1])
-                            banks = [b for b in ("key_cache", "value_cache", "prompt_keys", "prompt_values") if hasattr(c, b)]
+                            banks = [b for b in ("key_cache", "value_cache", "prompt_keys", "prompt_values", "hist_k", "hist_v") if hasattr(c, b)]
                             if merged is None:
                                 merged = c
                                 for bank in banks:
                                     setattr(merged, bank, [None if t is None else t.new_empty((batch, *t.shape[1:])).index_copy_(0, torch.tensor([0], device=t.device), t)
                                                            for t in c.__dict__[bank]])
+                                if getattr(c, "shallow", None) is not None:
+                                    merged.shallow = tuple(
+                                        [None if t is None else t.new_empty((batch, *t.shape[1:])).index_copy_(0, torch.tensor([0], device=t.device), t)
+                                         for t in side]
+                                        for side in c.shallow
+                                    )
                             else:
                                 for bank in banks:
                                     for full, t in zip(merged.__dict__[bank], c.__dict__[bank]):
                                         if full is not None:
                                             full[i:i + 1].copy_(t)
+                                if getattr(merged, "shallow", None) is not None:
+                                    for m_side, c_side in zip(merged.shallow, c.shallow):
+                                        for full, t in zip(m_side, c_side):
+                                            if full is not None:
+                                                full[i:i + 1].copy_(t)
                             del c
                             torch.cuda.empty_cache()
                         if hasattr(merged, "delta_keys"):  # prompt deltas are only read on the first cache fill

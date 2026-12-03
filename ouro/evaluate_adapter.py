@@ -48,15 +48,17 @@ class RawRunner:
         self.time_adapter, self.last_adapter_seconds = False, 0.0
 
     def decode_cache(self, cache, depth):
-        """Last-loop mode: every decode loop reads prefill loop p. Aligned mode (ali<p><d>, p >= d): decode loop k
-        reads prefill loop p - d + k through its own per-loop cache, so ali<n><n> is exactly native n/n."""
+        """Last-loop mode: every decode loop reads prefill loop p. Aligned mode (ali<p><d>): decode loop k
+        reads prefill loop clip(p - d + k, 0, p - 1) through its own per-loop cache, so ali<n><n> is exactly native n/n."""
         from ouro.model import LastLoopCache, NativeCache
         if not self.aligned:
             return LastLoopCache(cache, depth, self.p, self.d)
         out = NativeCache(self.d * depth)
-        lo = (self.p - self.d) * depth
-        out.key_cache, out.value_cache = cache.key_cache[lo:lo + self.d * depth], cache.value_cache[lo:lo + self.d * depth]
-        out._seen_tokens = cache.get_seq_length(lo)
+        for k in range(self.d):
+            lo = min(max(self.p - self.d + k, 0), self.p - 1) * depth
+            out.key_cache.extend(cache.key_cache[lo:lo + depth])
+            out.value_cache.extend(cache.value_cache[lo:lo + depth])
+        out._seen_tokens = cache.get_seq_length(0)
         return out
 
     @torch.inference_mode()

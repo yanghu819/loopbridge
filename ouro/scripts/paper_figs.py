@@ -16,11 +16,9 @@ import numpy as np  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]                 # ouro/
 OUT = ROOT.parent / "paper" / "figs"                       # paper/figs at the repository root
-# One meaning per color across the paper (palette checked for colour-blind separation with the dataviz validator):
-# methods: Ours/LoopBridge orange (squares), Distilled blue (triangles), Original grey (circles); decode depth inside
-# one method (Figure 10): n = 1 violet, n = 2 green. Filled markers: one decode loop; hollow: two.
+# One meaning per color across the paper (palette checked for colour-blind separation):
+# methods: Ours/LoopBridge orange (squares), Distilled blue (triangles), Original grey (circles).
 OURS, OURS_DARK, DIST = "#EB6834", "#C84314", "#2A78D6"
-N1, N2 = "#6250D6", "#008300"
 NAT, NAT_LIGHT, INK, GRID = "#4D4D4D", "#9A9A9A", "#1A1A1A", "#E6E6E6"
 plt.rcParams.update({
     "font.size": 8, "font.family": "DejaVu Sans", "axes.labelsize": 9, "xtick.labelsize": 8, "ytick.labelsize": 8, "axes.spines.top": False, "axes.spines.right": False,
@@ -243,28 +241,28 @@ def fig_tps_teaser():
         title="(b) 26.4B Agents (n ≤ 3, 2-Bench)",
         xlabel="Agent wall speedup vs. 4/4 (×)",
         ylabel="2-bench avg (%)",
-        xlim=(1.18, 2.30), ylim=(34.0, 72.5),
+        xlim=(1.16, 2.34), ylim=(34.0, 75.5),
         xticks=[1.2, 1.5, 1.8, 2.1], yticks=[40, 50, 60, 70],
         nat_offs={"3/3": (0, -10.0, "center"), "2/2": (-6, -10.0, "center"), "1/1": (-7, -1.5, "right")},
     )
-    ax1.text(2.28, mt_ceil - 1.3, f"4/4 ceiling: {mt_ceil:.1f}%",
-             fontsize=5.3, color=NAT, fontweight="bold", ha="right", va="top")
+    ax1.text(2.32, mt_ceil + 0.7, f"4/4 ceiling: {mt_ceil:.1f}%",
+             fontsize=5.2, color=NAT, fontweight="bold", ha="right", va="bottom")
     ax1.annotate("", xy=(mt_lb[1][0], mt_lb[1][1] - 1.1), xytext=(mt_nat[1][0], mt_nat[1][1] + 1.1),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
     ax1.annotate("", xy=(mt_lb[2][0], mt_lb[2][1] - 1.3), xytext=(mt_nat[2][0], mt_nat[2][1] + 1.3),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
     ax1.annotate(
         f"4/3 (r=0): {mt_lb[0][1]:.1f}%\n(≈4/4, {mt_lb[0][0]:.2f}×)",
-        (mt_lb[0][0], mt_lb[0][1]), xytext=(-4, 11), textcoords="offset points",
-        fontsize=5.5, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.08,
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.16),
+        (mt_lb[0][0], mt_lb[0][1]), xytext=(-12, 13), textcoords="offset points",
+        fontsize=5.35, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.08,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.14),
         arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
     )
     ax1.annotate(
         f"4/2 (r=0): {mt_lb[1][1]:.1f}%\n(+{mt_lb[1][1] - mt_nat[1][1]:.1f}, {mt_lb[1][0]:.2f}×)",
-        (mt_lb[1][0], mt_lb[1][1]), xytext=(14, 14), textcoords="offset points",
-        fontsize=5.5, color=OURS, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.16),
+        (mt_lb[1][0], mt_lb[1][1]), xytext=(26, 24), textcoords="offset points",
+        fontsize=5.35, color=OURS, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.14),
         arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
     )
     ax1.annotate(
@@ -323,10 +321,13 @@ def fig0():
     dense RoPE (Ouro) and 26.4B sparse-MoE NoPE (Inkling-2)."""
     from matplotlib.patches import FancyBboxPatch, Rectangle
 
-    # Measured mean prefill share on batch-1 CoT tasks (Original 1/1)
+    # Measured mean prefill share on batch-1 CoT tasks (Original 1/1 and LoopBridge 4/1)
     trows = [r for t in TIMED if (r := _time(t, "native1st")) is not None]
     p_mean = float(np.mean([r["prefill_share"] for r in trows])) if trows else 1.6
     p_max = float(max(r["prefill_share"] for r in trows)) if trows else 2.6
+    lb_rows = [r for t in TIMED if (r := _time(t, "a4x1pm")) is not None]
+    lb_mean = float(np.mean([r["prefill_share"] for r in lb_rows])) if lb_rows else 2.3
+    lb_max = float(max(r["prefill_share"] for r in lb_rows)) if lb_rows else 4.7
 
     fig, ax = plt.subplots(figsize=(6.9, 2.90))
     ax.set_xlim(0, 150)
@@ -336,7 +337,7 @@ def fig0():
     GREY = "#F2F2F2"
 
     # --- Top motivation strip: Why untie? Batch-1 short-prompt CoT wall-time split ---
-    ax.text(1.0, 45.4, "Why untie?  Batch-1 short-prompt CoT wall time (4 Ouro tasks, Orig 1/1; LB 4/1 ≤4.7% mean):", ha="left", va="center", fontsize=6.35, color=INK, fontweight="bold")
+    ax.text(1.0, 45.4, f"Why untie?  Batch-1 short-prompt CoT wall time (4 Ouro tasks, Orig 1/1; LB 4/1 ≤{lb_max:.1f}% max, {lb_mean:.1f}% mean):", ha="left", va="center", fontsize=6.15, color=INK, fontweight="bold")
     bar_x, bar_y, bar_w, bar_h = 1.0, 40.3, 147.5, 3.3
     p_w = max(2.8, bar_w * (p_mean / 100.0))
     ax.add_patch(Rectangle((bar_x, bar_y), p_w, bar_h, fc=OURS, ec=OURS, lw=0.6))
@@ -413,13 +414,14 @@ def fig_equal():
     for x, v in zip(xs, vals):
         ax1.text(x, v - 0.65, f"{v:.1f}%", ha="center", va="top", fontsize=7.2,
                  fontweight="bold", color="white", zorder=5)
-    ax1.annotate(f"+{m_lb - m_n2:.1f} vs 2/2 · 86% of 4/4 gap", (2.0, m_lb + 0.15), xytext=(0.95, 76.3),
-                 fontsize=6.2, fontweight="bold", color=OURS_DARK, ha="center", va="top",
+    gap_pct = 100.0 * (m_lb - m_n2) / max(1e-9, m_n4 - m_n2)
+    ax1.annotate(f"+{m_lb - m_n2:.1f} vs 2/2 · {gap_pct:.1f}% of 4/4 gap", (2.0, m_lb + 0.25), xytext=(1.15, 78.3),
+                 fontsize=6.1, fontweight="bold", color=OURS_DARK, ha="center", va="top",
                  bbox=dict(facecolor="#FFF5F0", edgecolor="#F2C6B4", lw=0.55, pad=0.24),
-                 arrowprops=dict(arrowstyle="-|>", color=OURS_DARK, lw=0.8, mutation_scale=7, connectionstyle="arc3,rad=-0.12"), zorder=6)
+                 arrowprops=dict(arrowstyle="-|>", color=OURS_DARK, lw=0.8, mutation_scale=7, connectionstyle="arc3,rad=-0.18"), zorder=6)
     ax1.set_xticks(xs); ax1.set_xticklabels(labs, fontsize=6.4)
     ax1.set_ylabel("8-benchmark average (%)", fontsize=7.8)
-    ax1.set_ylim(58.0, 77.8)
+    ax1.set_ylim(58.0, 79.6)
     ax1.grid(axis="y", color=GRID, lw=0.6); ax1.set_axisbelow(True)
     ax1.set_title("(a) Ouro-2.6B-Thinking: 8-Bench Macro (n=2)", fontsize=7.6, fontweight="bold", pad=6)
 
@@ -488,7 +490,7 @@ def fig_lev():
             ax.set_ylim(lo, hi + 2.0)
         ax.set_xticks(ns); ax.set_xlim(ns[0] - (0.55 if top == 4 else 0.45), ns[-1] + 0.45)
     axes[0][0].set_ylabel("accuracy (%)", fontsize=8.5)
-    fig.supxlabel("decision loops n (untied m > n; m = n uses frozen base)", fontsize=8.0, y=0.01)
+    fig.supxlabel("decision loops n (untied m > n vs. continued n/n baseline)", fontsize=8.0, y=0.01)
     legend(fig, "LoopBridge m/n (m > n, full-depth prefill)", "", y=1.08,
            native="Original n/n, continued (baseline)", ncol=2)
     fig.subplots_adjust(wspace=0.28, bottom=0.22, top=0.80)
@@ -514,10 +516,9 @@ def tab_equal(model="1.4B-T"):
     (OUT / f"tab_equal_{model.replace('.', '')}.tex").write_text("\n".join(lines) + "\n")
 
 
-def fig_aligned(panels=None, name="fig_taskmap_domains", ncols=4):
+def fig_aligned(name="fig_taskmap_domains"):
     """Appendix D domain breakdown: 1x4 delta heatmaps (LoopBridge m/n - Original n/n) across all 16 (m, n)
-    pairs on MMLU, BBH, GSM8K, and RULER-16K. Upper-left (m > n) glows warm orange (gains), lower-right
-    (m < n) turns cool blue/slate (drops), giving 0.5-second instant directional clarity without repeating Fig 1a's bars."""
+    pairs on MMLU, BBH, GSM8K, and RULER-16K."""
     from matplotlib.colors import LinearSegmentedColormap
 
     rows = PN.get("aligned_cells", [])
@@ -780,8 +781,9 @@ def fig_batched(name="fig_batched"):
             ym = y1 + (p41[0] - x1) / (x2 - x1) * (y2 - y1)
             ax.annotate("", (p41[0], p41[1] - 1.4), xytext=(p41[0], ym + 1.0),
                         arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.1, mutation_scale=8), zorder=5)
-            ax.text(p41[0] + (0.04 if b == 1 else -0.04) * (x2 - x1), (p41[1] + ym) / 2 + (2.6 if b == 1 else 0.8), f"+{p41[1] - ym:.1f}",
-                    fontsize=7.0, color=OURS, fontweight="bold", ha="left" if b == 1 else "right", va="center")
+            ax.text(p41[0] - 0.04 * (x2 - x1), (p41[1] + ym) / 2 + 1.0, f"+{p41[1] - ym:.1f}",
+                    fontsize=7.0, color=OURS, fontweight="bold", ha="right", va="center",
+                    bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.14), zorder=6)
             ax.annotate("4/1", p41, xytext=(0, 6.5), textcoords="offset points", fontsize=7.0, color=OURS, fontweight="bold", ha="center")
         ax.set_ylim(20, 68.5)
         ax.set_yticks([20, 30, 40, 50, 60])

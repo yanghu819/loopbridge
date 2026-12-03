@@ -589,7 +589,7 @@ def think_frontier():
         if any(v is None for v in sets.values()):
             print(f"Figure 6     missing {bench}: {[c for c, v in sets.items() if v is None]}")
             return []
-        ids = set.intersection(*(set(v) for v in sets.values()))
+        ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
         for c, v in sets.items():
             per[c].append(agg(v, ids))
     out = [dict(config=c, avg=round(float(np.mean(per[c])), 3), scores=[round(x, 3) for x in per[c]],
@@ -647,7 +647,7 @@ def e2e_table():
             ("answer-once", "think", "gsm", ("S42sb", "O42sb")),   # appendix: answer stored once
             ("smaller", "think14", "gsm", ("native2st", "native4st"))):  # Ouro-1.4B-Thinking, the 192 problems of "main"
         recs = {c: e2e(model, task, c) for c in conds}
-        common = set.intersection(*(set(r) for r in recs.values() if r))  # same problems for every configuration
+        common = sorted(set.intersection(*(set(r) for r in recs.values() if r)), key=str)  # same problems for every configuration
         for c in conds:
             r = {i: x for i, x in recs[c].items() if i in common}
             if r:
@@ -661,7 +661,7 @@ def e2e_table():
     share = lambda r: 100 * sum(x["ttft_s"] for x in r.values()) / sum(x["total_s"] for x in r.values())
     G = {c: e2e("think", "gsm", c) for c in ("native2st", "native4st", "Df2st", "S22sb", "S42sb")}
     M = {c: e2e("think", "math", c) for c in ("native2st", "native4st", "S42sb")}
-    common = set.intersection(*(set(r) for r in G.values()))
+    common = sorted(set.intersection(*(set(r) for r in G.values())), key=str)
     G = {c: {i: r[i] for i in common} for c, r in G.items()}
     got = (len(common), round(float(np.mean([x["prompt_tokens"] for r in G.values() for x in r.values()])), -1),
            round(float(np.mean([x["new_tokens"] for r in G.values() for x in r.values()])), -2),
@@ -1024,7 +1024,7 @@ def same_weights_seeds():
                 sets = {cc: load(main_key(b, "aligned", cc) if pre == "X26" else seed_key(b, pre, cc)) for cc in cells}
                 if any(v is None for v in sets.values()):
                     vals = None; break
-                ids = set.intersection(*(set(v) for v in sets.values()))
+                ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
                 vals.append(agg(sets[c], ids))
             avg[c] = None if vals is None else float(np.mean(vals))
         per[pre] = avg
@@ -1051,7 +1051,7 @@ def same_weights():
         sets.update(nat1=load(main_key(b, "native", 1)), nat4=load(main_key(b, "native", 4)))
         if any(v is None for v in sets.values()):
             print(f"Same weights {b}: MISSING"); return {}
-        ids = set.intersection(*(set(v) for v in sets.values()))
+        ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
         rows[b] = {c: agg(v, ids) for c, v in sets.items()}
     out = {b: {c: round(v, 2) for c, v in r.items()} for b, r in rows.items()}
     out["avg"] = {c: round(float(np.mean([r[c] for r in rows.values()])), 2) for c in rows[MAIN_BENCH[0]]}
@@ -1612,7 +1612,7 @@ def depth_sweep():
                 sets = {m: v for m, v in sets.items() if len(v) >= 0.95 * full}   # unfinished runs wait
                 if len(sets) < 2:
                     continue
-                ids = set.intersection(*(set(v) for v in sets.values()))
+                ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
                 row = dict(adapter="wide" if wide else "m<=4", n=n, bench=b, items=len(ids),
                            quality={m: round(agg(v, ids), 3) for m, v in sets.items()})   # 3 decimals: no double rounding in the tables
                 out.append(row)
@@ -1640,7 +1640,7 @@ def depth_sweep_14():
             sets = {m: v for m, v in sets.items() if len(v) >= 0.95 * full}
             if len(sets) < 2:
                 continue
-            ids = set.intersection(*(set(v) for v in sets.values()))
+            ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
             row = dict(n=n, bench=b, items=len(ids), quality={m: round(agg(v, ids), 3) for m, v in sets.items()})
             out.append(row)
             print(f"Depth 1.4B   n={n} {b:16s} items={len(ids):5d} " + " ".join(f"m{m}={q:5.1f}" for m, q in row["quality"].items()))
@@ -1704,7 +1704,7 @@ def plateau(adapter="wide", min_gain=0.5, window=3, prefix=None):
                 omitted |= {(n, b)} if sets else set(); continue
             full = float(np.median([len(v) for v in sets.values()]))
             sets = {m: v for m, v in sets.items() if len(v) >= 0.95 * full}
-            ids = set.intersection(*(set(v) for v in sets.values()))
+            ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
             dev, test = [i for i in ids if half(i) == 0], [i for i in ids if half(i) == 1]
             ms = sorted(sets)
             qd = {m: agg(sets[m], dev) for m in ms}
@@ -1803,7 +1803,7 @@ def lora80():
             sets = {a: load(f(b, c)) for a, f in arms}
             if not all(sets.values()):
                 break
-            ids = set.intersection(*(set(v) for v in sets.values()))
+            ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
             per[b] = {a: round(100 * float(np.mean([v[i] for i in ids])), 3) for a, v in sets.items()}
             if b == "RULER-16K":   # paired interval, LoopBridge minus the rank-80 LoRA, on the same items
                 sub = lambda v: {i: v[i] for i in ids}
@@ -1835,7 +1835,7 @@ def lora80():
     sets = {(pre, b): load(main_key(b, "loraonly", "a41").replace("X26lo-", pre + "-", 1)) for pre in seeds for b in MAIN_BENCH}
     if all(sets.values()):
         rows = {}
-        ids = {b: set.intersection(*(set(sets[(pre, b)]) for pre in seeds)) for b in MAIN_BENCH}   # items all seeds share
+        ids = {b: sorted(set.intersection(*(set(sets[(pre, b)]) for pre in seeds)), key=str) for b in MAIN_BENCH}  # items all seeds share
         for pre in seeds:
             per = {b: 100 * float(np.mean([sets[(pre, b)][i] for i in ids[b]])) for b in MAIN_BENCH}
             rows[seeds[pre]] = (float(np.mean(list(per.values()))), per["RULER-16K"])
@@ -1851,7 +1851,7 @@ def lora80():
                                       for p in seeds]}
     sets = {(arm, k, b): load(f(b)) for arm, fs in arms.items() for k, f in enumerate(fs) for b in MAIN_BENCH}
     if all(v is not None for v in sets.values()):
-        ids = {b: set.intersection(*(set(v) for (_, _, bb), v in sets.items() if bb == b)) for b in MAIN_BENCH}
+        ids = {b: sorted(set.intersection(*(set(v) for (_, _, bb), v in sets.items() if bb == b)), key=str) for b in MAIN_BENCH}
         res = {}
         for arm, fs in arms.items():
             avg, rul = [], []
@@ -1887,7 +1887,7 @@ def math0_rows():
     have = {k: v for k, v in sets.items() if v}
     if not have:
         return {}
-    ids = set.intersection(*(set(v) for v in have.values()))
+    ids = sorted(set.intersection(*(set(v) for v in have.values())), key=str)
     out = {k: round(100 * float(np.mean([v[i] for i in ids])), 1) for k, v in have.items()}
     print(f"MATH 0-shot  n={len(ids)}  " + "  ".join(f"{k}: {v}" for k, v in out.items()) +
           ("" if len(have) == len(sets) else f"  missing {[k for k in sets if k not in have]}"))
@@ -1911,7 +1911,7 @@ def maps_by_depth():
         sets = {arm: load(ruler(f"{pre}-{c}", 16)) for arm, pre in LONGCTX_ARMS}
         if not all(sets.values()):
             continue
-        ids = set.intersection(*(set(v) for v in sets.values()))
+        ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
         sub = {arm: {i: v[i] for i in ids} for arm, v in sets.items()}
         row = {arm: round(agg(v, ids), 1) for arm, v in sub.items()}
         for arm in ("LoRA r16, maps frozen", "LoRA r80, maps frozen"):
@@ -1931,7 +1931,7 @@ def longctx_maps():
         sets = {arm: load(f"B:{pre}-a41-{bench}:{bench}") for arm, pre in LONGCTX_ARMS}
         if not all(sets.values()):
             continue
-        ids = set.intersection(*(set(v) for v in sets.values()))
+        ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
         sub = {arm: {i: v[i] for i in ids} for arm, v in sets.items()}
         row = {"n": len(ids)}
         for arm in ("LoRA r16, maps frozen", "LoRA r80, maps frozen"):
@@ -1950,7 +1950,7 @@ def longctx_maps():
         # a42 (two decode loops) and the training seeds of LoopBridge and the rank-80 LoRA, each on the items all share
         two = {arm: load(f"B:{pre}-a42-{bench}:{bench}") for arm, pre in LONGCTX_ARMS}
         if all(two.values()):
-            ids2 = set.intersection(*(set(v) for v in two.values()))
+            ids2 = sorted(set.intersection(*(set(v) for v in two.values())), key=str)
             row2 = {arm: round(agg(v, ids2), 1) for arm, v in two.items()}
             row2.update({f"{arm} items": round(100 * float(np.mean([v[i] for i in ids2])), 1) for arm, v in two.items()})
             for arm in ("LoRA r16, maps frozen", "LoRA r80, maps frozen"):
@@ -1961,7 +1961,7 @@ def longctx_maps():
         seeds = {"LoopBridge": ("X26", "X26s2", "X26s3"), "LoRA r80, maps frozen": ("X26lor80", "X26los2r80", "X26los3r80")}
         runs = {pre: load(f"B:{pre}-a41-{bench}:{bench}") for v in seeds.values() for pre in v}
         if all(runs.values()):
-            ids3 = set.intersection(*(set(v) for v in runs.values()))
+            ids3 = sorted(set.intersection(*(set(v) for v in runs.values())), key=str)
             per = {arm: [agg(runs[pre], ids3) for pre in pres] for arm, pres in seeds.items()}
             out[f"{bench} seeds"] = {arm: (round(float(np.mean(v)), 1), round(float(np.std(v, ddof=1)), 1), [round(x, 1) for x in v])
                                      for arm, v in per.items()}
@@ -2034,7 +2034,7 @@ def prefill_trainable():
             ms = [m for m in SWEEP_M if all(sets[(arm, m)] for arm, _ in PREFILL_ARMS)]
             if len(ms) < 2:
                 continue
-            ids = set.intersection(*(set(sets[(arm, m)]) for arm, _ in PREFILL_ARMS for m in ms))
+            ids = sorted(set.intersection(*(set(sets[(arm, m)]) for arm, _ in PREFILL_ARMS for m in ms)), key=str)
             q = {arm: {m: round(agg(sets[(arm, m)], ids), 3) for m in ms} for arm, _ in PREFILL_ARMS}
             out.append(dict(n=n, bench=b, items=len(ids), quality=q))
             print(f"Prefill trn  n={n} {b:16s} " + "  ".join(f"{arm[:7]}: " + " ".join(f"m{m}={v:5.1f}" for m, v in q[arm].items())
@@ -2111,7 +2111,7 @@ def think_sweep():
             continue
         full = float(np.median([len(v) for v in sets.values()]))
         sets = {m: v for m, v in sets.items() if len(v) >= 0.95 * full}
-        ids = set.intersection(*(set(v) for v in sets.values()))
+        ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
         row = dict(bench=bench, items=len(ids), quality={m: round(agg(v, ids), 3) for m, v in sets.items()})
         out.append(row)
         bad = {m: q for m, q in THINK_PRINTED.get(bench, {}).items() if abs(row["quality"].get(m, -99) - q) > 0.051}
@@ -2227,7 +2227,7 @@ def main_table_14():
     for bench in MAIN_BENCH:
         sets = {label: load(main_key(bench, kind, c, "Ouro-1.4B")) for label, kind, c in MAIN_ROWS}
         have = [v for v in sets.values() if v]
-        ids = set.intersection(*(set(v) for v in have)) if have else set()
+        ids = sorted(set.intersection(*(set(v) for v in have)), key=str) if have else []
         out.append(dict(bench=bench, items=len(ids),
                         **{label: (round(100 * float(np.mean([v[i] for i in ids])), 3) if v else None)
                            for label, v in sets.items()}))
@@ -2235,7 +2235,7 @@ def main_table_14():
             k = main_key(bench, kind, c, "Ouro-1.4B")
             vs = [load(k)] + [load(seed14_key(k, sd)) for sd in SEEDS_14]
             if all(vs):
-                sid = set.intersection(*(set(v) for v in vs))
+                sid = sorted(set.intersection(*(set(v) for v in vs)), key=str)
                 per_seed[label].append([100 * float(np.mean([v[i] for i in sid])) for v in vs])
             else:
                 per_seed[label].append(None)
@@ -2287,7 +2287,7 @@ def main_table():
         sets = {label: (v if v and len(v) >= 0.95 * full else None) for label, v in sets.items()}   # unfinished runs wait
         seeds = {label: [v if v and len(v) >= 0.95 * full else None for v in vs] for label, vs in seeds.items()}
         have = [v for v in sets.values() if v] + [v for vs in seeds.values() for v in vs if v]
-        ids = set.intersection(*(set(v) for v in have)) if have else set()
+        ids = sorted(set.intersection(*(set(v) for v in have)), key=str) if have else []
         MAIN_IDS[bench] = ids   # Table 8 (aligned_cells) reuses these items, so shared cells print the same value
         mean = lambda v: round(100 * float(np.mean([v[i] for i in ids])), 4) if v else None   # rounded once, when printed
         row = dict(bench=bench, items=len(ids), **{label: mean(v) for label, v in sets.items()})
@@ -2376,7 +2376,7 @@ def lr_check():
             full = float(np.median([len(x) for x in sets.values() if x])) if any(sets.values()) else 0
             sets = {v: (x if x and len(x) >= 0.95 * full else None) for v, x in sets.items()}
             have = [x for x in sets.values() if x]
-            ids = set.intersection(*(set(x) for x in have)) if have else set()
+            ids = sorted(set.intersection(*(set(x) for x in have)), key=str) if have else []
             for v, x in sets.items():
                 per[v].append(agg(x, ids) if x else None)
         out[c] = {v or "lr1": (None if None in q else round(float(np.mean(q)), 4)) for v, q in per.items()}
@@ -2399,7 +2399,7 @@ def lr_check():
             k1 = main_key(b, "aligned", cell)
             sets = {"lr1": load(k1), **{v: load(k1.replace("X26-", f"X26a{v}-", 1)) for v in ("lr0.3", "lr3")}}
             have = [x for x in sets.values() if x]
-            ids = set.intersection(*(set(x) for x in have)) if have else set()
+            ids = sorted(set.intersection(*(set(x) for x in have)), key=str) if have else []
             full = max((len(x) for x in have), default=0)
             for v, x in sets.items():
                 q[v].append(agg(x, ids) if x and len(x) >= 0.95 * full else None)
@@ -2433,7 +2433,7 @@ def ablations():
         for bench in MAIN_BENCH:
             sets = {label: load(abl_key(bench, pre, c)) for label, pre in ABLATIONS}
             have = [v for v in sets.values() if v]
-            ids = set.intersection(*(set(v) for v in have)) if have else set()
+            ids = sorted(set.intersection(*(set(v) for v in have)), key=str) if have else []
             for label, v in sets.items():
                 per[label].append(100 * float(np.mean([v[i] for i in ids])) if v else None)
         for label, _ in ABLATIONS:
@@ -2466,8 +2466,8 @@ def aligned_cells():
                                  if kind != "aligned"))
         sets = {c: (v if v and ref <= set(v) else None) for c, v in sets.items()}
         have = [v for v in sets.values() if v]
-        ids = set.intersection(*(set(v) for v in have))
-        if MAIN_IDS.get(bench) and all(MAIN_IDS[bench] <= set(v) for v in have):
+        ids = sorted(set.intersection(*(set(v) for v in have)), key=str)
+        if MAIN_IDS.get(bench) and all(set(MAIN_IDS[bench]) <= set(v) for v in have):
             ids = MAIN_IDS[bench]   # the items of Table 1, so a configuration shown in both tables has one value
         row = dict(bench=bench, items=len(ids))
         row.update({c: (round(100 * float(np.mean([v[i] for i in ids])), 4) if v else None) for c, v in sets.items()})
@@ -2500,7 +2500,7 @@ def taskmap_cells():
         sets = {c: load(k) for c, k in keys.items()}
         if any(v is None for v in sets.values()):
             continue
-        ids = set.intersection(*(set(v) for v in sets.values()))
+        ids = sorted(set.intersection(*(set(v) for v in sets.values())), key=str)
         mean = {c: 100 * float(np.mean([v[i] for i in ids])) for c, v in sets.items()}
         best = {n: max(range(1, 5), key=lambda m: (mean[f"S{m}{n}"], -m)) for n in range(1, 5)}
         out.append(dict(model=model, bench=bench, items=len(ids), best=best, **{c: round(v, 3) for c, v in mean.items()}))
@@ -2540,7 +2540,7 @@ def overlap_check():
                 if not a or not b:
                     continue
                 both = set(a) & set(b)
-                keep = both - drop
+                keep = sorted(both - drop, key=str)
                 if len(keep) == len(both):
                     continue
                 r = boot({i: a[i] for i in keep}, {i: b[i] for i in keep})

@@ -223,13 +223,6 @@ def _words(text: str) -> list[str]:
     return WORD_RE.findall(text.lower())
 
 
-def _ngrams_13(text: str) -> set[tuple[str, ...]]:
-    ws = _words(text)
-    if len(ws) < 13:
-        return set()
-    return {tuple(ws[i : i + 13]) for i in range(len(ws) - 12)}
-
-
 def _has_13gram_overlap(text: str, forbidden: set[tuple[str, ...]]) -> bool:
     ws = _words(text)
     if len(ws) < 13 or not forbidden:
@@ -806,17 +799,19 @@ def export_prompts_v3(args, tok, forbidden: set[tuple[str, ...]]) -> None:
 async def _run_rollouts_vllm(args, tok) -> None:
     import aiohttp
 
-    prompts = [json.loads(l) for l in args.prompts.open() if l.strip()]
+    with args.prompts.open() as fh:
+        prompts = [json.loads(l) for l in fh if l.strip()]
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
     done_ids: set[str] = set()
     if args.output.exists():
-        for line in args.output.open():
-            if line.strip():
-                try:
-                    done_ids.add(json.loads(line)["id"])
-                except Exception:
-                    pass
+        with args.output.open() as fh:
+            for line in fh:
+                if line.strip():
+                    try:
+                        done_ids.add(json.loads(line)["id"])
+                    except Exception:
+                        pass
     todo = [p for p in prompts if p["id"] not in done_ids]
     print(
         f"[rollout_vllm] total={len(prompts)}, done={len(done_ids)}, todo={len(todo)}, "
@@ -826,7 +821,7 @@ async def _run_rollouts_vllm(args, tok) -> None:
     if not todo:
         return
 
-    eos_id = 200006
+    eos_id = tok.eos_token_id if tok.eos_token_id is not None else 200006
     sem = asyncio.Semaphore(args.concurrency)
     lock = asyncio.Lock()
     stats = {"done": 0, "stop": 0, "tokens": 0, "errors": 0}
@@ -910,7 +905,8 @@ def build_train_v3(args, tok, forbidden: set[tuple[str, ...]]) -> None:
     rows: list[dict] = []
     skipped = Counter()
 
-    raw_rows = [json.loads(l) for l in args.rollouts.open() if l.strip()]
+    with args.rollouts.open() as fh:
+        raw_rows = [json.loads(l) for l in fh if l.strip()]
     rng.shuffle(raw_rows)
 
     pillar_toks = Counter()
