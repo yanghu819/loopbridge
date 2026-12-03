@@ -337,11 +337,11 @@ def make_speed_fig(vllm_vl: dict) -> None:
 
     ax2.set_xticks(xs)
     ax2.set_xticklabels([lab for _, lab in cfgs], fontsize=7.8)
-    ax2.set_xlabel("Prompt length L and batch size B (1× B300, vLLM)", fontsize=8.0)
+    ax2.set_xlabel("Prompt length L and batch size B (single GPU, vLLM)", fontsize=8.0)
     ax2.set_ylabel("Pure decode speedup vs. Original 4/4", fontsize=8.0)
     ax2.set_ylim(0.68, 3.08)
     ax2.grid(axis="y", color=GRID, lw=0.6)
-    ax2.set_title("1× B300 pure decode speedup (folded KV maps)", fontsize=8.2, fontweight="bold", pad=26)
+    ax2.set_title("Single-GPU pure decode speedup (folded KV maps)", fontsize=8.2, fontweight="bold", pad=26)
     ax2.legend(loc="upper center", bbox_to_anchor=(0.50, 1.18), ncol=4, fontsize=5.8, columnspacing=0.75, handletextpad=0.30, handlelength=1.25, frameon=False)
     fig.subplots_adjust(top=0.80, bottom=0.18)
 
@@ -871,7 +871,7 @@ def make_cost_per_solved_fig() -> None:
     bc_11_steps = bc_d["vl_orig_1_1_apc"]["mean_steps"]
     _plot_panel(
         ax1, bc_nat, bc_lb,
-        title="(a) BrowseComp-Plus avg@2 (C=48, 8×B300)",
+        title="(a) BrowseComp-Plus avg@2 (C=48, 8 GPUs)",
         xlabel="Expected LLM-s / solved task (lower = cheaper ←)",
         ylabel="Blind Judge Acc. (%, avg@2)",
         xlim=(74, 232), ylim=(22.0, 56.5),
@@ -907,7 +907,7 @@ def make_cost_per_solved_fig() -> None:
     tau_11_ktok = tau_d["vl_orig_1_1_apc"]["mean_gen_tokens"] / 1000.0
     _plot_panel(
         ax2, tau_nat, tau_lb,
-        title="(b) τ²-bench avg@4 (Qwen3-235B, C=18, 6×B300)",
+        title="(b) τ²-bench avg@4 (Qwen3-235B, C=18, 6 GPUs)",
         xlabel="Expected LLM-s / solved task (lower = cheaper ←)",
         ylabel="Pass Rate (%, External 235B)",
         xlim=(9.2, 20.2), ylim=(46.0, 86.5),
@@ -988,7 +988,7 @@ def make_hardware_pareto_fig() -> None:
     ax1.annotate("B=1", (ux41[0], gy41[0]), xytext=(6, -1), textcoords="offset points", fontsize=4.9, color=OURS, ha="left", va="center")
     ax1.annotate("B=1", (ux44[0], gy44[0]), xytext=(6, -1), textcoords="offset points", fontsize=4.8, color="#666666", ha="left", va="center")
 
-    ax1.set_title("(a) Iso-Quality 4K Context (B = 1 → 64, 1×B300)", fontsize=6.9, fontweight="bold", pad=5.5)
+    ax1.set_title("(a) Iso-Quality 4K Context (B = 1 → 64, 1 GPU)", fontsize=6.9, fontweight="bold", pad=5.5)
     ax1.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.4, labelpad=2.2)
     ax1.set_ylabel("System Throughput (tok/s / GPU)", fontsize=6.5)
     ax1.set_xlim(32, 430)
@@ -1033,14 +1033,14 @@ def make_hardware_pareto_fig() -> None:
 
     va = h100["vram_audit"]
     badge = (
-        f"≤80 GiB H100 (nvidia-smi):\n"
+        f"≤80 GiB GPU (nvidia-smi):\n"
         f"• 1-turn 4/2: {va['lb_4_2_st_80g']['nvidia_smi_startup_gib']:.1f} GiB (128K)\n"
         f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (+50%)"
     )
     ax2.text(0.025, 0.965, badge, transform=ax2.transAxes, fontsize=4.65, color="#333333", ha="left", va="top",
              linespacing=1.18, bbox=dict(facecolor="#F9F9F9", edgecolor="#CCCCCC", lw=0.6, pad=0.30), zorder=7)
 
-    ax2.set_title("(b) Iso-Quality 64K Context (B = 1 → 8, 1×B300)", fontsize=6.9, fontweight="bold", pad=5.5)
+    ax2.set_title("(b) Iso-Quality 64K Context (B = 1 → 8, 1 GPU)", fontsize=6.9, fontweight="bold", pad=5.5)
     ax2.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.4, labelpad=2.2)
     ax2.set_ylabel("System Throughput (tok/s / GPU)", fontsize=6.5)
     ax2.set_xlim(58, 455)
@@ -1357,7 +1357,7 @@ def make_tts_pareto_fig() -> None:
     ax1.set_xlim(21.5, 118)
     ax1.set_ylim(70.5, 87.0)
     ax1.set_title("(a) GPQA Diamond (Maj@1 → @8)", fontsize=7.0, fontweight="bold", pad=5.5)
-    ax1.set_xlabel("Parallel 1×B300 Latency (s, log)", fontsize=6.3, labelpad=2.2)
+    ax1.set_xlabel("Parallel Single-GPU Latency (s, log)", fontsize=6.3, labelpad=2.2)
     ax1.set_ylabel("GPQA Diamond Acc. (%)", fontsize=6.5)
     ax1.grid(color=GRID, lw=0.55); ax1.set_axisbelow(True)
 

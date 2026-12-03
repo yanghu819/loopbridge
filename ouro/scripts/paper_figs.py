@@ -81,9 +81,7 @@ def legend(fig, ours, labels, y=1.1, native="Original n/n (tied)", ncol=3, ours_
 
 
 def _load_inkling_teaser_data():
-    """Load verified 26.4B Inkling-2 numbers dynamically from inkling/results/ (zero hardcoding).
-    Uses strictly isolated 3-repeat single-GPU Day-0 vLLM 128K B=4 decode throughput (`vllm_sse_vl_*_long.json`),
-    eliminating multi-server B=1 host-dispatch jitter so equal-n arms align within ~1% physically."""
+    """Load verified 26.4B Inkling-2 single-turn & multi-turn agent averages dynamically from inkling/results/."""
     ires = ROOT.parent / "inkling" / "results"
     topp1 = json.loads((ires / "eval_official_align_topp1.json").read_text())["arms"]
     bks = ["gpqa_diamond_high", "graphwalks_bfs_256k", "mrcr_8n_256k_512k"]
@@ -101,6 +99,17 @@ def _load_inkling_teaser_data():
     def dec_spd(fn):
         return tps_128k_b4(fn) / base
 
+    bc = json.loads((ires / "eval_browsecomp_plus_v2_avg2.json").read_text())["arms"]
+    t2 = json.loads((ires / "eval_tau2_bench_qwen235b_avg4.json").read_text())["arms"]
+    bc44_s = float(bc["vl_orig_4_4_apc"]["mean_llm_s"])
+    t244_s = float(t2["vl_orig_4_4_apc"]["mean_llm_s"])
+
+    def mt_pt(arm_key, lab):
+        ba, bs = float(bc[arm_key]["avg2_judge_acc_pct"]), float(bc[arm_key]["mean_llm_s"])
+        ta, ts = float(t2[arm_key]["avg4_pass_all_pct"]), float(t2[arm_key]["mean_llm_s"])
+        gspd = float(np.sqrt((bc44_s / bs) * (t244_s / ts)))
+        return (gspd, 0.5 * (ba + ta), lab)
+
     return {
         "nat": [
             (dec_spd("vllm_sse_vl_vl_orig_4_4_long.json"), m3("vl_orig_4_4"), "4/4"),
@@ -114,26 +123,34 @@ def _load_inkling_teaser_data():
             (dec_spd("vllm_sse_vl_vl_lb_4_1_24m_long.json"), m3("vl_lb_4_1_v8_hybrid"), "4/1"),
         ],
         "lb_42_kv": (dec_spd("vllm_sse_vl_vl_lb_4_2_kvonly_12m_long.json"), m3("vl_lb_4_2_kvonly")),
+        "mt_nat": [
+            mt_pt("vl_orig_4_4_apc", "4/4"),
+            mt_pt("vl_orig_3_3_apc", "3/3"),
+            mt_pt("vl_orig_2_2_apc", "2/2"),
+            mt_pt("vl_orig_1_1_apc", "1/1"),
+        ],
+        "mt_lb": [
+            mt_pt("vl_lb_4_3_kv_policy_iex", "4/3"),
+            mt_pt("vl_lb_4_2_kv_policy_iex", "4/2"),
+            mt_pt("vl_lb_4_1_v8_policy_iex", "4/1"),
+        ],
     }
 
 
 def fig_tps_teaser():
-    """Figure 1 (Page-1 Hero): Two spacious, zero-jargon panels spanning 10x in scale:
-    Top (a): Ouro-2.6B 11-Benchmark Average at sub-native n in {1, 2} (m=4 prefill vs. Original n/n & 4/4 ceiling),
-             with measured overall end-to-end speedup (tok/s & wall time, batch 1, 1x B300).
-    Bottom (b): 10x scale-up to 26.4B Thinking Machines Inkling-2 (TML-d24-varloop in vLLM, official top_p=1.0
-                3-benchmark avg@4: GPQA, GraphWalks 256K, MRCR 512K): pure 2-series Pareto frontier."""
+    """Figure 1 (Full-width 3-panel Hero Pareto Frontier across Benchmark Averages, m/n vs. Speedup):
+      (a) 26.4B Inkling-2 Single-Turn (3-Bench Official top_p=1.0 avg@4) vs. 128K B=4 decode speedup;
+      (b) 26.4B Inkling-2 Multi-Turn Agents (2-Bench Avg: BrowseComp-Plus & tau2-bench) vs. wall speedup;
+      (c) 2.6B Dense Ouro (11-Bench Avg) vs. E2E decode speedup."""
     rows = PN.get("aligned_cells", [])
     if not rows:
         return drop("fig_tps_teaser")
     INKL = _load_inkling_teaser_data()
 
-    # Exact 11-benchmark averages for Original 1/1, 2/2, 4/4 and LoopBridge 4/1, 4/2
-    avg_cell = {f"native{n}": float(np.mean([r[f"native{n}"] for r in rows])) for n in (1, 2, 4)}
+    avg_cell = {f"native{n}": float(np.mean([r[f"native{n}"] for r in rows])) for n in (1, 2, 3, 4)}
     for n in (1, 2):
         avg_cell[f"a4{n}"] = float(np.mean([r[f"a4{n}"] for r in rows]))
 
-    # Exact measured overall end-to-end throughput (tok/s) across the 4 CoT tasks
     def e2e_tps(cond):
         rs = [_time(t, cond) for t in TIMED]
         if None in rs:
@@ -141,124 +158,148 @@ def fig_tps_teaser():
         return sum(r["out_tokens"] for r in rs) / sum(r["total_s"] for r in rs)
 
     tps_base = e2e_tps("native4st")
+    ouro_nat = [
+        (e2e_tps(f"native{n}st") / tps_base, avg_cell[f"native{n}"], f"{n}/{n}")
+        for n in (4, 3, 2, 1)
+    ]
+    ouro_lb = [
+        (e2e_tps(f"a4x{n}pm") / tps_base, avg_cell[f"a4{n}"], f"4/{n}")
+        for n in (2, 1)
+    ]
 
-    fig, (ax0, ax1) = plt.subplots(
-        2, 1, figsize=(3.36, 4.18), gridspec_kw=dict(height_ratios=[1.16, 1.00])
+    fig, (ax0, ax1, ax2) = plt.subplots(1, 3, figsize=(7.10, 2.18))
+
+    def _draw_pareto(ax, nat, lb, title, xlabel, ylabel, xlim, ylim, xticks, yticks, nat_offs):
+        nx, ny = [p[0] for p in nat], [p[1] for p in nat]
+        lx, ly = [p[0] for p in lb], [p[1] for p in lb]
+        ax.axhline(ny[0], color=NAT_LIGHT, lw=0.80, ls=":", alpha=0.85, zorder=1)
+        ax.plot(nx, ny, "--", color=NAT_LIGHT, lw=1.35, zorder=2)
+        ax.scatter(nx, ny, s=26, color=NAT, edgecolor="white", lw=0.5, zorder=4)
+        for x, y, lab in nat:
+            ox, oy, ha = nat_offs[lab]
+            ax.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points",
+                        fontsize=6.2, color=NAT, ha=ha, va="center")
+        ax.plot(lx, ly, "-", color=OURS, lw=1.95, zorder=3)
+        ax.scatter(lx, ly, marker="s", s=34, color=OURS, edgecolor="white", lw=0.55, zorder=5)
+        ax.set_title(title, fontsize=7.2, color=INK, fontweight="bold", pad=5.0)
+        ax.set_xlabel(xlabel, fontsize=6.6, color=INK, labelpad=2.5)
+        ax.set_ylabel(ylabel, fontsize=6.8, color=INK, labelpad=2.0)
+        ax.set_xlim(*xlim)
+        ax.set_ylim(*ylim)
+        ax.set_xticks(xticks)
+        ax.set_xticklabels([f"{t:.1f}×" for t in xticks])
+        ax.set_yticks(yticks)
+        ax.grid(color="#EDEDED", lw=0.55)
+        ax.set_axisbelow(True)
+        ax.tick_params(labelsize=6.4)
+
+    # --- Panel (a): 26.4B Single-Turn (3-Bench Avg) ---
+    st_nat = INKL["nat"]
+    st_lb = INKL["lb"][1:]  # 4/2 (+LoRA), 4/1 (+LoRA)
+    _draw_pareto(
+        ax0, st_nat, st_lb,
+        title="(a) 26.4B Single-Turn (3-Bench Avg)",
+        xlabel="Decode speedup vs. 4/4 (×)",
+        ylabel="3-bench avg (%)",
+        xlim=(0.86, 3.16), ylim=(30.0, 92.0),
+        xticks=[1.0, 1.5, 2.0, 2.5, 3.0], yticks=[40, 50, 60, 70, 80],
+        nat_offs={"4/4": (0, -9.5, "center"), "3/3": (2, 7.5, "center"), "2/2": (-5, -9.5, "center"), "1/1": (-7, -1.5, "right")},
+    )
+    # Upward Pareto-shift arrows 2/2 -> 4/2 and 1/1 -> 4/1
+    ax0.annotate("", xy=(st_lb[0][0], st_lb[0][1] - 1.8), xytext=(st_nat[2][0], st_nat[2][1] + 1.8),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
+    ax0.annotate("", xy=(st_lb[1][0], st_lb[1][1] - 2.0), xytext=(st_nat[3][0], st_nat[3][1] + 2.0),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
+    ax0.annotate(
+        f"4/2: {st_lb[0][1]:.1f}%\n(+{st_lb[0][1] - st_nat[2][1]:.1f}*, {st_lb[0][0]:.2f}×)",
+        (st_lb[0][0], st_lb[0][1]), xytext=(11, 10), textcoords="offset points",
+        fontsize=5.6, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.08,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.16),
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
+    )
+    ax0.annotate(
+        f"4/1: {st_lb[1][1]:.1f}%\n(+{st_lb[1][1] - st_nat[3][1]:.1f}*, {st_lb[1][0]:.2f}×)",
+        (st_lb[1][0], st_lb[1][1]), xytext=(2, 16), textcoords="offset points",
+        fontsize=5.6, color=OURS, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.16),
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
     )
 
-    # =========================================================================
-    # Panel (a): Ouro-2.6B 11-Benchmark Average (m=1..4 x n=1..4) + Overall TPS
-    # =========================================================================
-    # =========================================================================
-    # Panel (a): Ouro-2.6B — Clean paired Original n/n (grey) vs LoopBridge 4/n (orange)
-    # Focuses on sub-native n in {1, 2} where untying shifts the frontier (matching Panel b);
-    # n=3 is already near-saturated (70.8 vs 70.8; 4/4 ceiling 71.9); full 16-cell grid in App D.
-    # =========================================================================
-    xs = np.arange(1, 3)  # n = 1, 2 decode loops; Original 4/4 shown as clean ceiling line
-    bw = 0.32
-    orig_vals = [avg_cell[f"native{n}"] for n in (1, 2)]
-    lb_vals = [avg_cell[f"a4{n}"] for n in (1, 2)]
-    ceil_44 = avg_cell["native4"]
-
-    # Dynamic measured LoopBridge 4/n E2E tok/s & wall-time speedup vs Original 4/4
-    def wall_spd(cond):
-        rs_b = [_time(t, "native4st") for t in TIMED]
-        rs_c = [_time(t, cond) for t in TIMED]
-        return sum(r["total_s"] for r in rs_b) / sum(r["total_s"] for r in rs_c)
-
-    lb_tps_spd = {n: e2e_tps(f"a4x{n}pm") / tps_base for n in (1, 2)}
-    lb_wall_spd = {n: wall_spd(f"a4x{n}pm") for n in (1, 2)}
-
-    ax0.axhline(ceil_44, color=NAT, lw=1.15, ls=":", zorder=2)
-    ax0.text(0.46, ceil_44 + 2.4, f"Original 4/4 ceiling ({ceil_44:.1f}%, 1.0×)",
-             ha="left", va="bottom", fontsize=5.8, color=NAT, fontweight="bold")
-
-    ax0.bar(xs - bw / 2, orig_vals, width=bw * 0.90, color=NAT_LIGHT, edgecolor="white", lw=0.5, zorder=3, label="Original n/n (tied)")
-    ax0.bar(xs + bw / 2, lb_vals, width=bw * 0.90, color=OURS, edgecolor="white", lw=0.5, zorder=3, label="LoopBridge 4/n (ours)")
-
-    for i, n in enumerate((1, 2)):
-        ov, lv = orig_vals[i], lb_vals[i]
-        ax0.text(xs[i] - bw / 2, ov - 2.6, f"{ov:.1f}", ha="center", va="top", fontsize=6.4, color="white", fontweight="bold", zorder=5)
-        ax0.text(xs[i] + bw / 2, lv - 2.6, f"{lv:.1f}", ha="center", va="top", fontsize=6.4, color="white", fontweight="bold", zorder=5)
-        diff = lv - ov
-        y_lab = max(lv + 2.0, ceil_44 + 2.4) if n == 2 else lv + 2.0
-        ax0.text(xs[i] + bw / 2, y_lab, f"+{diff:.1f}", ha="center", va="bottom", fontsize=7.4, color=OURS, fontweight="bold", zorder=6)
-
-    xlabels = [f"n = {n} decode\n({lb_tps_spd[n]:.1f}× tok/s · {lb_wall_spd[n]:.1f}× wall)" for n in (1, 2)]
-    ax0.set_xticks(xs)
-    ax0.set_xticklabels(xlabels, fontsize=6.3, linespacing=1.18)
-    ax0.tick_params(axis="x", length=0, pad=3.0, colors=INK)
-
-    ax0.set_xlim(0.40, 2.60)
-    ax0.set_ylim(0, 88.5)
-    ax0.set_yticks([0, 20, 40, 60, 80])
-    ax0.set_ylabel("11-bench avg (%)", fontsize=7.0)
-    ax0.set_title("(a) Ouro-2.6B: 11-Benchmark Average (m=4 prefill)", fontsize=7.4, color=INK, fontweight="bold", loc="left", pad=17.0)
-    ax0.grid(axis="y", color="#EDEDED", lw=0.55)
-    ax0.set_axisbelow(True)
-    ax0.tick_params(axis="y", labelsize=6.6)
-    ax0.legend(loc="upper center", bbox_to_anchor=(0.50, 1.15), ncol=2, fontsize=6.0,
-               handlelength=1.15, columnspacing=1.1, handletextpad=0.35, frameon=False)
-
-    # =========================================================================
-    # Panel (b): 26.4B Inkling-2 (TML-d24-varloop, Official top_p=1.0, avg@4)
-    # Strictly isolated 1xB300 128K B=4 decode speedup (vllm_sse_vl_*_long.json);
-    # sub-native n<=2 frontier (4/2 +LoRA, 4/1 +LoRA); n=3 saturation in Table 1.
-    # =========================================================================
-    nat = INKL["nat"]
-    lb = INKL["lb"][1:]  # Shifted sub-native frontier: 4/2 (+LoRA) & 4/1 (+LoRA)
-    nx, ny = [p[0] for p in nat], [p[1] for p in nat]
-    lx, ly = [p[0] for p in lb], [p[1] for p in lb]
-
-    ax1.plot(nx, ny, "--", color=NAT_LIGHT, lw=1.30, zorder=1)
-    ax1.scatter(nx, ny, s=28, color=NAT, edgecolor="white", lw=0.5, zorder=3, label="Original n/n (tied)")
-    ax1.axhline(ny[0], color=NAT_LIGHT, lw=0.65, ls=":", alpha=0.75, zorder=0)
-
-    nat_offs = {"4/4": (0, -11.0), "3/3": (0, 6.5), "2/2": (-8, -11.0), "1/1": (-7, -2.0)}
-    for x, y, lab in nat:
-        ox, oy = nat_offs[lab]
-        ax1.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=6.2, color=NAT, ha="right" if lab == "1/1" else "center")
-
-    ax1.plot(lx, ly, "-", color=OURS, lw=1.90, zorder=3)
-    ax1.scatter(lx, ly, marker="s", s=38, color=OURS, edgecolor="white", lw=0.5, zorder=5, label="LoopBridge 4/n (+LoRA)")
-
-    # Straight vertical upward Pareto shifts at physically matched decode speed!
-    ax1.annotate("", xy=(lx[0], ly[0] - 2.0), xytext=(nx[2], ny[2] + 2.0),
-                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.0, mutation_scale=7.5), zorder=4)
-    ax1.annotate("", xy=(lx[1], ly[1] - 2.2), xytext=(nx[3], ny[3] + 2.2),
-                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.0, mutation_scale=7.5), zorder=4)
-
+    # --- Panel (b): 26.4B Multi-Turn Agents (2-Bench Avg) ---
+    mt_nat = INKL["mt_nat"]
+    mt_lb = INKL["mt_lb"]  # 4/3 (r=0), 4/2 (r=0), 4/1 (+LoRA)
+    _draw_pareto(
+        ax1, mt_nat, mt_lb,
+        title="(b) 26.4B Agents (2-Bench Avg)",
+        xlabel="Agent wall speedup vs. 4/4 (×)",
+        ylabel="2-bench avg (%)",
+        xlim=(0.90, 2.28), ylim=(34.0, 71.5),
+        xticks=[1.0, 1.4, 1.8, 2.2], yticks=[40, 50, 60, 70],
+        nat_offs={"4/4": (0, -9.5, "center"), "3/3": (0, -9.5, "center"), "2/2": (-6, -9.5, "center"), "1/1": (-7, -1.5, "right")},
+    )
+    ax1.annotate("", xy=(mt_lb[1][0], mt_lb[1][1] - 1.1), xytext=(mt_nat[2][0], mt_nat[2][1] + 1.1),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
+    ax1.annotate("", xy=(mt_lb[2][0], mt_lb[2][1] - 1.3), xytext=(mt_nat[3][0], mt_nat[3][1] + 1.3),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
     ax1.annotate(
-        f"4/2 (+LoRA): {ly[0]:.1f}%\n(+{ly[0] - ny[2]:.1f}* vs 2/2, {lx[0]:.2f}×)",
-        (lx[0], ly[0]), xytext=(14, 10.5), textcoords="offset points",
-        fontsize=5.7, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.22),
-        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=3.0),
-        zorder=6,
+        f"4/3 (r=0): {mt_lb[0][1]:.1f}%\n(≈4/4, {mt_lb[0][0]:.2f}×)",
+        (mt_lb[0][0], mt_lb[0][1]), xytext=(-2, 10), textcoords="offset points",
+        fontsize=5.5, color=OURS, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.16),
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
     )
     ax1.annotate(
-        f"4/1 (+LoRA): {ly[1]:.1f}%\n(+{ly[1] - ny[3]:.1f}* vs 1/1, {lx[1]:.2f}×)",
-        (lx[1], ly[1]), xytext=(8, 12.0), textcoords="offset points",
-        fontsize=5.5, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.24),
-        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=3.0),
-        zorder=6,
+        f"4/2 (r=0): {mt_lb[1][1]:.1f}%\n(+{mt_lb[1][1] - mt_nat[2][1]:.1f}, {mt_lb[1][0]:.2f}×)",
+        (mt_lb[1][0], mt_lb[1][1]), xytext=(12, 11), textcoords="offset points",
+        fontsize=5.5, color=OURS, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.16),
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
+    )
+    ax1.annotate(
+        f"4/1: {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[3][1]:.1f}, {mt_lb[2][0]:.2f}×)",
+        (mt_lb[2][0], mt_lb[2][1]), xytext=(-34, -8), textcoords="offset points",
+        fontsize=5.5, color=OURS, fontweight="bold", ha="right", va="top", linespacing=1.08,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.16),
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
     )
 
-    ax1.set_title("(b) 26.4B Inkling-2 (Official top_p=1.0, avg@4)", fontsize=7.4, color=INK, fontweight="bold", loc="left", pad=4.0)
-    ax1.set_xlabel("128K B=4 decode speedup vs. Original 4/4 (1× B300)", fontsize=6.5, color=INK, labelpad=2.0)
-    ax1.set_ylabel("3-bench avg (%)", fontsize=7.0)
-    ax1.set_xlim(0.88, 3.68)
-    ax1.set_ylim(31.0, 93.0)
-    ax1.set_xticks([1.0, 1.5, 2.0, 2.5, 3.0])
-    ax1.set_xticklabels(["1.0×", "1.5×", "2.0×", "2.5×", "3.0×"])
-    ax1.set_yticks([40, 50, 60, 70, 80])
-    ax1.grid(color="#EDEDED", lw=0.55)
-    ax1.set_axisbelow(True)
-    ax1.tick_params(labelsize=6.6)
-    ax1.legend(loc="lower left", fontsize=6.0, handlelength=1.25, handletextpad=0.35, labelspacing=0.30, borderaxespad=0.35)
+    # --- Panel (c): 2.6B Dense Ouro (11-Bench Avg) ---
+    _draw_pareto(
+        ax2, ouro_nat, ouro_lb,
+        title="(c) 2.6B Dense Ouro (11-Bench Avg)",
+        xlabel="E2E decode speedup vs. 4/4 (×)",
+        ylabel="11-bench avg (%)",
+        xlim=(0.76, 4.72), ylim=(38.0, 82.0),
+        xticks=[1.0, 2.0, 3.0, 4.0], yticks=[40, 50, 60, 70, 80],
+        nat_offs={"4/4": (0, -9.5, "center"), "3/3": (2, -9.5, "center"), "2/2": (-2, -9.5, "center"), "1/1": (-7, -1.5, "right")},
+    )
+    ax2.annotate("", xy=(ouro_lb[0][0], ouro_lb[0][1] - 1.4), xytext=(ouro_nat[2][0], ouro_nat[2][1] + 1.4),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
+    ax2.annotate("", xy=(ouro_lb[1][0], ouro_lb[1][1] - 1.6), xytext=(ouro_nat[3][0], ouro_nat[3][1] + 1.6),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
+    ax2.annotate(
+        f"4/2: {ouro_lb[0][1]:.1f}%\n(+{ouro_lb[0][1] - ouro_nat[2][1]:.1f}, {ouro_lb[0][0]:.2f}×)",
+        (ouro_lb[0][0], ouro_lb[0][1]), xytext=(10, 10), textcoords="offset points",
+        fontsize=5.6, color=OURS, fontweight="bold", ha="left", va="bottom", linespacing=1.08,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.16),
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
+    )
+    ax2.annotate(
+        f"4/1: {ouro_lb[1][1]:.1f}%\n(+{ouro_lb[1][1] - ouro_nat[3][1]:.1f}, {ouro_lb[1][0]:.2f}×)",
+        (ouro_lb[1][0], ouro_lb[1][1]), xytext=(-6, 17), textcoords="offset points",
+        fontsize=5.6, color=OURS, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.16),
+        arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
+    )
 
-    fig.subplots_adjust(left=0.16, right=0.98, top=0.92, bottom=0.08, hspace=0.54)
+    handles = [
+        plt.Line2D([], [], color=NAT_LIGHT, ls="--", lw=1.35, marker="o", mfc=NAT, mec="white", ms=4.8, label="Original n/n (tied)"),
+        plt.Line2D([], [], color=OURS, ls="-", lw=1.95, marker="s", mfc=OURS, mec="white", ms=5.0, label="LoopBridge 4/n (ours)"),
+        plt.Line2D([], [], color=NAT_LIGHT, ls=":", lw=0.95, label="Original 4/4 ceiling"),
+    ]
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.51, 1.005), ncol=3,
+               fontsize=6.6, handlelength=1.7, columnspacing=1.5, handletextpad=0.45, frameon=False)
+    fig.subplots_adjust(left=0.065, right=0.988, top=0.81, bottom=0.19, wspace=0.28)
     save(fig, "fig_tps_teaser")
 
 
