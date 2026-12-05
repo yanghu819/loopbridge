@@ -15,13 +15,13 @@
 [![Reproducibility](https://img.shields.io/badge/Reproducible-0--diff%20verified-0F766E?style=flat&logo=checkmarx&logoColor=white)](REPRODUCE.md)
 [![License: MIT](https://img.shields.io/badge/Fully%20Open--Source-MIT-10B981?style=flat)](LICENSE)
 
-[**Paper**](paper/loopbridge.pdf) · [**Checkpoints (HF**](https://huggingface.co/yanghu819/LoopBridge) / [**MS)**](https://modelscope.cn/models/torushy/LoopBridge) · [**Data (HF**](https://huggingface.co/datasets/yanghu819/LoopBridge-Data) / [**MS)**](https://modelscope.cn/datasets/torushy/LoopBridge-Data) · [**Results**](#core-results) · [**Method**](#how-it-works) · [**Quick Start**](#quick-start) · [**Reproduce**](REPRODUCE.md) · [**Citation**](#citation)
+[**Paper**](paper/loopbridge.pdf) · [**Checkpoints (HF**](https://huggingface.co/yanghu819/LoopBridge) / [**MS)**](https://modelscope.cn/models/torushy/LoopBridge) · [**Data (HF**](https://huggingface.co/datasets/yanghu819/LoopBridge-Data) / [**MS)**](https://modelscope.cn/datasets/torushy/LoopBridge-Data) · [**Results**](#core-results) · [**Method**](#how-it-works) · [**Quick Start**](#quick-start) · [**Reproduce**](REPRODUCE.md) · [**Citation**](#citation--license)
 
 </div>
 
 <br/>
 
-Looped language models run the same loop count for prompt prefill and token decode—even though prefill takes **<3%** of chain-of-thought wall time and decode takes **>97%**. **LoopBridge** unties prefill depth (*m*) from decode depth (*n* < *m*) using a tiny adapter (**0.017–0.25%** of parameters on 26.4B sparse-MoE; **2.4%** on Ouro-2.6B) that folds into the prompt KV cache once after prefill, preserving **Original *n*/*n*'s exact decode speed** in both PyTorch and Day-0 vLLM.
+Looped language models run the same loop count for prompt prefill and token decode—even though at batch 1 prefill takes **<3%** of chain-of-thought wall time and decode takes **>97%**. **LoopBridge** unties prefill depth (*m*) from decode depth (*n* < *m*) using a tiny adapter (**0.017–0.25%** of parameters on 26.4B sparse-MoE; **2.4%** on Ouro-2.6B) that folds into the prompt KV cache once after prefill, preserving **Original *n*/*n*'s native decode speed (<1% overhead)** in both PyTorch and vLLM.
 
 > **Fully Open-Source in this Repo (MIT):** Every piece of LoopBridge is publicly released—full training & evaluation code ([`ouro/`](ouro/), [`inkling/`](inkling/)), live Day-0 vLLM **Policy I-exact** multi-turn serving ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), all raw per-item evaluation & timing logs, a one-command **0-diff** paper verifier (`1,424` assertions), plus all **24 SHA256-verified checkpoints** and **9 datasets** on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
 
@@ -67,13 +67,13 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
 
 | Method (`Ouro-2.6B`) | *m*/*n* | 11-Bench Avg | 3-Seed Mean | 800 CoT Acc | Throughput (B=1) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| Original `1/1` / Distilled `1/1` (KD) | 1/1 | 44.2 / 49.5 | — / 49.6 | 27.8% / 34.2% | 28.3 / 26.6 tok/s (`4.2×`) |
+| Original `1/1` / Distilled `1/1` (KD) | 1/1 | 44.2 / 49.5 | — / 49.6 | 27.8% / 34.2% | 28.3 (`4.2×`) / 26.6 (`3.9×`) tok/s |
 | **LoopBridge (ours)** | **4/1** | **58.2** | **58.3 ± 0.1** | **45.0%** | **27.7 tok/s (`4.1×`)** |
 | Original `2/2` / Distilled `2/2` (KD) | 2/2 | 63.7 / 66.2 | — / 66.1 | 57.1% / 59.2% | 13.6 / 13.6 tok/s (`2.0×`) |
 | **LoopBridge (ours)** | **4/2** | **69.1** | **68.6 ± 0.4** | **62.5%** | **14.3 tok/s (`2.1×`)** |
 | Original `4/4` (ceiling) | 4/4 | 71.9 | — | 69.1% | 6.7 tok/s (`1.0×`) |
 
-- **Broad transfer:** **Ouro-2.6B-Thinking `4/2`** matches `4/4` on batched GSM8K (`94.6%` vs. `94.3%`) at **2.0×** throughput (`247` vs. `122` tok/s); **Ouro-1.4B `4/1`** jumps `34.7 → 44.5`; **Inkling-2-Mini `3/2`** rescues fixed-depth collapse (`2.2% → 57.7%`, `+5.7*` vs. Distilled `2/2`); and **Lev** gains `+4.4` to `+7.5` across all 13/13 `m > n` pairs.
+- **Broad transfer:** **Ouro-2.6B-Thinking `4/2`** matches `4/4` on batched GSM8K (`94.6%` vs. `94.3%`) at **2.0×** throughput (`247` vs. `122` tok/s at `B=16`); **Ouro-1.4B `4/1`** jumps `34.7 → 44.5`; **Inkling-2-Mini `3/2`** rescues fixed-depth collapse (`2.2% → 57.7%`, `+5.7*` vs. Distilled `2/2`); and **Lev** gains across all 13/13 `m > n` pairs (`+0.5` to `+7.5`, peaking at `+4.4` to `+7.5*` at 1 decision loop).
 
 <details>
 <summary><b>More Visual Highlights</b> (Per-Benchmark Breakdown, 512K Context Decay, Test-Time Scaling &amp; Cost/Solved)</summary>

@@ -1,6 +1,8 @@
 {
   "schema_version": 1,
-  "description": "Complete provenance for all 24 LoopBridge ModelScope checkpoints (SHA256), all 9 ModelScope dataset archives (6 GPQA-free 26.4B corpora + 3 Ouro training/eval archives, SHA256), 32 training run entries, Procrustes/Cross-Ridge fits, and tau2 visible-token split.",
+  "description": "Complete provenance for all 24 LoopBridge checkpoints on Hugging Face and ModelScope (SHA256), all 9 dataset archives (6 GPQA-free 26.4B corpora + 3 Ouro training/eval archives, SHA256), 32 training run entries, Procrustes/Cross-Ridge fits, and tau2 visible-token split.",
+  "huggingface_models_repo": "https://huggingface.co/yanghu819/LoopBridge",
+  "huggingface_datasets_repo": "https://huggingface.co/datasets/yanghu819/LoopBridge-Data",
   "modelscope_models_repo": "https://modelscope.cn/models/torushy/LoopBridge",
   "modelscope_datasets_repo": "https://modelscope.cn/datasets/torushy/LoopBridge-Data",
   "modelscope_checkpoint_sha256": {

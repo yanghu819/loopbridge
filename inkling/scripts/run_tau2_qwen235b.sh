@@ -13,7 +13,7 @@ export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
 
 MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
 MODEL_USER_235B="${MODEL_USER_235B:?Set MODEL_USER_235B to local Qwen3-235B-A22B-Instruct-2507-FP8 directory}"
-CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded torushy/LoopBridge (or its tml-d24-varloop subdir)}"
+CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded yanghu819/LoopBridge or torushy/LoopBridge (or its tml-d24-varloop subdir)}"
 [[ -d "${CKPT_DIR}/tml-d24-varloop" ]] && CKPT_DIR="${CKPT_DIR}/tml-d24-varloop"
 OUT_ROOT="${OUT_ROOT:-${REPO_ROOT}/eval_tau2_bench_qwen235b}"
 VLLM_PY="${VLLM_PY:-python3}"

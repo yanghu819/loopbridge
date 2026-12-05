@@ -266,9 +266,9 @@ def fig_tps_teaser():
         arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
     )
     ax1.annotate(
-        f"4/1: {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[2][1]:.1f}, {mt_lb[2][0]:.2f}×)",
+        f"4/1 (+LoRA): {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[2][1]:.1f}, {mt_lb[2][0]:.2f}×)",
         (mt_lb[2][0], mt_lb[2][1]), xytext=(-34, -8), textcoords="offset points",
-        fontsize=5.5, color=OURS, fontweight="bold", ha="right", va="top", linespacing=1.08,
+        fontsize=5.35, color=OURS, fontweight="bold", ha="right", va="top", linespacing=1.08,
         bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.16),
         arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=6,
     )
@@ -277,7 +277,7 @@ def fig_tps_teaser():
     _draw_pareto(
         ax2, ouro_ceil, ouro_nat, ouro_lb,
         title="(c) 2.6B Dense Ouro (n ≤ 2, 11-Bench)",
-        xlabel="E2E decode speedup vs. 4/4 (×)",
+        xlabel="E2E token speedup vs. 4/4 (×)",
         ylabel="11-bench avg (%)",
         xlim=(1.70, 4.58), ylim=(38.0, 81.5),
         xticks=[2.0, 2.8, 3.6, 4.4], yticks=[40, 50, 60, 70, 80],
@@ -362,7 +362,7 @@ def fig0():
     # Stage 1: Prefill (frozen backbone)
     box(1.0, 26.2, 24, 4.5, "prefill loop $m$")
     dots(13.0, 22.5); arrow(13.0, 24.1, 13.0, 25.9)
-    box(1.0, 15.8, 24, 4.5, "prefill loops $2..m{-}1$", size=5.65)
+    box(1.0, 15.8, 24, 4.5, "prefill loops $2\\dots m{-}1$", size=5.65)
     dots(13.0, 12.1); arrow(13.0, 13.7, 13.0, 15.5)
     box(1.0, 5.8, 24, 4.5, "prefill loop $1$")
     ax.text(13.0, 2.0, "Frozen model reads prompt\nonce in parallel ($m > n$)", ha="center", va="center", fontsize=5.7, color=NAT, linespacing=1.18)

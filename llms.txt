@@ -89,7 +89,7 @@ Main findings (95% paired bootstrap intervals in the paper):
     I-exact: flagship LB 4/1 (+LoRA, v8) hits 60.6% @ 8.4s (+10.2* p<1e-4, 1.64x; v3 4/1 61.6% @ 8.1s; LB 3/1 60.4% +10.0*),
     r=0 LB 4/2 hits 73.0% @ 8.4s (+3.1 p=0.061, 97.7% of 4/4 at 1.63x, edging LoRA 4/2 71.9% p=0.45), and r=0 LB 4/3 hits
     75.4% @ 10.6s (numerically #1 overall, matching full Orig 4/4 [+0.6 p=0.75] and Orig 3/3 [+1.7 p=0.30] at 1.30x).
-  * Isolated 8-GPU single-GPU-per-arm live vLLM systems & physical VRAM hero matrix (eval_b300_systems_hero.json, unpatched official vllm
+  * Isolated 8-GPU single-GPU-per-arm live vLLM serving & physical VRAM matrix (eval_b300_systems_hero.json, unpatched official vllm
     serve for Orig 1/1-4/4 vs live Policy I-exact, util=0.55, 262K max_len) & hardware Pareto (eval_hardware_pareto_b300.json):
     0.0% decode overhead (128K TPOT: 4/3 4.45 vs 4.46 ms, 4/2 3.18-3.22 vs 3.20 ms, 4/1 2.27 vs 2.50 ms; 1.29-2.87x decode &
     1.21-2.17x E2E speedup vs 4/4), 0.0% LoRA merge overhead (11.37 vs 11.40 s at 128K 5-turn), exact 78.82-79.39% 5-turn APC
@@ -100,7 +100,7 @@ Main findings (95% paired bootstrap intervals in the paper):
 Limitations stated by the author: timing on one NVIDIA GPU family up to batch 32; under extreme cold prefill-dominated
 batching (L=240K, B=32, out=64; 3,840:1 prompt-to-output), chunked-prefill queueing yields 0.98-1.01x batch wall time vs Orig
 4/4 (0.56-0.57x vs 2/2; 0.68-0.70x prefill-interleaved decode TPOT), whereas realistic reasoning and APC multi-turn workloads achieve
-1.20-2.87x; at n=3, r=0 LB 4/3 matches Orig 4/4 on tau2-bench and recovers 98.5% on BrowseComp-Plus, but trails Orig 3/3 on
+1.20-2.17x E2E (up to 2.66x live BrowseComp-Plus and 2.87x 240K TPOT); at n=3, r=0 LB 4/3 matches Orig 4/4 on tau2-bench and recovers 98.5% on BrowseComp-Plus, but trails Orig 3/3 on
 single-turn 512K top_p=1.0 MRCR (-5.6* pp; 3-bench avg -2.1*, p=0.038; freezing key maps with r=128 LoRA in V-only LB 4/3 recovers 86.9% MRCR
 and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Graph-safe Policy I-exact shadow buffers add
 +30.0%/+50.0%/+70.0% of raw global-KV VRAM (36.1/60.6/79.2 GiB static shadow; 184.5/209.1/219.8 vs 148.8 GiB startup VRAM under

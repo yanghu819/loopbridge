@@ -4,7 +4,7 @@ Parses `paper/latex/main.tex` directly and asserts EVERY SINGLE printed cell acr
 26.4B Inkling-2 tables (Tables 1, 11, 20, 21, 22, 23, 24, 25), Table 17 caption, provenance
 manifest (`inkling/results/provenance.json`), LaTeX figure/table citations, and file provenance
 against committed JSON records. Run with `--with-ouro` to also invoke
-`ouro/scripts/paper_numbers.py compute` for complete 43-page single-command verification.
+`ouro/scripts/paper_numbers.py compute --check-only` for complete single-command verification.
 
 Usage:
   python3 inkling/verify_paper_numbers.py
@@ -1029,8 +1029,8 @@ def main() -> None:
         sys.exit(1)
 
     if args.with_ouro:
-        print("[verify_paper_numbers] Running ouro/scripts/paper_numbers.py compute ...")
-        res = subprocess.run([sys.executable, str(REPO_ROOT / "ouro" / "scripts" / "paper_numbers.py"), "compute"], check=False)
+        print("[verify_paper_numbers] Running ouro/scripts/paper_numbers.py compute --check-only ...")
+        res = subprocess.run([sys.executable, str(REPO_ROOT / "ouro" / "scripts" / "paper_numbers.py"), "compute", "--check-only"], check=False)
         if res.returncode != 0:
             sys.exit(res.returncode)
 

@@ -493,26 +493,28 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
     ax1.hlines(ceil44, -0.45, 2.35, colors=NAT, linestyles=":", lw=1.0, zorder=2)
     ax1.text(0.95, ceil44 + 1.2, f"Orig 4/4 ({ceil44:.1f}%)", fontsize=5.4, color=NAT, ha="center", va="bottom")
     ax1.hlines(orig11, 2.80, 4.65, colors=NAT, linestyles="--", lw=0.9, zorder=2)
-    ax1.text(3.72, orig11 - 1.8, f"Orig 1/1 (@1): {orig11:.1f}%", fontsize=5.0, color=INK, fontweight="bold",
-             ha="center", va="top", bbox=dict(facecolor="white", edgecolor="#DDDDDD", lw=0.4, alpha=0.92, pad=0.18), zorder=8)
+    ax1.text(3.72, 65.5, f"Orig 1/1 (@1): {orig11:.1f}%", fontsize=5.2, color=INK, fontweight="bold",
+             ha="center", va="center", bbox=dict(facecolor="white", edgecolor="#CCCCCC", lw=0.45, alpha=0.95, pad=0.22), zorder=8)
+    ax1.annotate("", xy=(3.72, orig11 + 0.8), xytext=(3.72, 60.5),
+                 arrowprops=dict(arrowstyle="-|>", color=NAT, lw=0.65, mutation_scale=6.5), zorder=8)
 
     for i, (bar, (_, _, _, is_ours)) in enumerate(zip(bars1, a_specs)):
         h = bar.get_height()
         suf = "*" if is_ours else ""
-        ax1.annotate(f"{h:.1f}{suf}", (pos1[i], h), xytext=(0, 2.2), textcoords="offset points",
-                     ha="center", va="bottom", fontsize=5.8, fontweight="bold" if is_ours else "normal",
+        ax1.annotate(f"{h:.1f}{suf}", (pos1[i], h), xytext=(0, 1.4), textcoords="offset points",
+                     ha="center", va="bottom", fontsize=5.6, fontweight="bold" if is_ours else "normal",
                      color=OURS_DARK if is_ours else INK, zorder=7)
 
     ax1.axvline(2.58, color=GRID, lw=1.0)
-    ax1.text(0.95, 86.0, f"n = 2 (12M, r=0)\n+{m5_a[2]-m5_a[1]:.1f}* vs Tied KV · +{m3_a[2]-m3_a[1]:.1f}* long",
+    ax1.text(0.95, 93.8, f"n = 2 (12M, r=0)\n+{m5_a[2]-m5_a[1]:.1f}* vs Tied KV · +{m3_a[2]-m3_a[1]:.1f}* long",
              fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
-    ax1.text(3.72, 86.0, f"n = 1 (24M, r=64)\n+{m5_a[4]-m5_a[3]:.1f}* vs Dist · +{m3_a[4]-m3_a[3]:.1f}* long",
+    ax1.text(3.72, 93.8, f"n = 1 (24M, r=64)\n+{m5_a[4]-m5_a[3]:.1f}* vs Dist · +{m3_a[4]-m3_a[3]:.1f}* long",
              fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
 
     ax1.set_xticks(pos1)
     ax1.set_xticklabels([lab for _, lab, _, _ in a_specs], fontsize=5.7)
     ax1.set_ylabel("Accuracy (%, 5×avg@4)", fontsize=7.2)
-    ax1.set_ylim(28.0, 88.0)
+    ax1.set_ylim(0.0, 96.5)
     ax1.grid(axis="y", color=GRID, lw=0.6)
     ax1.set_axisbelow(True)
     ax1.set_title("(a) VarLoop 26.4B: Locked-Budget Tied Controls", fontsize=7.0, fontweight="bold", pad=6)
@@ -691,12 +693,12 @@ def make_multiturn_agentic_fig() -> None:
     (tx22, ty22, _), (tx42, ty42, _) = tau_pt("vl_orig_2_2_apc"), tau_pt("vl_lb_4_2_kv_policy_iex")
     (tx11, ty11, _), (tx41, ty41, _) = tau_pt("vl_orig_1_1_apc"), tau_pt("vl_lb_4_1_v8_policy_iex")
     (tx43, ty43, _) = tau_pt("vl_lb_4_3_kv_policy_iex")
-    ax2.annotate("", xy=(tx42, ty42 - 0.8), xytext=(tx22, ty22 + 0.8),
-                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
+    ax2.annotate("", xy=(tx42 + 0.015, ty42 - 0.6), xytext=(tx22 + 0.015, ty22 + 0.6),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0, connectionstyle="arc3,rad=0.35"), zorder=4)
     ax2.annotate("", xy=(tx41, ty41 - 1.3), xytext=(tx11 - 0.03, ty11 + 1.3),
                  arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.95, mutation_scale=7.0), zorder=4)
 
-    tau_nat_offs = {"4/4": (0, -11.0), "3/3": (10, -10.0), "2/2": (-10, -9.5), "1/1": (-9, -1.5)}
+    tau_nat_offs = {"4/4": (0, -11.0), "3/3": (10, -10.0), "2/2": (-12, -9.5), "1/1": (-9, -1.5)}
     for (x, y, lat), lab in tau_nat:
         ox, oy = tau_nat_offs[lab]
         ax2.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points", fontsize=5.7, color=NAT, ha="center")
@@ -762,27 +764,27 @@ def make_multiturn_agentic_fig() -> None:
 
     pct42_64 = (gy42[-1] / gy44[-1] - 1.0) * 100.0
     spd41_64 = gy41[-1] / gy44[-1]
-    ax3.annotate(f"LB 4/2 (✓ SLA): {gy42[-1]:.0f}\n(+{pct42_64:.0f}% both axes vs 4/4;\nOrig 2/2 ✗ fails SLA)", (ux42[-1], gy42[-1]),
-                 xytext=(-2, 18), textcoords="offset points", fontsize=4.5, fontweight="bold", color=OURS_DARK,
-                 ha="center", va="bottom", linespacing=1.05,
-                 bbox=dict(facecolor="#FFF5F0", edgecolor="#F2C6B4", lw=0.45, alpha=0.95, pad=0.14),
+    ax3.annotate(f"LB 4/2 (✓ SLA): {gy42[-1]:.0f}\n(+{pct42_64:.0f}% vs 4/4;\nOrig 2/2 ✗ fails SLA)", (ux42[-1], gy42[-1]),
+                 xytext=(-8, 16), textcoords="offset points", fontsize=4.85, fontweight="bold", color=OURS_DARK,
+                 ha="center", va="bottom", linespacing=1.06,
+                 bbox=dict(facecolor="#FFF5F0", edgecolor="#F2C6B4", lw=0.45, alpha=0.95, pad=0.16),
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.5), zorder=7)
-    ax3.annotate(f"4/1 B=8: {gy41[-1]:.0f}\n({spd41_64:.2f}× fast tier)", (ux41[-1], gy41[-1]), xytext=(10, 4),
-                 textcoords="offset points", fontsize=4.7, fontweight="bold", color=OURS, ha="left", va="center",
+    ax3.annotate(f"4/1 B=8: {gy41[-1]:.0f}\n({spd41_64:.2f}× fast tier)", (ux41[-1], gy41[-1]), xytext=(8, 4),
+                 textcoords="offset points", fontsize=5.0, fontweight="bold", color=OURS, ha="left", va="center",
                  linespacing=1.06, bbox=dict(facecolor="white", edgecolor="none", alpha=0.90, pad=0.14), zorder=7)
-    ax3.annotate("B=1", (ux41[0], gy41[0]), xytext=(5, 3.0), textcoords="offset points", fontsize=4.7, color=OURS, ha="left")
-    ax3.annotate("B=1", (ux44[0], gy44[0]), xytext=(4, -2.0), textcoords="offset points", fontsize=4.7, color="#666666", ha="left")
+    ax3.annotate("B=1", (ux41[0], gy41[0]), xytext=(5, 3.0), textcoords="offset points", fontsize=5.0, color=OURS, ha="left")
+    ax3.annotate("B=1", (ux44[0], gy44[0]), xytext=(4, -2.0), textcoords="offset points", fontsize=5.0, color="#666666", ha="left")
 
     ax3.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.4, labelpad=2.0)
     ax3.set_ylabel("GPU Throughput (tok/s / GPU)", fontsize=6.4)
-    ax3.set_xlim(48, 455)
-    ax3.set_ylim(0, 2540)
-    ax3.set_yticks([0, 500, 1000, 1500, 2000])
-    ax3.set_yticklabels(["0", "0.5k", "1.0k", "1.5k", "2.0k"])
+    ax3.set_xlim(48, 465)
+    ax3.set_ylim(0, 2780)
+    ax3.set_yticks([0, 500, 1000, 1500, 2000, 2500])
+    ax3.set_yticklabels(["0", "0.5k", "1.0k", "1.5k", "2.0k", "2.5k"])
     ax3.grid(color=GRID, lw=0.55)
     ax3.set_axisbelow(True)
     ax3.set_title("(c) Iso-Quality 64K Hardware Pareto", fontsize=6.5, fontweight="bold", pad=5)
-    ax3.legend(loc="upper left", fontsize=4.55, handlelength=1.2, handletextpad=0.32, labelspacing=0.20, borderaxespad=0.25,
+    ax3.legend(loc="upper left", fontsize=5.0, handlelength=1.2, handletextpad=0.32, labelspacing=0.20, borderaxespad=0.25,
                frameon=True, facecolor="white", edgecolor="#E5E5E5", framealpha=0.94)
 
     fig.subplots_adjust(left=0.062, right=0.992, top=0.88, bottom=0.18, wspace=0.26)
@@ -1040,7 +1042,7 @@ def make_hardware_pareto_fig() -> None:
 
     va = h100["vram_audit"]
     badge = (
-        f"≤80 GiB GPU (nvidia-smi):\n"
+        f"≤80 GiB GPU VRAM:\n"
         f"• 1-turn 4/2: {va['lb_4_2_st_80g']['nvidia_smi_startup_gib']:.1f} GiB (128K)\n"
         f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (+50%)"
     )
@@ -1058,8 +1060,8 @@ def make_hardware_pareto_fig() -> None:
     ax2.set_axisbelow(True)
 
     fig.legend([l1, l2, l3, l_fail],
-               ["LB 4/2 (✓ ≥73% τ² & ≥90% 256K)", "LB 4/1 (fast tier)", "Orig 4/4, 3/3 (✓ SLA)", "Orig 2/2 (✗ fails SLA)"],
-               loc="upper center", ncol=4, fontsize=5.35, frameon=False, bbox_to_anchor=(0.51, 0.995), handlelength=1.5, columnspacing=0.95)
+               ["LB 4/2 (✓ SLA: 73% τ² r=0 / 93% 256K LoRA)", "LB 4/1 (fast tier)", "Orig 4/4, 3/3 (✓ SLA)", "Orig 2/2 (✗ fails SLA)"],
+               loc="upper center", ncol=4, fontsize=5.0, frameon=False, bbox_to_anchor=(0.51, 0.995), handlelength=1.4, columnspacing=0.80)
     fig.subplots_adjust(left=0.075, right=0.985, top=0.81, bottom=0.16, wspace=0.20)
     save(fig, "fig_hardware_pareto")
 
