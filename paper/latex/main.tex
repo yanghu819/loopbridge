@@ -50,17 +50,16 @@
 
 \begin{abstract}
 Looped Transformers reuse one shared block for $n$ loops per token, saving weights at the cost of slow sequential
-decoding. Lowering $n$ speeds up generation, yet accuracy drops steeply. At batch~1, parallel prompt prefill takes
+decoding. Lowering $n$ speeds up generation, yet accuracy drops steeply. At batch~1, however, parallel prefill takes
 $<3\%$ of reasoning runtime while sequential decode takes $>97\%$. We untie the two phases---$m$ prefill loops and $n$
-decode loops, written $m/n$---reading prompts deeply ($m$) while decoding fast ($n{<}m$). To bridge deep prompt caches
-to shallow decode loops at zero decode cost, we introduce \emph{LoopBridge}: a prompt KV bridge folded once after
-prefill, optional merged decode LoRA, and \emph{Dual-View Shadow APC} in vLLM for multi-turn agents. Across 26.4B
-\texttt{TML-d24-varloop} and dense Ouro-2.6B, LoopBridge (+merged LoRA) lifts single-turn 4/1 and 4/2 over symmetric
-1/1 and 2/2 by $+16.1$ and $+5.3$~pp ($2.72\times$ and $1.73\times$ decode speed vs.\ 4/4) on Inkling-2, and by
-$+14.0$ ($4.1\times$) and $+5.4$~pp ($2.1\times$) on Ouro-2.6B. Across 29,944 live agent episodes, the 0.02\%
-frozen-decoder bridge ($r{=}0$) alone matches 4/4 on $\tau^2$-bench at 4/3 ($1.30\times$ faster) and lifts
-BrowseComp-Plus 4/2 over 2/2 by $+3.3$~pp ($2.02\times$ vs.\ 4/4), while 4/1 (+merged LoRA) gains $+12.4$~pp over 1/1
-($2.66\times$ faster, $-53\%$ LLM-seconds per solved task vs.\ 4/4).
+decode loops, written $m/n$---reading prompts deeply ($m$) while decoding fast ($n{<}m$). Because shared weights leave
+latent capacity inside shallow decoders, the main bottleneck is weaker shallow-prefill keys and the representation shift
+from untying. We propose \emph{LoopBridge}, a prompt KV bridge folded once after prefill at zero decode cost, with
+optional merged decode LoRA and \emph{Dual-View Shadow APC} in vLLM for multi-turn agents. Across 26.4B
+\texttt{Inkling-2} and dense Ouro, LoopBridge (+LoRA) lifts single-turn 4/1 and 4/2 by up to $+16.1$ and $+5.4$~pp over
+symmetric baselines ($1.7$--$4.1\times$ vs.\ 4/4). Across 29,944 agent episodes, a 0.02\% frozen-decoder bridge
+($r{=}0$) alone matches 4/4 on $\tau^2$-bench at 4/3 ($1.30\times$), while 4/1 (+LoRA) gains $+12.4$~pp on
+BrowseComp-Plus ($2.66\times$, $-53\%$ LLM-seconds per solved task).
 \end{abstract}
 
 \section{Introduction}
@@ -89,10 +88,9 @@ adding parameters---from dense 1.4B--2.6B models such as Ouro~\citep{ouro} to 26
 1M context)~\citep{inkling2}. Yet serving looped models remains slow because every generated token must step through all
 $n$ loops sequentially.
 
-Lowering the shared loop count $n$ accelerates generation at a steep accuracy cost: cutting from 4 to 2 loops drops 8.2
-points on Ouro-2.6B and 13.8 points on official \texttt{top\_p=1.0} \texttt{TML-d24-varloop} (67.3\% vs.\ 81.1\%), while
-fixed-depth models such as \texttt{Inkling-2-Mini} collapse completely (Figure~\ref{fig:teaser},
-Section~\ref{sec:inkling_main}).
+Lowering the shared loop count $n$ speeds up generation at a steep accuracy cost: halving from 4 to 2 loops drops
+8--14 points on variable-depth models, while fixed-depth models such as \texttt{Inkling-2-Mini} collapse outright
+(Figure~\ref{fig:teaser}, Section~\ref{sec:inkling_main}).
 
 This drop stems from coupling two phases with opposite compute profiles. Prompt prefill runs in parallel once per
 request and takes $<3\%$ of batch-1 chain-of-thought (CoT) time, whereas sequential decode takes $>97\%$
@@ -102,49 +100,45 @@ model---so one frozen backbone reads prompts deeply ($m$) and decodes fast ($n{<
 systems~\citep{deepshallow}.
 
 Why should a shallow $n$-loop decoder benefit from deep $m$-loop prefill at all? Because every loop shares the same
-weights, a shallow decoder already retains substantial reasoning and long-context readout capacity in its frozen
-weights---its primary bottleneck is attending to weaker shallow-prefill keys. Controlled dark-memory probes on 26.4B
-\texttt{TML-d24-varloop} (Appendix~\ref{app:inkling}) bear this out: simply untying $m$ and $n$ leaves a
-\emph{contextual representation shift} between deep prompt KV caches and shallow decode loops (weakening long-context
-recall on variable-depth models, and collapsing fixed-depth or un-gated $n{=}1$ decoders: \texttt{Inkling-2-Mini}~3/2
-falls to 2.2\%; Ouro-2.6B~4/1 drops from 44.2 to 28.7; Table~\ref{tab:main}). Yet linearly aligning \emph{only} the
-deep prompt KV cache into the shallow decoder's space ($r{=}0$, 0.02\% of weights, frozen decoder) recovers 59.2\% of
-the held-out 2/2$\to$4/4 accuracy gap, versus just 1.4\% for an identical KV adapter trained on shallow 2/2 prefill.
+weights, a shallow decoder retains latent reasoning and long-context readout capacity in its frozen weights---its main
+bottleneck is attending to weaker shallow-prefill keys. Simply untying $m$ and $n$, however, creates a \emph{contextual
+representation shift} between deep prompt KV caches and shallow decode loops, weakening long-context recall on
+variable-depth models and collapsing fixed-depth or un-gated $n{=}1$ decoders (Table~\ref{tab:main}). Controlled
+dark-memory probes on 26.4B \texttt{TML-d24-varloop} (Appendix~\ref{app:inkling}) confirm both points: linearly
+aligning \emph{only} the deep prompt KV cache into the shallow decoder's space (with the decoder completely frozen)
+recovers 59.2\% of the held-out 2/2$\to$4/4 accuracy gap, versus just 1.4\% for an identical KV adapter trained on
+shallow 2/2 prefill.
 
-We operationalize this insight with \emph{LoopBridge} (Section~\ref{sec:method}, Figure~\ref{fig:method}), which closes
-the representation shift at zero per-token decode compute via two lightweight components:
+We operationalize this finding with \emph{LoopBridge} (Section~\ref{sec:method}, Figure~\ref{fig:method}), which closes
+the representation shift at zero per-token decode compute via two lightweight modules:
 \begin{enumerate}
-\item \textbf{Prompt KV Bridge ($M^K, M^V$).} Small linear projections map deep $m$-loop prompt KV caches into the
-subspace expected by $n$-loop decode and fold into the cache \emph{once} after prefill. On 26.4B MoE agents at
-$n{\ge}2$, training only this 4.46--6.55M-parameter bridge ($r{=}0$, 0.02\% of weights, zero edits to the base model)
-already matches full decode-LoRA tuning.
-\item \textbf{Merged Decode LoRA.} When decode weights also need adaptation---on fixed-depth models, un-gated $n{=}1$,
-or uncapped \texttt{top\_p=1.0} long chains at $n{=}2$---we add decode-only LoRA~\citep{lora} and statically merge it
-before serving ($<1\%$ decode overhead).
+\item \textbf{Prompt KV Bridge ($M^K, M^V$).} Linear maps project deep $m$-loop prompt KV caches into the subspace
+expected by $n$-loop decode and fold into the cache \emph{once} after prefill. On variable-depth 26.4B MoE agents at
+$n{\ge}2$, this frozen-decoder bridge alone ($r{=}0$, 0.02\% of weights) already matches full decode-LoRA tuning.
+\item \textbf{Merged Decode LoRA.} When decode weights also need adaptation---on fixed-depth backbones, un-gated
+$n{=}1$, or long uncapped single-turn reasoning at $n{=}2$---we pair the bridge with decode-only LoRA~\citep{lora}
+statically merged before serving ($<1\%$ overhead).
 \end{enumerate}
 
-Multi-turn agents introduce a systems challenge: each turn appends a shallow answer $A_{t-1}$ and tool output $U_t$ to
-the history. Re-prefilling the entire conversation destroys latency on short turns, whereas folding KV maps in place
-corrupts shared prefix blocks. We solve this in Thinking Machines' Inkling-2 vLLM engine with \emph{Dual-View Shadow
-APC} (Section~\ref{sec:mt_method}): prefill reuses clean raw $m$-loop prefix caches via Automatic Prefix Caching (APC),
-while decode reads a parallel folded shadow view on the three mapped global layers, sustaining 94--96\% live agentic
-APC at sub-3~ms fold cost.
+Multi-turn agents introduce an additional systems challenge: each turn appends a shallow answer $A_{t-1}$ and new tool
+output $U_t$ to the history. Re-prefilling the entire conversation destroys latency on short turns, whereas folding KV
+maps in place corrupts shared prefix blocks. We solve this in Thinking Machines' Inkling-2 vLLM engine with
+\emph{Dual-View Shadow APC} (Section~\ref{sec:mt_method}): prefill reuses clean raw $m$-loop prefixes via Automatic
+Prefix Caching (APC), while decode reads a parallel folded shadow view on the three mapped global layers, sustaining
+94--96\% live agentic APC with negligible fold overhead.
 
 In summary, we make three contributions:
 \begin{itemize}
-\item \textbf{Asymmetric looping \& shadow prefix caching.} We formulate $m/n$ ($m{>}n$) inference for looped models
-and introduce LoopBridge alongside Dual-View Shadow APC in single-GPU vLLM, removing contextual representation shift at
-zero per-token decode cost.
-\item \textbf{Frontier-scale MoE \& agentic gains.} On 26.4B \texttt{TML-d24-varloop}, LoopBridge (+merged LoRA) lifts
-uncapped single-turn accuracy by $+16.1^\ast$ at 4/1 ($2.72\times$) and $+5.3^\ast$ at 4/2 ($1.73\times$). Across
-29,944 live agent episodes (BrowseComp-Plus and external \texttt{Qwen3-235B} $\tau^2$-bench), the 0.02\% frozen-decoder
-bridge ($r{=}0$) suffices at $n{\ge}2$---matching 4/4 on $\tau^2$-bench at 4/3 ($1.30\times$) and beating 2/2 on
-BrowseComp-Plus at 4/2 by $+3.3^\ast$ ($2.02\times$)---while 4/1 (+merged LoRA) gains $+12.4^\ast$ at $2.66\times$ and
-cuts LLM-seconds per solved task by 53\%.
-\item \textbf{Real hardware speed \& cross-family transfer.} Isolated single-GPU vLLM serving confirms $<1\%$
-decode/LoRA overhead and 1.21--$2.17\times$ end-to-end speedups. On dense Ouro-2.6B, one shared adapter lifts every
-$m{>}n$ pair ($+14.0$ at 4/1, $+5.4$ at 4/2), and the same recipe transfers to Ouro-1.4B, Thinking, and Lev decision
-models.
+\item \textbf{Asymmetric looping \& mechanistic diagnosis.} We untie prefill and decode loop counts \mbox{($m/n$, $m{>}n$)}
+inside a single frozen model, identify contextual representation shift as the failure mode of direct untying, and show
+via dark-memory probes that aligning prompt KV alone unlocks shallow decoders' latent capacity.
+\item \textbf{LoopBridge \& multi-turn shadow APC.} We introduce a one-shot prompt KV bridge with optional merged decode
+LoRA---adding zero per-token decode compute---alongside \emph{Dual-View Shadow APC} in single-GPU vLLM to preserve
+prefix caching across multi-turn agent trajectories.
+\item \textbf{Broad validation across scales and agents.} Across 26.4B \texttt{Inkling-2} (single-turn reasoning,
+long-context retrieval up to 512K, and 29,944 live agent episodes on BrowseComp-Plus and $\tau^2$-bench) as well as
+dense Ouro, Thinking, and Lev models, LoopBridge consistently advances the accuracy--speed Pareto frontier
+(Figure~\ref{fig:teaser}) with real single-GPU end-to-end speedups ($1.2$--$2.7\times$).
 \end{itemize}
 
 \begin{figure*}[t]
