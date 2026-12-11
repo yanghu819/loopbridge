@@ -63,22 +63,23 @@ def draw(theme):
 
     tps_base = e2e_tps("native4st")
     ouro_ceil = avg_cell["native4"]
-    ouro_nat = [(e2e_tps(f"native{n}st") / tps_base, avg_cell[f"native{n}"], f"{n}/{n}") for n in (2, 1)]
+    ouro_nat = [(e2e_tps(f"native{n}st") / tps_base, avg_cell[f"native{n}"], f"{n}/{n}") for n in (4, 3, 2, 1)]
     ouro_lb = [(e2e_tps(f"a4x{n}pm") / tps_base, avg_cell[f"a4{n}"], f"4/{n}") for n in (2, 1)]
 
-    fig, (ax0, ax1, ax2) = plt.subplots(1, 3, figsize=(11.2, 3.45))
+    fig, (ax0, ax1, ax2) = plt.subplots(1, 3, figsize=(11.4, 3.55))
 
-    def _draw_pareto(ax, ceil_y, nat, lb, title, xlabel, ylabel, xlim, ylim, xticks, yticks, nat_offs):
+    def _draw_pareto(ax, ceil_y, nat, lb, shade_nat, title, xlabel, ylabel, xlim, ylim, xticks, yticks, nat_offs):
         nx, ny = [p[0] for p in nat], [p[1] for p in nat]
         lx, ly = [p[0] for p in lb], [p[1] for p in lb]
-        ax.axhline(ceil_y, color=c["nat"], lw=1.0, ls=":", alpha=0.80, zorder=1)
-        ax.fill(lx + nx[::-1], ly + ny[::-1], color=c["ours"], alpha=0.085, lw=0, zorder=1)
+        snx, sny = [p[0] for p in shade_nat], [p[1] for p in shade_nat]
+        ax.axhline(ceil_y, color=c["nat"], lw=1.0, ls=":", alpha=0.75, zorder=1)
+        ax.fill(lx + snx[::-1], ly + sny[::-1], color=c["ours"], alpha=0.085, lw=0, zorder=1)
         ax.plot(nx, ny, "--", color=c["nat_light"], lw=1.50, zorder=2)
-        ax.scatter(nx, ny, s=38, color=c["nat"], edgecolor=c["bg"], lw=0.6, zorder=4)
+        ax.scatter(nx, ny, s=36, color=c["nat"], edgecolor=c["bg"], lw=0.6, zorder=4)
         for x, y, lab in nat:
             ox, oy, ha = nat_offs[lab]
             ax.annotate(lab, (x, y), xytext=(ox, oy), textcoords="offset points",
-                        fontsize=7.4, color=c["nat"], ha=ha, va="center")
+                        fontsize=7.3, color=c["nat"], ha=ha, va="center")
         ax.plot(lx, ly, "-", color=c["ours"], lw=2.2, zorder=3)
         ax.scatter(lx, ly, marker="s", s=46, color=c["ours"], edgecolor=c["bg"], lw=0.65, zorder=5)
         ax.set_title(title, fontsize=8.4, color=c["ink"], fontweight="bold", pad=6.5)
@@ -93,112 +94,125 @@ def draw(theme):
         ax.set_axisbelow(True)
         ax.tick_params(labelsize=7.4)
 
-    # Panel (a): 26.4B Single-Turn (n<=2)
-    st_ceil, st_nat, st_lb = INKL["nat"][0][1], INKL["nat"][2:], INKL["lb"][1:]
+    # Panel (a): 26.4B Single-Turn (3-Bench)
+    st_ceil, st_nat, st_lb_43, st_lb = INKL["nat"][0][1], INKL["nat"], INKL["lb"][0], INKL["lb"][1:]
     _draw_pareto(
-        ax0, st_ceil, st_nat, st_lb,
-        title="(a) 26.4B Single-Turn (n ≤ 2, 3-Bench)",
-        xlabel="Decode speedup vs. 4/4 (×)", ylabel="3-bench avg (%)",
-        xlim=(1.46, 3.00), ylim=(30.0, 91.5),
-        xticks=[1.6, 2.0, 2.4, 2.8], yticks=[40, 50, 60, 70, 80],
-        nat_offs={"2/2": (-4, -11.5, "center"), "1/1": (-8, -1.5, "right")},
+        ax0, st_ceil, st_nat, st_lb, st_nat[2:],
+        title="(a) 26.4B Single-Turn (3-Bench)",
+        xlabel="128K decode speedup vs. 4/4 (×)", ylabel="3-bench avg (%)",
+        xlim=(0.86, 2.98), ylim=(30.0, 91.5),
+        xticks=[1.0, 1.5, 2.0, 2.5, 3.0], yticks=[40, 50, 60, 70, 80],
+        nat_offs={"4/4": (0, 10.0, "center"), "3/3": (6, 8.5, "left"),
+                  "2/2": (-4, -11.0, "center"), "1/1": (-8, -1.5, "right")},
     )
-    ax0.text(2.96, st_ceil + 1.5, f"4/4 ceiling: {st_ceil:.1f}%",
-             fontsize=6.6, color=c["nat"], fontweight="bold", ha="right", va="bottom")
-    ax0.annotate("", xy=(st_lb[0][0], st_lb[0][1] - 1.9), xytext=(st_nat[0][0], st_nat[0][1] + 1.9),
+    ax0.text(2.95, st_ceil + 1.5, f"4/4: {st_ceil:.1f}%",
+             fontsize=6.5, color=c["nat"], fontweight="bold", ha="right", va="bottom")
+    ax0.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=46, facecolor=c["bg"],
+                edgecolor=c["ours"], lw=1.4, zorder=5)
+    ax0.annotate(
+        f"4/3 (r=0)\n{st_lb_43[1]:.1f}%", (st_lb_43[0], st_lb_43[1]),
+        xytext=(-16, -18), textcoords="offset points",
+        fontsize=6.1, color=c["ours"], ha="center", va="top", linespacing=1.08,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.84, pad=0.14),
+        arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.5, shrinkA=0, shrinkB=3.0), zorder=6,
+    )
+    ax0.annotate("", xy=(st_lb[0][0], st_lb[0][1] - 1.9), xytext=(st_nat[2][0], st_nat[2][1] + 1.9),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.05, mutation_scale=8.0), zorder=4)
-    ax0.annotate("", xy=(st_lb[1][0], st_lb[1][1] - 2.0), xytext=(st_nat[1][0], st_nat[1][1] + 2.0),
+    ax0.annotate("", xy=(st_lb[1][0], st_lb[1][1] - 2.0), xytext=(st_nat[3][0], st_nat[3][1] + 2.0),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.05, mutation_scale=8.0), zorder=4)
     ax0.annotate(
-        f"4/2: {st_lb[0][1]:.1f}%\n(+{st_lb[0][1] - st_nat[0][1]:.1f}*, {st_lb[0][0]:.2f}×)",
-        (st_lb[0][0], st_lb[0][1]), xytext=(16, 4), textcoords="offset points",
-        fontsize=6.9, color=c["ours"], fontweight="bold", ha="left", va="center", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.22),
+        f"4/2 (r=128): {st_lb[0][1]:.1f}%\n(+{st_lb[0][1] - st_nat[2][1]:.1f}*, {st_lb[0][0]:.2f}×)",
+        (st_lb[0][0], st_lb[0][1]), xytext=(16, 12), textcoords="offset points",
+        fontsize=6.6, color=c["ours"], fontweight="bold", ha="left", va="center", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.20),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
     ax0.annotate(
-        f"4/1: {st_lb[1][1]:.1f}%\n(+{st_lb[1][1] - st_nat[1][1]:.1f}*, {st_lb[1][0]:.2f}×)",
-        (st_lb[1][0], st_lb[1][1]), xytext=(-12, 19), textcoords="offset points",
-        fontsize=6.9, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.90, pad=0.22),
+        f"4/1 (r=128): {st_lb[1][1]:.1f}%\n(+{st_lb[1][1] - st_nat[3][1]:.1f}*, {st_lb[1][0]:.2f}×)",
+        (st_lb[1][0], st_lb[1][1]), xytext=(-14, 24), textcoords="offset points",
+        fontsize=6.6, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.90, pad=0.20),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
 
-    # Panel (b): 26.4B Multi-Turn Agents (n<=3)
-    mt_ceil, mt_nat, mt_lb = INKL["mt_nat"][0][1], INKL["mt_nat"][1:], INKL["mt_lb"]
+    # Panel (b): 26.4B Multi-Turn Agents (2-Bench)
+    mt_ceil, mt_nat, mt_lb = INKL["mt_nat"][0][1], INKL["mt_nat"], INKL["mt_lb"]
     _draw_pareto(
-        ax1, mt_ceil, mt_nat, mt_lb,
-        title="(b) 26.4B Agents (n ≤ 3, 2-Bench)",
+        ax1, mt_ceil, mt_nat, mt_lb, mt_nat[1:],
+        title="(b) 26.4B Agents (2-Bench)",
         xlabel="Agent wall speedup vs. 4/4 (×)", ylabel="2-bench avg (%)",
-        xlim=(1.16, 2.34), ylim=(34.0, 75.5),
-        xticks=[1.2, 1.5, 1.8, 2.1], yticks=[40, 50, 60, 70],
-        nat_offs={"3/3": (0, -11.5, "center"), "2/2": (-6, -11.5, "center"), "1/1": (-8, -1.5, "right")},
+        xlim=(0.88, 2.34), ylim=(33.0, 76.0),
+        xticks=[1.0, 1.4, 1.8, 2.2], yticks=[40, 50, 60, 70],
+        nat_offs={"4/4": (0, -11.0, "center"), "3/3": (0, -11.0, "center"),
+                  "2/2": (-6, -11.0, "center"), "1/1": (-8, -1.5, "right")},
     )
-    ax1.text(2.32, mt_ceil + 0.7, f"4/4 ceiling: {mt_ceil:.1f}%",
+    ax1.text(2.31, mt_ceil + 0.8, f"4/4: {mt_ceil:.1f}%",
              fontsize=6.3, color=c["nat"], fontweight="bold", ha="right", va="bottom")
-    ax1.annotate("", xy=(mt_lb[1][0], mt_lb[1][1] - 1.1), xytext=(mt_nat[1][0], mt_nat[1][1] + 1.1),
+    ax1.annotate("", xy=(mt_lb[1][0], mt_lb[1][1] - 1.1), xytext=(mt_nat[2][0], mt_nat[2][1] + 1.1),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.05, mutation_scale=8.0), zorder=4)
-    ax1.annotate("", xy=(mt_lb[2][0], mt_lb[2][1] - 1.3), xytext=(mt_nat[2][0], mt_nat[2][1] + 1.3),
+    ax1.annotate("", xy=(mt_lb[2][0], mt_lb[2][1] - 1.3), xytext=(mt_nat[3][0], mt_nat[3][1] + 1.3),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.05, mutation_scale=8.0), zorder=4)
     ax1.annotate(
         f"4/3 (r=0): {mt_lb[0][1]:.1f}%\n(≈4/4, {mt_lb[0][0]:.2f}×)",
-        (mt_lb[0][0], mt_lb[0][1]), xytext=(-12, 15), textcoords="offset points",
-        fontsize=6.5, color=c["ours"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.20),
+        (mt_lb[0][0], mt_lb[0][1]), xytext=(-34, 18), textcoords="offset points",
+        fontsize=6.4, color=c["ours"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.18),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
     ax1.annotate(
-        f"4/2 (r=0): {mt_lb[1][1]:.1f}%\n(+{mt_lb[1][1] - mt_nat[1][1]:.1f}, {mt_lb[1][0]:.2f}×)",
-        (mt_lb[1][0], mt_lb[1][1]), xytext=(30, 27), textcoords="offset points",
-        fontsize=6.5, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.20),
+        f"4/2 (r=0): {mt_lb[1][1]:.1f}%\n(+{mt_lb[1][1] - mt_nat[2][1]:.1f}, {mt_lb[1][0]:.2f}×)",
+        (mt_lb[1][0], mt_lb[1][1]), xytext=(20, 26), textcoords="offset points",
+        fontsize=6.4, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.18),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
     ax1.annotate(
-        f"4/1: {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[2][1]:.1f}, {mt_lb[2][0]:.2f}×)",
-        (mt_lb[2][0], mt_lb[2][1]), xytext=(-42, -10), textcoords="offset points",
-        fontsize=6.7, color=c["ours"], fontweight="bold", ha="right", va="top", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.92, pad=0.22),
+        f"4/1 (r=128): {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[3][1]:.1f}, {mt_lb[2][0]:.2f}×)",
+        (mt_lb[2][0], mt_lb[2][1]), xytext=(-36, -10), textcoords="offset points",
+        fontsize=6.4, color=c["ours"], fontweight="bold", ha="right", va="top", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.92, pad=0.20),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
 
-    # Panel (c): 2.6B Dense Ouro (n<=2)
+    # Panel (c): 2.6B Dense Ouro (11-Bench)
     _draw_pareto(
-        ax2, ouro_ceil, ouro_nat, ouro_lb,
-        title="(c) 2.6B Dense Ouro (n ≤ 2, 11-Bench)",
-        xlabel="E2E decode speedup vs. 4/4 (×)", ylabel="11-bench avg (%)",
-        xlim=(1.70, 4.58), ylim=(38.0, 81.5),
-        xticks=[2.0, 2.8, 3.6, 4.4], yticks=[40, 50, 60, 70, 80],
-        nat_offs={"2/2": (-3, -11.5, "center"), "1/1": (-8, -1.5, "right")},
+        ax2, ouro_ceil, ouro_nat, ouro_lb, ouro_nat[2:],
+        title="(c) 2.6B Dense Ouro (11-Bench)",
+        xlabel="E2E token speedup vs. 4/4 (×)", ylabel="11-bench avg (%)",
+        xlim=(0.76, 4.55), ylim=(38.0, 82.0),
+        xticks=[1.0, 2.0, 3.0, 4.0], yticks=[40, 50, 60, 70, 80],
+        nat_offs={"4/4": (2, 10.0, "left"), "3/3": (3, 9.0, "left"),
+                  "2/2": (-3, -11.0, "center"), "1/1": (-8, -1.5, "right")},
     )
-    ax2.text(4.54, ouro_ceil + 1.4, f"4/4 ceiling: {ouro_ceil:.1f}%",
-             fontsize=6.6, color=c["nat"], fontweight="bold", ha="right", va="bottom")
-    ax2.annotate("", xy=(ouro_lb[0][0], ouro_lb[0][1] - 1.4), xytext=(ouro_nat[0][0], ouro_nat[0][1] + 1.4),
+    ax2.text(4.50, ouro_ceil + 1.4, f"4/4: {ouro_ceil:.1f}%",
+             fontsize=6.5, color=c["nat"], fontweight="bold", ha="right", va="bottom")
+    ax2.annotate("", xy=(ouro_lb[0][0], ouro_lb[0][1] - 1.4), xytext=(ouro_nat[2][0], ouro_nat[2][1] + 1.4),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.05, mutation_scale=8.0), zorder=4)
-    ax2.annotate("", xy=(ouro_lb[1][0], ouro_lb[1][1] - 1.6), xytext=(ouro_nat[1][0], ouro_nat[1][1] + 1.6),
+    ax2.annotate("", xy=(ouro_lb[1][0], ouro_lb[1][1] - 1.6), xytext=(ouro_nat[3][0], ouro_nat[3][1] + 1.6),
                  arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.05, mutation_scale=8.0), zorder=4)
     ax2.annotate(
-        f"4/2: {ouro_lb[0][1]:.1f}%\n(+{ouro_lb[0][1] - ouro_nat[0][1]:.1f}, {ouro_lb[0][0]:.2f}×)",
-        (ouro_lb[0][0], ouro_lb[0][1]), xytext=(-4, 16), textcoords="offset points",
-        fontsize=6.9, color=c["ours"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.22),
+        f"4/2 (r=16): {ouro_lb[0][1]:.1f}%\n(+{ouro_lb[0][1] - ouro_nat[2][1]:.1f}, {ouro_lb[0][0]:.2f}×)",
+        (ouro_lb[0][0], ouro_lb[0][1]), xytext=(-2, 16), textcoords="offset points",
+        fontsize=6.6, color=c["ours"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.20),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
     ax2.annotate(
-        f"4/1: {ouro_lb[1][1]:.1f}%\n(+{ouro_lb[1][1] - ouro_nat[1][1]:.1f}, {ouro_lb[1][0]:.2f}×)",
-        (ouro_lb[1][0], ouro_lb[1][1]), xytext=(-14, 18), textcoords="offset points",
-        fontsize=6.9, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.90, pad=0.22),
+        f"4/1 (r=16): {ouro_lb[1][1]:.1f}%\n(+{ouro_lb[1][1] - ouro_nat[3][1]:.1f}, {ouro_lb[1][0]:.2f}×)",
+        (ouro_lb[1][0], ouro_lb[1][1]), xytext=(-18, 20), textcoords="offset points",
+        fontsize=6.6, color=c["ours"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.90, pad=0.20),
         arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
 
     handles = [
-        plt.Line2D([], [], color=c["nat_light"], ls="--", lw=1.50, marker="o", mfc=c["nat"], mec=c["bg"], ms=5.8, label="Original n/n (tied)"),
-        plt.Line2D([], [], color=c["ours"], ls="-", lw=2.2, marker="s", mfc=c["ours"], mec=c["bg"], ms=6.0, label="LoopBridge 4/n (ours)"),
-        plt.Line2D([], [], color=c["nat"], ls=":", lw=1.1, alpha=0.85, label="Original 4/4 ceiling (1.0×)"),
+        plt.Line2D([], [], color=c["nat_light"], ls="--", lw=1.50, marker="o", mfc=c["nat"], mec=c["bg"], ms=5.6, label="Original n/n (tied)"),
+        plt.Line2D([], [], color=c["ours"], ls="-", lw=2.2, marker="s", mfc=c["ours"], mec=c["bg"], ms=5.8, label="LoopBridge 4/n (ours)"),
+        plt.Line2D([], [], color="none", marker="s", mfc=c["bg"], mec=c["ours"], mew=1.4, ms=5.8, label="4/3 (r=0) boundary"),
+        plt.Line2D([], [], color=c["nat"], ls=":", lw=1.05, alpha=0.82, label="Original 4/4 ceiling (1.0×)"),
     ]
-    leg = fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.51, 1.005), ncol=3,
-                     fontsize=7.8, handlelength=1.8, columnspacing=1.8, handletextpad=0.5, frameon=False)
+    leg = fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.51, 1.008), ncol=4,
+                     fontsize=7.5, handlelength=1.7, columnspacing=1.35, handletextpad=0.45, frameon=False)
     for t in leg.get_texts():
         t.set_color(c["ink"])
 

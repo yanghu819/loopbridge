@@ -37,6 +37,7 @@ RES_DIR = REPO_ROOT / "inkling" / "results"
 
 def _strip_tex(s: str) -> str:
     s = re.sub(r"\\rowcolor\{[^}]*\}", "", s)
+    s = re.sub(r"\\texttt\{([^}]*)\}", r"\1", s)
     s = re.sub(r"\\(?:textbf|texttt|emph|mbox)\{([^}]*)\}", r"\1", s)
     s = re.sub(r"\$\^\\(?:ast|star|dagger|ddagger|S)\$", "", s)
     s = re.sub(r"\^\\(?:ast|star|dagger|ddagger|S)", "", s)
@@ -1005,6 +1006,51 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
         v.eq(f"prov_params:{rk}", round(tp, 1), expected_m)
 
 
+def verify_table3_mechanism(tex: str, v: Verifier) -> None:
+    """Verify every numeric cell in Main-Body Table 3 (tab:mechanism_ablation) against live JSONs."""
+    t3_rows = [r for r in _parse_rows(_extract_table_block(tex, "tab:mechanism_ablation")) if not r[0].startswith("Backbone")]
+    ouro_nums = json.loads((REPO_ROOT / "ouro" / "results" / "paper_numbers.json").read_text())["main_table"]
+    ruler_row = next(r for r in ouro_nums if r["bench"] == "RULER-16K")
+    ea4 = json.loads((RES_DIR / "eval_official_exact_avg4.json").read_text())
+    ex1 = json.loads((RES_DIR / "eval_official_exact.json").read_text())
+
+    b5 = ["gpqa_diamond_high", "livecodebench_v6_high", "mrcr_8n_256k_512k", "graphwalks_bfs_256k", "longbench_v2_1m"]
+    b3 = ["mrcr_8n_256k_512k", "graphwalks_bfs_256k", "longbench_v2_1m"]
+
+    def avg_b(src: dict, arm: str, keys: list[str]) -> float:
+        return sum(pct(src[arm][k]["score"]) for k in keys) / len(keys)
+
+    ouro_map = [
+        ("Ouro-2.6B (11-task", "native 1/1"),
+        ("Ouro-2.6B (Tied Distilled", "distilled r80 1/1"),
+        ("Ouro-2.6B (Training-free", "training-free 4/1"),
+        ("Ouro-2.6B (Multi-", "aligned LoRA-only 4/1"),
+        ("Ouro-2.6B (Fixed-", "fixed-4 LoRA 4/1"),
+        ("Ouro-2.6B (LoopBridge", "aligned adapter 4/1"),
+    ]
+    ink_map = [
+        ("Inkling-2-Mini (TF Anchored", ex1, "mini_tf_3_2_anchored", b5, b3),
+        ("Inkling-2-Mini (Tied Distilled", ea4, "mini_distilled_2_2_v3", b5, b3),
+        ("Inkling-2-Mini (LoopBridge", ea4, "mini_lb_3_2_24m", b5, b3),
+        ("VarLoop Original", ea4, "vl_native_2_2", b5, ["mrcr_8n_256k_512k"]),
+        ("VarLoop Tied KV-Only", ea4, "vl_kvonly_2_2_t4_12m", b5, ["mrcr_8n_256k_512k"]),
+        ("VarLoop Training-free Anchored", ea4, "vl_tf_4_2_anchored", b5, ["mrcr_8n_256k_512k"]),
+        ("VarLoop Training-free Tail", ea4, "vl_tf_4_2_tail", b5, ["mrcr_8n_256k_512k"]),
+        ("VarLoop LoopBridge KV-Only", ea4, "vl_lb_4_2_kvonly_12m", b5, ["mrcr_8n_256k_512k"]),
+    ]
+    v.eq("tab3_row_count", len(t3_rows), len(ouro_map) + len(ink_map))
+    for prefix, col in ouro_map:
+        row = next(r for r in t3_rows if r[0].startswith(prefix))
+        exp_avg = sum(r[col] for r in ouro_nums) / len(ouro_nums)
+        exp_rlr = ruler_row[col]
+        v.eq(f"tab3:{col}:avg", _floats(row[5])[0], r_hu(exp_avg, 1))
+        v.eq(f"tab3:{col}:ruler", _floats(row[6])[0], r_hu(exp_rlr, 1))
+    for prefix, src, ak, k_all, k_long in ink_map:
+        row = next(r for r in t3_rows if r[0].startswith(prefix))
+        v.eq(f"tab3:{ak}:overall", _floats(row[5])[0], r_hu(avg_b(src, ak, k_all), 1))
+        v.eq(f"tab3:{ak}:longctx", _floats(row[6])[0], r_hu(avg_b(src, ak, k_long), 1))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-ouro", action="store_true", help="Also invoke ouro/scripts/paper_numbers.py compute")
@@ -1014,6 +1060,7 @@ def main() -> None:
     v = Verifier()
     verify_latex_and_provenance(tex, v)
     verify_table1_and_11(tex, v)
+    verify_table3_mechanism(tex, v)
     verify_tables_20_21(tex, v)
     verify_table_22(tex, v)
     verify_tables_23_24_25(tex, v)

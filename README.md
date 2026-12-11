@@ -23,7 +23,7 @@
 
 Looped language models run the same loop count for prompt prefill and token decode—even though at batch 1 prefill takes **<3%** of chain-of-thought wall time and decode takes **>97%**. **LoopBridge** unties prefill depth (*m*) from decode depth (*n* < *m*) using a tiny adapter (**0.017–0.25%** of parameters on 26.4B sparse-MoE; **2.4%** on Ouro-2.6B) that folds into the prompt KV cache once after prefill, preserving **Original *n*/*n*'s native decode speed (<1% overhead)** in both PyTorch and vLLM.
 
-> **Fully Open-Source in this Repo (MIT):** Every piece of LoopBridge is publicly released—full training & evaluation code ([`ouro/`](ouro/), [`inkling/`](inkling/)), live Day-0 vLLM **Policy I-exact** multi-turn serving ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), all raw per-item evaluation & timing logs, a one-command **0-diff** paper verifier (`1,424` assertions), plus all **24 SHA256-verified checkpoints** and **9 datasets** on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
+> **Fully Open-Source in this Repo (MIT):** Every piece of LoopBridge is publicly released—full training & evaluation code ([`ouro/`](ouro/), [`inkling/`](inkling/)), live Day-0 vLLM **Policy I-exact** multi-turn serving ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), all raw per-item evaluation & timing logs, a one-command **0-diff** paper verifier (`1,453` assertions), plus all **24 SHA256-verified checkpoints** and **9 datasets** on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
 
 <p align="center">
   <picture>
