@@ -2098,9 +2098,8 @@ denotes active Policy~I-exact APC without Prometheus counter logging; OOD $m{=}5
 paired s100 LB~4/3 (48.80\%; $1.29\times$ vs.\ paired s100 4/4's 103.17~s), whereas zero-parameter anchored prefill scout
 (\texttt{eval\_browsecomp\_agent\_tts.json}, $N{=}200$ s42 vs.\ paired Orig~4/4 45.0\%/110.5~s and 3/3 45.0\%/77.9~s)
 rises monotonically from 45.5\% (TF~4/3) to 47.0\% (TF~5/3) and 48.5\% (TF~6/3, forced-final drops $83{\to}64$, $p{=}0.34$
-vs.\ 4/4; at $n{=}2$, OOD TF~5/2 reaches 38.0\% vs.\ paired 2/2 37.5\%, and isolating training-free vs.\ learned maps
-at matched $m{=}4, n{=}2$ appears in Table~\ref{tab:varloop}a on single-turn benchmarks, with matched-depth $N{=}200$
-BrowseComp-Plus TF~4/2 Anchored/Tail controls left for future evaluation). $^\dagger$On $N{=}200$, Policy~R 4/2 beats
+vs.\ 4/4; at $n{=}2$, OOD TF~5/2 reaches 38.0\% vs.\ paired 2/2 37.5\%, while isolating training-free Anchored/Tail vs.\
+learned KV maps at matched $m{=}4, n{=}2$ is evaluated in Tables~\ref{tab:mechanism_ablation} and~\ref{tab:varloop}a). $^\dagger$On $N{=}200$, Policy~R 4/2 beats
 Distilled~2/2 by $+8.00$\ci{2.50}{13.50} ($p{=}0.0076$).}
 \label{tab:browsecomp}
 \end{table*}
