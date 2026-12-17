@@ -127,6 +127,9 @@ def helmet_score(row, text):
 
 def prepare(args):
     tok = AutoTokenizer.from_pretrained(args.model_path, local_files_only=True, trust_remote_code=True)
+    gen_cfg = Path(args.model_path) / "generation_config.json"
+    eos = json.loads(gen_cfg.read_text()).get("eos_token_id") if gen_cfg.exists() else None
+    tok.stop_ids = tuple({e for e in (eos if isinstance(eos, list) else [eos]) + [tok.eos_token_id] if e is not None})
     enc = lambda s: tok.encode(s, add_special_tokens=False)
     args.output.mkdir(parents=True, exist_ok=True)
     out = []
@@ -168,13 +171,24 @@ def prepare(args):
 def greedy(runner, tok, row):
     logits, cache = runner.prefill(torch.tensor([row["prompt_ids"]], device="cuda"))
     gen, text, reason = [], "", "max_new_tokens"
+    no_empty = os.environ.get("NO_EMPTY", "0") == "1"
+    stop_ids = [t for t in getattr(tok, "stop_ids", (tok.eos_token_id,)) if t is not None]
+    stop_set = set(stop_ids)
+    has_non_ws = False
     for i in range(row["max_new_tokens"]):
+        if no_empty and not has_non_ws and stop_ids:
+            logits = logits.clone()
+            logits[..., stop_ids] = float("-inf")
         token = logits.argmax(-1).view(1, 1)
-        if int(token) == tok.eos_token_id:
+        tid = int(token)
+        if tid in stop_set:
             reason = "eos"
             break
-        gen.append(int(token))
-        text = tok.decode(gen, skip_special_tokens=True).lstrip()  # leading whitespace never stops generation
+        gen.append(tid)
+        if not has_non_ws and tok.decode([tid], skip_special_tokens=True).strip():
+            has_non_ws = True
+        full = tok.decode(gen, skip_special_tokens=True)
+        text = full if row.get("raw") else full.lstrip()  # leading whitespace never stops generation
         hits = [(text.find(s), s) for s in row["until"] if text.find(s) >= 0]
         if hits:
             p, s = min(hits)
@@ -245,7 +259,8 @@ def greedy_batch(runner, tok, batch):
         for j, i in enumerate(active):
             r, t = batch[i], int(tokens[j])
             if t in getattr(tok, "stop_ids", (tok.eos_token_id,)):
-                out[i] = (tok.decode(gen[i], skip_special_tokens=True), len(gen[i]), "eos")
+                full = tok.decode(gen[i], skip_special_tokens=True)
+                out[i] = (full if r.get("raw") else full.lstrip(), len(gen[i]), "eos")
                 continue
             gen[i].append(t)
             if start[i] is None and tok.decode([t], skip_special_tokens=True).strip():
@@ -295,6 +310,9 @@ def evaluate(args):
     runner = make_runner(SimpleNamespace(condition=args.condition, checkpoint=args.checkpoint,
                                          model_path=args.model_path, timing=False))
     tok = AutoTokenizer.from_pretrained(args.model_path, local_files_only=True, trust_remote_code=True)
+    gen_cfg = Path(args.model_path) / "generation_config.json"
+    eos = json.loads(gen_cfg.read_text()).get("eos_token_id") if gen_cfg.exists() else None
+    tok.stop_ids = tuple({e for e in (eos if isinstance(eos, list) else [eos]) + [tok.eos_token_id] if e is not None})
     choice_ids = [tok.encode(f" {c}", add_special_tokens=False)[-1] for c in "ABCD"]
     args.output.mkdir(parents=True, exist_ok=True)
     for bench in args.benches:

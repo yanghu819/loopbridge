@@ -1,20 +1,21 @@
+# Adapted from EleutherAI's lm-evaluation-harness (MIT License).
 import evaluate as hf_evaluate
 
+_COMPUTE = None
 
-try:
-    compute_ = hf_evaluate.load("code_eval")
-    test_cases = ["assert add(2, 3)==5"]
-    candidates = [["def add(a,b): return a*b"]]
-    results = compute_.compute(references=test_cases, predictions=candidates, k=[1])
-except Exception as e:
-    raise e
+
+def _get_code_eval():
+    global _COMPUTE
+    if _COMPUTE is None:
+        _COMPUTE = hf_evaluate.load("code_eval")
+    return _COMPUTE
 
 
 def pass_at_k(references: list[str], predictions: list[list[str]], k: list[int] = None):
     assert k is not None
     if isinstance(k, int):
         k = [k]
-    res = compute_.compute(
+    res = _get_code_eval().compute(
         references=references,
         predictions=predictions,
         k=k,

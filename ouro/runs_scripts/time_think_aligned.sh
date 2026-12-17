@@ -3,7 +3,7 @@
 # GSM8K problems as the other timed Thinking conditions (ids 1-64 and 65-192, the first record of each file a warm-up),
 # batch 1, exclusive GPU (appended to runs/timing_q.txt, MAX=1). Output: runs/e2e/think-a<p><d>sb-gsm{,-more}.jsonl.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; mkdir -p "$R" && cd "$R"
 A=$R/T26-a-universal/checkpoint-48m.pt
 for c in a42sb a22sb; do
   for part in "0 65 " "64 129 -more"; do

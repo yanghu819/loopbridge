@@ -177,11 +177,13 @@ def draw(theme):
         fontsize=7.5, color=c["ours_text"], fontweight="bold", ha="center", va="bottom", linespacing=1.1,
         bbox=halo, zorder=6,
     )
-    # 4/1 placed left of its vertical arrow (no line crossing)
-    ax_mt.text(mt_lb[2][0] - 0.08, 44.5,
-               f"4/1: {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[3][1]:.1f}, {mt_lb[2][0]:.2f}×)",
-               fontsize=7.6, color=c["ours_text"], fontweight="bold", ha="right", va="center",
-               linespacing=1.12, bbox=halo, zorder=6)
+    # 4/1 placed cleanly above its square (zero curve/fill overlap)
+    ax_mt.annotate(
+        f"4/1: {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[3][1]:.1f}, {mt_lb[2][0]:.2f}×)",
+        (mt_lb[2][0], mt_lb[2][1]), xytext=(-2, 18), textcoords="offset points",
+        fontsize=7.6, color=c["ours_text"], fontweight="bold", ha="right", va="bottom",
+        linespacing=1.12, bbox=halo, zorder=6,
+    )
 
     # Panel (c): 26.4B Single-Turn (transparent hollow 4/3 square so grey 3/3 dot stays visible)
     st_ceil, st_nat, st_lb_43, st_lb = INKL["nat"][0][1], INKL["nat"], INKL["lb"][0], INKL["lb"][1:]
@@ -196,7 +198,7 @@ def draw(theme):
     )
     ax_st.text(2.95, st_ceil + 1.5, f"4/4: {st_ceil:.1f}%",
                fontsize=7.6, color=c["nat"], fontweight="bold", ha="right", va="bottom")
-    ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=56, facecolor="none",
+    ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=72, facecolor="none",
                   edgecolor=c["ours"], lw=1.45, zorder=4)
     ax_st.annotate(
         f"4/3 (r=0): {st_lb_43[1]:.1f}%", (st_lb_43[0], st_lb_43[1]),
@@ -243,10 +245,12 @@ def draw(theme):
         fontsize=7.6, color=c["ours_text"], fontweight="bold", ha="left", va="bottom", linespacing=1.12,
         bbox=halo, zorder=6,
     )
-    ax_ou.text(ouro_lb[1][0] - 0.14, 52.0,
-               f"4/1: {ouro_lb[1][1]:.1f}%\n(+{ouro_lb[1][1] - ouro_nat[3][1]:.1f}, {ouro_lb[1][0]:.2f}×)",
-               fontsize=7.6, color=c["ours_text"], fontweight="bold", ha="right", va="center",
-               linespacing=1.12, bbox=halo, zorder=6)
+    ax_ou.annotate(
+        f"4/1: {ouro_lb[1][1]:.1f}%\n(+{ouro_lb[1][1] - ouro_nat[3][1]:.1f}, {ouro_lb[1][0]:.2f}×)",
+        (ouro_lb[1][0], ouro_lb[1][1]), xytext=(-2, 12), textcoords="offset points",
+        fontsize=7.6, color=c["ours_text"], fontweight="bold", ha="right", va="bottom",
+        linespacing=1.12, bbox=halo, zorder=6,
+    )
 
     handles = [
         plt.Line2D([], [], color=c["nat_light"], ls="--", lw=1.5, marker="o", mfc=c["nat"], mec=c["bg"], ms=5.8, label="Original n/n"),

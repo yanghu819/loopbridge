@@ -20,7 +20,7 @@
 #           (X26-a-lora-r80, X26lor80-...) it has as many trainable parameters as LoopBridge (review 11-13).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-W=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
+W=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"
 case $W in
   wide) N=X26-a-wide; P=X26w; FLAGS=""
         export OURO_CELLS=$(for m in 1 2 3 4 6 8 12 16; do for n in 1 2 3 4; do printf "%sx%s," $m $n; done; done | sed 's/,$//') ;;

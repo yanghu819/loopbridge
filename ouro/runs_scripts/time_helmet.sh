@@ -8,7 +8,7 @@
 # first record is a warm-up).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; mkdir -p "$R" && cd "$R"
 S=$R/T26-S-universal/checkpoint-48m.pt; A=$R/T26-a-universal/checkpoint-48m.pt; D=$R/T26-Df-native22/checkpoint-48m.pt
 for c in "native2st - native2st" "native4st - native4st" "D2st $D Df2st" "S22sb $S S22sb" "S42sb $S S42sb" "a42sb $A a42sb" "a22sb $A a22sb"; do
   set -- $c

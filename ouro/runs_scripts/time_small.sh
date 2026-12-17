@@ -4,7 +4,7 @@
 # other process: the smaller model at equal answer time. Output: runs/e2e/think14-<cond>-gsm{,-more}.jsonl.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-G=$1; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing14_q.txt; mkdir -p $R/e2e; cd $R
+G=$1; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing14_q.txt; mkdir -p $R/e2e; mkdir -p "$R" && cd "$R"
 for c in native4st native2st; do
   for part in "0 65 " "64 129 -more"; do
     set -- $part

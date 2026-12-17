@@ -74,7 +74,7 @@ def _strip_latex_comments(tex: str) -> str:
     for line in tex.splitlines():
         if re.match(r"^\s*%", line):
             continue
-        out_lines.append(re.sub(r"\s+%.*$", "", line))
+        out_lines.append(re.sub(r"(?<!\\)%.*$", "", line))
     return "\n".join(out_lines)
 
 
@@ -143,9 +143,9 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
     v.eq("hw_single_nvidia_mention", len(nvidia_prose), 1)
 
     # 2. All \label{fig:*} and \label{tab:*} must be referenced; zero broken \ref
-    all_labels = set(re.findall(r"\\label\{([^}]+)\}", tex))
+    all_labels = set(re.findall(r"\\label\{([^}]+)\}", scan_tex))
     all_refs = set()
-    for m in re.finditer(r"\\ref\{([^}]+)\}", tex):
+    for m in re.finditer(r"\\ref\{([^}]+)\}", scan_tex):
         all_refs.add(m.group(1))
     broken = sorted(all_refs - all_labels)
     v.check_true("latex_no_broken_refs", len(broken) == 0, f"Broken refs: {broken}")
@@ -154,11 +154,11 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
     v.check_true("latex_no_orphan_figs_or_tables", len(orphans) == 0, f"Orphan labels: {orphans}")
 
     # 3. Every \includegraphics & @@input exists on disk
-    for m in re.finditer(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", tex):
+    for m in re.finditer(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", scan_tex):
         rel = m.group(1)
         p = (TEX_PATH.parent / rel).resolve()
         v.check_true(f"fig_exists:{rel}", p.exists(), f"Missing figure {p}")
-    for m in re.finditer(r"@@input\\endcsname\s+([^\s}]+)", tex):
+    for m in re.finditer(r"@@input\\endcsname\s+([^\s}]+)", scan_tex):
         rel = m.group(1)
         p = (TEX_PATH.parent / rel).resolve()
         v.check_true(f"tab_input_exists:{rel}", p.exists(), f"Missing table input {p}")
@@ -221,7 +221,7 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
     if bib_path.exists():
         bib_keys = set(re.findall(r"@\w+\{([^,\s]+)\s*,", bib_path.read_text()))
         cited_keys: set[str] = set()
-        for m in re.finditer(r"\\cite\w*(?:\[[^\]]*\])*\{([^}]+)\}", tex):
+        for m in re.finditer(r"\\cite\w*(?:\[[^\]]*\])*\{([^}]+)\}", scan_tex):
             for k in m.group(1).split(","):
                 k = k.strip()
                 if k:
@@ -1140,10 +1140,14 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
             v.eq(f"{tag}:dcps44", cps_nums[1], round(ef["delta_cost_vs_44_pct"]))
         v.eq(f"{tag}:steps", _floats(row[6])[0], ef["mean_steps"])
 
-    # 1b. Appendix P Table tab:swe_full (8 Full-500 rows + 8 Blind-450 rows = 16 data rows, full 2-decimal audit)
-    t_main = _parse_rows(_extract_table_block(tex, "tab:swe_full"))
-    data_rows = [r for r in t_main if not r[0].startswith("Arm")]
+    # 1b. Appendix P Table tab:swe_full (8 Full-500 rows + 8 Blind-450 rows = 16 data rows, 9 cols; TML card in caption)
+    t_main_blk = _extract_table_block(tex, "tab:swe_full")
+    t_main = _parse_rows(t_main_blk)
+    data_rows = [r for r in t_main if not r[0].startswith("Arm") and r[0] != ""]
     v.eq("swe_full_row_count", len(data_rows), 16)
+    for ak in ("orig_4_4", "orig_3_3", "orig_2_2", "orig_1_1"):
+        tc = swe["full500"]["arms"][ak]["tml_card_pct"]
+        v.check_true(f"swe_full:tml_card_cap:{ak}", f"{tc:.1f}\\%" in t_main_blk, f"Missing TML card {tc:.1f}% in Table 29 caption")
     for panel_key, offset in (("full500", 0), ("blind450", 8)):
         arms = swe[panel_key]["arms"]
         for i, ak in enumerate(arm_order):
@@ -1156,15 +1160,13 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
                 v.eq(f"{tag}:resolved_sd", res_nums[1], exp["resolved_sd"])
             else:
                 v.eq(f"{tag}:resolved_count", res_nums[1], exp["resolved_count"])
-            if panel_key == "full500" and "tml_card_pct" in exp:
-                v.eq(f"{tag}:tml_card", _floats(row[2])[0], exp["tml_card_pct"])
             if "delta_vs_dist11_pp" in exp:
-                dnums = _floats(row[3])
+                dnums = _floats(row[2])
                 v.eq(f"{tag}:delta", dnums[0], exp["delta_vs_dist11_pp"])
                 v.eq(f"{tag}:ci_lo", dnums[1], exp["delta_vs_dist11_ci"][0])
                 v.eq(f"{tag}:ci_hi", dnums[2], exp["delta_vs_dist11_ci"][1])
-            # Verify McNemar p column (row[4])
-            p_cell = row[4]
+            # Verify McNemar p column (row[3])
+            p_cell = row[3]
             if "mcnemar_p_vs_dist11" in exp:
                 p_nums = _floats(p_cell)
                 p_val = p_nums[0] * (10.0 ** p_nums[2]) if len(p_nums) >= 3 else p_nums[0]
@@ -1173,14 +1175,14 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
                 p_nums = _floats(p_cell)
                 p_val = p_nums[0] * (10.0 ** p_nums[2]) if len(p_nums) >= 3 else p_nums[0]
                 v.eq(f"{tag}:mcnemar_p_max", p_val, exp["mcnemar_p_max_vs_dist11"], tol=exp["mcnemar_p_max_vs_dist11"] * 0.02)
-            lat_nums = _floats(row[5])
+            lat_nums = _floats(row[4])
             v.eq(f"{tag}:llm_s", lat_nums[0], exp["mean_llm_s"])
             if "mean_llm_sd" in exp:
                 v.eq(f"{tag}:llm_sd", lat_nums[1], exp["mean_llm_sd"])
-            spd_nums = _floats(row[6])
+            spd_nums = _floats(row[5])
             v.eq(f"{tag}:spd44", spd_nums[0], exp["spd_vs_44"])
             v.eq(f"{tag}:spd33", spd_nums[1], exp["spd_vs_33"])
-            cps_nums = _floats(row[7])
+            cps_nums = _floats(row[6])
             v.eq(f"{tag}:cps", cps_nums[0], exp["cost_per_solved_s"])
             if "cost_per_solved_sd" in exp:
                 v.eq(f"{tag}:cps_sd", cps_nums[1], exp["cost_per_solved_sd"])
@@ -1188,10 +1190,10 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
             else:
                 v.eq(f"{tag}:dcps44", cps_nums[1], exp["delta_cost_vs_44_pct"])
             if panel_key == "full500":
-                v.eq(f"{tag}:apc", _floats(row[8])[0], exp["apc_pct"])
+                v.eq(f"{tag}:apc", _floats(row[7])[0], exp["apc_pct"])
             else:
-                v.check_true(f"{tag}:apc_blank", row[8] in ("--", "---"), f"Blind-450 APC must be blank, got {row[8]!r}")
-            st_nums = _floats(row[9])
+                v.check_true(f"{tag}:apc_blank", row[7] in ("--", "---"), f"Blind-450 APC must be blank, got {row[7]!r}")
+            st_nums = _floats(row[8])
             v.eq(f"{tag}:steps", st_nums[0], exp["mean_steps"])
             v.eq(f"{tag}:empty", st_nums[1], exp["empty_pct"])
 

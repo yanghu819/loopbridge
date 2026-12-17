@@ -4,7 +4,7 @@
 # the reasoning evals (zero-shot chat template: MATH-500, GSM8K) for S4d / Sdd, d = 1..3.
 # Run queued evals in $R/jobs.txt with: "$SCRIPTS_DIR/grid_worker.sh" <GPU> "$R/jobs.txt"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GPUS=$1; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=T26-S-universal
+GPUS=$1; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"; N=T26-S-universal
 [ -f "$M/mix-think-48m/manifest.json" ] && [ -d "$M/model-2.6b-think" ] || { echo "ERROR: missing $M/mix-think-48m or $M/model-2.6b-think" >&2; exit 1; }
 echo "$GPUS" | tr , " " > /dev/shm/reserved_gpus
 for g in ${GPUS//,/ }; do

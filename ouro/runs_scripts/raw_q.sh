@@ -8,7 +8,7 @@
 # env SIZE=14: Ouro-1.4B (run names O14x-raw<m><n>-<task>, RULER O14-raw<m><n>f; GSM8K and MMLU subsets as its task map).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/raw_q.txt; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/raw_q.txt; mkdir -p "$R" && cd "$R"
 if [ "${SIZE:-26}" = 14 ]; then MP=$M/model-1.4b; P=O14x; B=O14; GSM="gsm --limit 400"; MMLU="mmlu --limit 20"
 else MP=$M/model-2.6b; P=X26; B=X26; GSM=gsmfull; MMLU=mmlufull; fi
 for c in ${CELLS:-raw21 raw31 raw41 raw22 raw42 raw44}; do

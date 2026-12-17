@@ -4,7 +4,7 @@
 # GSM8K, MMLU, RULER 4K/8K/16K (520) for S4d / Sdd (d = 1..3) and, for 1.4B, natives 1/1..4/4.
 # Run queued evals in $R/jobs.txt with: "$SCRIPTS_DIR/grid_worker.sh" <GPU> "$R/jobs.txt"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"
 take4() {  # wait until 4 GPUs are idle, print them comma-separated
   while true; do
     free=""

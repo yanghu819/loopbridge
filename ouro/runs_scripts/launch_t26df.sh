@@ -4,12 +4,12 @@
 # queued for grid_worker.sh (run names T26-Df-*, T26x-Df-*, T26ne-Df-helmet).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-G=$1; PORT=$2; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; N=T26-Df-native22; Q=$R/t26df_q.txt; MP=$M/model-2.6b-think; cd $R
+G=$1; PORT=$2; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; N=T26-Df-native22; Q=$R/t26df_q.txt; MP=$M/model-2.6b-think; mkdir -p "$R" && cd "$R"
 idle() { for g in ${G//,/ }; do [ -z "$(nvidia-smi -i $g --query-compute-apps=pid --format=csv,noheader)" ] || return 1; done; }
 until idle && sleep 120 && idle; do sleep 120; done
 echo "$(date +%T) $N on $G"
 [ -f $R/$N/TRAIN_DONE ] || MODEL=$MP DATA=$M/mix-think-48m "$SCRIPTS_DIR/run_mix2.sh" $N D $G $PORT 48000000 --micro 1 --first-target || exit 1
-CK=$R/$N/checkpoint-48m.pt; [ -f $CK ] || CK=$(ls $R/$N/checkpoint*.pt | tail -1)
+CK=$R/$N/checkpoint-48m.pt; [ -f $CK ] || CK=$(ls -v $R/$N/checkpoint*.pt | tail -1)
 MA="path=$MP,condition=D,checkpoint=$CK,max_length=16384"
 {
   for s in 0 1 2 3 4; do echo "\"$SCRIPTS_DIR/lm1.sh\" \$GPU T26-Df-math500_think_s$s - \"$MA,batch_tokens=160000,max_batch=64\" \"--tasks math500_think_s$s --apply_chat_template\""; done

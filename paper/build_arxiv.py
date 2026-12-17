@@ -127,7 +127,7 @@ Primary category: cs.CL (Computation and Language)
 Cross-list: cs.LG (Machine Learning)
 
 Comments:
-{pages} pages, {figs} figures, {tables} tables. Code, per-item results and a script that recomputes every number: {url}
+{pages} pages, {figs} figures, {tables} tables. Code, per-item results, and a script that recomputes every number: {url}
 
 License: CC BY 4.0
 

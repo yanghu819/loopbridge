@@ -5,7 +5,7 @@
 # sharing of the last prefill loop's KV. Then GSM8K / MMLU full and RULER 4K-16K (520) for S41 S11 S42 S22.
 # Run queued evals in $R/jobs.txt with: "$SCRIPTS_DIR/grid_worker.sh" <GPU> "$R/jobs.txt"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NEED=${1:-3}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=X26-Sfz-universal
+NEED=${1:-3}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"; N=X26-Sfz-universal
 got=""
 while [ $(echo $got | wc -w) -lt $NEED ]; do
   for g in 0 1 2 3 4 5 6 7; do

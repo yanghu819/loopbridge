@@ -8,7 +8,7 @@
 # base; OUT=clean: a second full pass on a box running nothing else, for run-to-run variation).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; mkdir -p "$R" && cd "$R"
 A=$R/X26-a-universal/checkpoint-48m.pt; O=${OUT:-base}
 P=${PROMPTS:-$R/lmeval/out}   # lm-eval runs whose prompts are replayed (a copy in runs/e2e/prompts on a box without them)
 job() {  # COND CKPT

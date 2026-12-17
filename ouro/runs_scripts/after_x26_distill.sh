@@ -9,7 +9,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ARM=$1; F=$([ "$2" = first ] && echo f); S=${SIZE:-26}
 case $ARM in E) NAME=X$S-E48$F-p1d1 ;; D) NAME=X$S-D48$F-p2d2 ;; H) NAME=X$S-H48$F-p3d3 ;; *) exit 2 ;; esac
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/distill_q.txt; C=${ARM}48$F; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/distill_q.txt; C=${ARM}48$F; mkdir -p "$R" && cd "$R"
 E=""; [ -n "$RANK" ] && { NAME=${NAME/-p/r$RANK-p}; C=${C}r$RANK; E="OURO_LORA_RANK=$RANK "; }   # see launch_x26_distill.sh
 [ -n "$SEED" ] && { NAME=$NAME-s$SEED; C=${C}s$SEED; }   # another training seed (C = D48fs2 ...)
 [ -n "$LRS" ] && { NAME=$NAME-lr$LRS; C=${C}lr$LRS; }   # learning rate x LRS (C = D48flr3 ...)

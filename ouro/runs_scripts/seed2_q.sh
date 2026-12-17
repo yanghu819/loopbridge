@@ -8,7 +8,7 @@
 # env SIZE=14: the Ouro-1.4B adapter (O14-S-seed<SEED>, run names O14s<SEED>-*; GSM8K and MMLU subsets as its task map).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PART=$1; shift; SD=${SEED:-2}; Z=${SIZE:-26}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
+PART=$1; shift; SD=${SEED:-2}; Z=${SIZE:-26}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"
 if [ $Z = 14 ]; then MP=$M/model-1.4b; CK=$R/O14-S-seed$SD/checkpoint-48m.pt; P=O14s$SD; Q=$R/seed${SD}_14_q.txt
 else MP=$M/model-2.6b; CK=$R/X26-S-seed$SD/checkpoint-48m.pt; P=X26s$SD; Q=$R/seed${SD}_q.txt; fi
 CELLS="S11 S21 S31 S41 S12 S22 S32 S42"; case $PART in *34) CELLS="S13 S23 S33 S43 S14 S24 S34 S44"; PART=${PART%34} ;; esac

@@ -8,7 +8,7 @@
 # CK=runs/O14-a-universal/checkpoint-48m.pt P=O14). Benchmarks already on this box are skipped. Queue runs/sweep_q.txt, two jobs per GPU.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/sweep_q.txt; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/sweep_q.txt; mkdir -p "$R" && cd "$R"
 CK=${CK:-$R/X26-a-universal/checkpoint-48m.pt}; P=${P:-X26}; MP=$M/${MP:-model-2.6b}
 for n in ${NS:-1 2}; do for m in ${MS:-5 6 8 12 16}; do
   c=a${m}x$n; MA="path=$MP,condition=$c,checkpoint=$CK,max_length=16384"

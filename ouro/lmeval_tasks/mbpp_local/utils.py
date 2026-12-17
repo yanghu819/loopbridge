@@ -1,18 +1,17 @@
+# Adapted from EleutherAI's lm-evaluation-harness (MIT License).
 import re
 from typing import Union
 
 import evaluate as hf_evaluate
 
+_CODE_EVAL = None
 
-try:
-    pass_at_k = hf_evaluate.load("code_eval")
 
-    # run simple test to check code execution is enabled before model generation
-    test_cases = ["assert add(2, 3)==5"]
-    candidates = [["def add(a,b): return a*b"]]
-    results = pass_at_k.compute(references=test_cases, predictions=candidates, k=[1])
-except Exception as e:
-    raise e
+def _get_code_eval():
+    global _CODE_EVAL
+    if _CODE_EVAL is None:
+        _CODE_EVAL = hf_evaluate.load("code_eval")
+    return _CODE_EVAL
 
 
 def pass_at_1(
@@ -22,7 +21,7 @@ def pass_at_1(
         references = [references]
     if isinstance(predictions[0], str):
         predictions = [[p] for p in predictions]
-    return pass_at_k.compute(
+    return _get_code_eval().compute(
         references=references,
         predictions=predictions,
         k=[1],

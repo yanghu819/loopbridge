@@ -3,7 +3,7 @@
 # KV bank for every decode loop (prompt KV memory = 1 loop at any d). Waits for 4 free GPUs, trains 48M KL tokens, then
 # evaluates all 16 cells on RULER 16K (bench-mini), GSM8K (400), MMLU (20/subject).
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; rm -rf $R/smoke-S
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"; rm -rf $R/smoke-S
 while true; do
   free=""
   for g in 0 1 2 3 4 5 6 7; do

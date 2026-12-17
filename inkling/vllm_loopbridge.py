@@ -908,7 +908,10 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                 return True
             num_comp = getattr(r, "num_computed_tokens", None)
             num_prompt = getattr(r, "num_prompt_tokens", None)
-            return num_comp is not None and num_prompt is not None and num_comp < num_prompt
+            if num_comp is not None and num_prompt is not None and num_comp < num_prompt:
+                return True
+            num_toks = getattr(r, "num_tokens", None)
+            return num_toks is not None and num_comp is not None and (num_toks - num_comp) > 1
 
         dec_reqs = [r for r in self.running if not _is_prefill_req(r)]
         pre_reqs = [r for r in self.running if _is_prefill_req(r)]
@@ -1044,10 +1047,13 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
         completed_prefills: list[tuple[str, int, int]] = []
         step_force_m = False
         if dummy_run:
-            # Preserve PIECEWISE / G_full capture pins (vLLM builds 1-tok/req dummy batches for PIECEWISE!)
+            # Preserve PIECEWISE / G_full / G_fast capture pins (vLLM builds 1-tok/req dummy batches for PIECEWISE!)
             if _EXTRA["capture_phase"] in ("piecewise", "g_full"):
                 step_is_decode = False
                 step_force_m = True
+            elif _EXTRA["capture_phase"] == "g_fast":
+                step_is_decode = True
+                step_force_m = False
             else:
                 max_q = max(scheduler_output.num_scheduled_tokens.values(), default=0)
                 # Decode CUDA graph capture runs dummy_run with uniform 1 token/req and prepared attn metadata
@@ -1241,7 +1247,17 @@ def ensure_sitecustomize_bootstrap(repo_root: Path) -> Path:
         "        break\n"
     )
     if not sc_path.exists() or sc_path.read_text() != code:
-        sc_path.write_text(code)
+        fd, tmp_name = tempfile.mkstemp(prefix=".sitecustomize.", suffix=".tmp", dir=str(hook_dir))
+        try:
+            with os.fdopen(fd, "w") as fh:
+                fh.write(code)
+            os.replace(tmp_name, sc_path)
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
     return hook_dir
 
 
@@ -1312,10 +1328,23 @@ def main() -> None:
                     total_gib = torch.cuda.get_device_properties(0).total_memory / (1024**3)
                 except Exception:
                     pass
-            weight_frac = min(0.60, 23.0 / max(total_gib, 32.0))
+            weight_gib = 23.0
+            model_dir = Path(args.model)
+            if model_dir.is_dir():
+                st_bytes = sum(p.stat().st_size for p in model_dir.glob("*.safetensors"))
+                if st_bytes > 0:
+                    weight_gib = st_bytes / (1024**3) + 2.0
+            kv_map_layers = "global"
+            try:
+                ckpt_meta = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+                if isinstance(ckpt_meta, dict):
+                    kv_map_layers = ckpt_meta.get("system_config", {}).get("kv_map_layers", "global")
+            except Exception:
+                pass
+            weight_frac = min(0.75, weight_gib / max(total_gib, 32.0))
             target_frac = 0.82 if total_gib >= 160.0 else 0.88
-            ratio = (2 * args.n + 1) / (2 * args.m + 2)
-            safe_util = round(weight_frac + (target_frac - weight_frac) / (1.0 + ratio), 2)
+            ratio = (2 * args.n + 1) / (2 * args.m + 2) if kv_map_layers == "global" else (args.n / max(args.m, 1))
+            safe_util = round(weight_frac + max(0.05, target_frac - weight_frac) / (1.0 + ratio), 2)
             gpu_util = min(args.gpu_memory_utilization, safe_util)
         else:
             gpu_util = args.gpu_memory_utilization
@@ -1379,8 +1408,12 @@ def main() -> None:
         if args.mode == "distilled" or passes != native_passes:
             tc_override: dict = {"loop_num_passes": passes}
             if isinstance(loop_cfg, dict):
-                tc_override["loop_config"] = dict(loop_cfg)
-            overrides = json.dumps({"text_config": tc_override})
+                lc_copy = dict(loop_cfg)
+                if "num_passes" in lc_copy and not lc_copy.get("is_varloop"):
+                    lc_copy["num_passes"] = passes
+                tc_override["loop_config"] = lc_copy
+            has_text_cfg = isinstance(raw_cfg, dict) and "text_config" in raw_cfg
+            overrides = json.dumps({"text_config": tc_override} if has_text_cfg else tc_override)
             cmd += ["--hf-overrides", overrides]
     cmd += ["--enable-prefix-caching" if use_apc else "--no-enable-prefix-caching"]
     if "--max-num-batched-tokens" not in extra:

@@ -6,7 +6,7 @@
 # Ouro-1.4B-Thinking (T14-a-universal), then its eight benchmarks.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-W=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/aligned_q.txt; cd $R
+W=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/aligned_q.txt; mkdir -p "$R" && cd "$R"
 if [ $W = think ]; then
   [ -f $R/T26-a-universal/TRAIN_DONE ] || MODEL=$M/model-2.6b-think DATA=$M/mix-think-48m "$SCRIPTS_DIR/run_mix2.sh" T26-a-universal a $GPUS $PORT 48000000 --micro 1
   exit $?

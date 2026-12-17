@@ -742,6 +742,15 @@ wheels = [
 ]
 
 [[package]]
+name = "immutabledict"
+version = "4.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1d/e6/718471048fea0366c3e3d1df3acfd914ca66d571cdffcf6d37bbcd725708/immutabledict-4.3.1.tar.gz", hash = "sha256:f844a669106cfdc73f47b1a9da003782fb17dc955a54c80972e0d93d1c63c514", size = 7806, upload-time = "2026-02-15T10:32:34.668Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a3/ce/f9018bf69ae91b273b6391a095e7c93fa5e1617f25b6ba81ad4b20c9df10/immutabledict-4.3.1-py3-none-any.whl", hash = "sha256:c9facdc0ff30fdb8e35bd16532026cac472a549e182c94fa201b51b25e4bf7bf", size = 5000, upload-time = "2026-02-15T10:32:33.672Z" },
+]
+
+[[package]]
 name = "jieba"
 version = "0.42.1"
 source = { registry = "https://pypi.org/simple" }
@@ -806,6 +815,15 @@ wheels = [
 ]
 
 [[package]]
+name = "langdetect"
+version = "1.0.9"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "six", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0e/72/a3add0e4eec4eb9e2569554f7c70f4a3c27712f40e3284d483e88094cc0e/langdetect-1.0.9.tar.gz", hash = "sha256:cbc1fef89f8d062739774bd51eda3da3274006b3661d199c2655f6b3f6d605a0", size = 981474, upload-time = "2021-05-07T07:54:13.562Z" }
+
+[[package]]
 name = "latex2sympy2-extended"
 version = "1.11.0"
 source = { registry = "https://pypi.org/simple" }
@@ -848,6 +866,13 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/b6/4f/3ab58de3dfee26f693d149824d9d62723f771392c4756becccbcbaaa4e03/lm_eval-0.4.9-py3-none-any.whl", hash = "sha256:6be0bd9395fd08e71b876622c3f53db54345a74faf60c34bf617e74dde33ba8f", size = 7454425, upload-time = "2025-06-19T13:59:58.579Z" },
 ]
 
+[package.optional-dependencies]
+ifeval = [
+    { name = "immutabledict", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "langdetect", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "nltk", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+]
+
 [[package]]
 name = "loopbridge"
 version = "0.1.0"
@@ -876,7 +901,7 @@ dependencies = [
 eval = [
     { name = "evalplus", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "evaluate", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "lm-eval", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "lm-eval", extra = ["ifeval"], marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "matplotlib", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 
@@ -889,7 +914,7 @@ requires-dist = [
     { name = "evaluate", marker = "extra == 'eval'", specifier = ">=0.4.3" },
     { name = "html2text", specifier = "==2025.4.15" },
     { name = "jieba", specifier = "==0.42.1" },
-    { name = "lm-eval", marker = "extra == 'eval'", specifier = "==0.4.9" },
+    { name = "lm-eval", extras = ["ifeval"], marker = "extra == 'eval'", specifier = "==0.4.9" },
     { name = "math-verify", specifier = ">=0.7.0" },
     { name = "matplotlib", marker = "extra == 'eval'", specifier = ">=3.9.0" },
     { name = "nltk", specifier = "==3.9.1" },

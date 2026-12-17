@@ -5,7 +5,7 @@
 # comparisons on full sets: GSM8K (1,319, 3-shot CoT), MMLU (14,042, 5-shot), RULER 4K/8K/16K (520 each) for S41 S11 S42 S22.
 # Run queued evals in $R/jobs.txt with: "$SCRIPTS_DIR/grid_worker.sh" <GPU> "$R/jobs.txt"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NEED=${1:-4}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=X26-S-seed2
+NEED=${1:-4}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"; N=X26-S-seed2
 got=""
 while [ $(echo $got | wc -w) -lt $NEED ]; do
   for g in 0 1 2 3 4 5 6 7; do

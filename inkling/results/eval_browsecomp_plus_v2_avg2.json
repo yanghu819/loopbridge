@@ -1,12 +1,15 @@
 {
   "benchmark": "browsecomp_plus_v2_avg2",
   "n_arms": 10,
+  "n_core_arms": 10,
+  "n_total_arms": 11,
   "n_tasks": 830,
   "n_seeds": 2,
   "seeds": [
     100,
     101
   ],
+  "seeds_note": "Core/v3 arms use seeds [100, 101]; vl_lb_4_1_v8_policy_iex uses seeds [42, 100].",
   "total_episodes": 16600,
   "protocol": {
     "n_queries": 830,

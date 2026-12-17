@@ -24,7 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 eval = [
-  "lm-eval==0.4.9",
+  "lm-eval[ifeval]==0.4.9",
   "evaluate>=0.4.3",
   "evalplus>=0.3.1",
   "matplotlib>=3.9.0",

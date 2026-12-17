@@ -5,7 +5,7 @@
 # Output: runs/e2e/rep-<cond>-<task>.jsonl.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; mkdir -p "$R" && cd "$R"
 A=$R/X26-a-universal/checkpoint-48m.pt; P=${PROMPTS:-$R/e2e/prompts}
 for c in "a4x2sb $A" "a4x1sb $A" "a1x1sb $A" "native4st -" "native2st -" "native1st -"; do
   set -- $c

@@ -5,7 +5,7 @@
 # env CELLS: other cells (default a42 a22); env GSM_ONLY=1: only the GSM8K shards (Figure 12 / Table 18).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GPUS=$1; Z=${2:-26}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/aligned_q.txt; MP=$M/model-2.6b-think; T=T26; cd $R
+GPUS=$1; Z=${2:-26}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/aligned_q.txt; MP=$M/model-2.6b-think; T=T26; mkdir -p "$R" && cd "$R"
 [ $Z = 14 ] && { MP=$M/model-1.4b-think; T=T14; }
 until [ -f $R/$T-a-universal/TRAIN_DONE ]; do sleep 300; done
 CK=$R/$T-a-universal/checkpoint-48m.pt

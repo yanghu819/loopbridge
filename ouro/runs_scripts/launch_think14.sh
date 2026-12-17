@@ -6,7 +6,7 @@
 # Run queued evals in $R/jobs.txt with: "$SCRIPTS_DIR/grid_worker.sh" <GPU> "$R/jobs.txt"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GPUS=$1; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=T14-S-universal; MOD=$M/model-1.4b-think
+GPUS=$1; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"; N=T14-S-universal; MOD=$M/model-1.4b-think
 [ -d "$MOD" ] || { echo "ERROR: missing $MOD" >&2; exit 1; }
 echo " ${GPUS//,/ }" >> /dev/shm/reserved_gpus
 DATA=$M/mix-think-48m

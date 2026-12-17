@@ -17,6 +17,7 @@ CKPT_DIR="${CKPT_DIR:?Set CKPT_DIR to downloaded yanghu819/LoopBridge or torushy
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/bench_b300_hero}"
 VLLM_PY="${VLLM_PY:-python3}"
 VLLM_BIN="${VLLM_BIN:-vllm}"
+GPU_UTIL="${GPU_UTIL:-0.55}"
 
 mkdir -p "${OUT_DIR}/logs"
 SERVER_PIDS=()
@@ -33,7 +34,7 @@ trap cleanup_servers EXIT
 for k in 1 2 3 4; do
   g=$((k - 1))
   CUDA_VISIBLE_DEVICES=$g "${VLLM_BIN}" serve "${MODEL_VL}" \
-    --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 262144 --gpu-memory-utilization 0.55 \
+    --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 262144 --gpu-memory-utilization "${GPU_UTIL}" \
     --hf-overrides "{\"text_config\":{\"loop_config\":{\"num_passes\":3,\"core_start\":6,\"core_end\":18,\"gate_rank\":64,\"is_varloop\":true},\"loop_num_passes\":${k}}}" \
     --enable-prefix-caching --max-num-batched-tokens 16384 --no-enable-extensible-kv-cache \
     >"${OUT_DIR}/logs/hero_vl_orig_${k}_${k}.log" 2>&1 &
@@ -45,7 +46,7 @@ CUDA_VISIBLE_DEVICES=4 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --model "${MODEL_VL}" --mode loopbridge --m 4 --n 1 \
   --checkpoint "${CKPT_DIR}/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt" --pass-pairing tail \
   --multi-turn-policy inc_exact --enable-prefix-caching \
-  --port 8004 --max-model-len 262144 --gpu-memory-utilization 0.55 \
+  --port 8004 --max-model-len 262144 --gpu-memory-utilization "${GPU_UTIL}" \
   >"${OUT_DIR}/logs/hero_vl_lb_4_1.log" 2>&1 &
 SERVER_PIDS+=($!)
 
@@ -53,7 +54,7 @@ CUDA_VISIBLE_DEVICES=5 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --model "${MODEL_VL}" --mode loopbridge --m 4 --n 2 \
   --checkpoint "${CKPT_DIR}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" --pass-pairing anchored \
   --multi-turn-policy inc_exact --enable-prefix-caching \
-  --port 8005 --max-model-len 262144 --gpu-memory-utilization 0.55 \
+  --port 8005 --max-model-len 262144 --gpu-memory-utilization "${GPU_UTIL}" \
   >"${OUT_DIR}/logs/hero_vl_lb_4_2_kv.log" 2>&1 &
 SERVER_PIDS+=($!)
 
@@ -61,7 +62,7 @@ CUDA_VISIBLE_DEVICES=6 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --model "${MODEL_VL}" --mode loopbridge --m 4 --n 3 \
   --checkpoint "${CKPT_DIR}/loopbridge-4x3-kvonly-12m/checkpoint-12m.pt" --pass-pairing anchored \
   --multi-turn-policy inc_exact --enable-prefix-caching \
-  --port 8006 --max-model-len 262144 --gpu-memory-utilization 0.55 \
+  --port 8006 --max-model-len 262144 --gpu-memory-utilization "${GPU_UTIL}" \
   >"${OUT_DIR}/logs/hero_vl_lb_4_3_kv.log" 2>&1 &
 SERVER_PIDS+=($!)
 
@@ -69,7 +70,7 @@ CUDA_VISIBLE_DEVICES=7 "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
   --model "${MODEL_VL}" --mode loopbridge --m 4 --n 2 \
   --checkpoint "${CKPT_DIR}/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt" --pass-pairing anchored \
   --multi-turn-policy inc_exact --enable-prefix-caching \
-  --port 8007 --max-model-len 262144 --gpu-memory-utilization 0.55 \
+  --port 8007 --max-model-len 262144 --gpu-memory-utilization "${GPU_UTIL}" \
   >"${OUT_DIR}/logs/hero_vl_lb_4_2_onpolicy.log" 2>&1 &
 SERVER_PIDS+=($!)
 

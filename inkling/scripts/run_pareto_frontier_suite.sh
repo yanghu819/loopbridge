@@ -73,6 +73,7 @@ launch_arm() {
     [ -n "$pairing" ] && extra+=(--pass-pairing "$pairing")
     if [ "$policy" = "inc_exact" ]; then
       extra+=(--multi-turn-policy inc_exact --enable-prefix-caching)
+      [ "${NO_AUTO_CAP:-0}" = "1" ] && extra+=(--no-auto-cap-gpu-util)
     else
       extra+=(--multi-turn-policy reprefill)
     fi
@@ -150,13 +151,27 @@ fi
 if [ ! -f "$OUT/cap_80g/lb_4_2_iex_80g.json" ]; then
   echo "[$(date +%H:%M:%S)] === STEP 2B: <= 80 GiB GPU VRAM Memory-Budget Verification (3 GPUs parallel) ==="
   wait_gpus_empty
-  # Override UTIL_80G_ST / UTIL_80G_IEX for your GPU's total VRAM (defaults target ~69 GiB / ~74 GiB physical VRAM on a high-VRAM GPU;
-  # on an 80 GiB GPU use UTIL_80G_ST=0.86 UTIL_80G_IEX=0.72).
-  UTIL_80G_ST="${UTIL_80G_ST:-0.255}"
-  UTIL_80G_IEX="${UTIL_80G_IEX:-0.215}"
+  # Auto-compute gpu_memory_utilization targeting ~69 GiB (single-turn) / ~74 GiB (Policy I-exact, incl. 1.5x shadow)
+  # for whatever GPU VRAM is attached (override via UTIL_80G_ST / UTIL_80G_IEX).
+  if [ -z "${UTIL_80G_ST:-}" ] || [ -z "${UTIL_80G_IEX:-}" ]; then
+    read -r _auto_st _auto_iex < <("$VLLM_PY" -c '
+import subprocess
+try:
+    mib = float(subprocess.check_output(["nvidia-smi", "-i", "0", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], text=True).strip().splitlines()[0])
+    gib = mib / 1024.0
+except Exception:
+    gib = 288.0
+st = min(0.88, max(0.255, round(69.0 / gib, 3)))
+# Policy I-exact 4/2 allocates 1.5x KV pool: weight(~23 GiB) + 1.5*(util*gib - 23) <= 74 => util <= (23 + 51/1.5)/gib = 57/gib
+iex = min(0.76, max(0.215, round(57.0 / gib, 3)))
+print(f"{st} {iex}")
+')
+    UTIL_80G_ST="${UTIL_80G_ST:-$_auto_st}"
+    UTIL_80G_IEX="${UTIL_80G_IEX:-$_auto_iex}"
+  fi
   launch_arm 0 8000 "$UTIL_80G_ST"  135000 native     4 4 "" "" noapc "$OUT/vllm_logs/s2b_orig44_80g.log" 1
   launch_arm 1 8001 "$UTIL_80G_ST"  135000 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored noapc     "$OUT/vllm_logs/s2b_lb42_st_80g.log" 1
-  launch_arm 2 8002 "$UTIL_80G_IEX"  24576 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored inc_exact "$OUT/vllm_logs/s2b_lb42_iex_80g.log" 1
+  NO_AUTO_CAP=1 launch_arm 2 8002 "$UTIL_80G_IEX"  24576 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored inc_exact "$OUT/vllm_logs/s2b_lb42_iex_80g.log" 1
   wait_port_list "step2b_80g" 8000 8001 8002
 
   # Capture exact live nvidia-smi + vLLM KV/shadow telemetry BEFORE & DURING serving

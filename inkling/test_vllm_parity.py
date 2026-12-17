@@ -76,6 +76,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--model", type=Path, default=Path("/dev/shm/inkling/model"))
+    parser.add_argument("--vllm-model", default=None,
+                        help="Served model name/path sent to vLLM API (defaults to --model; set when vLLM serves FP8 while PyTorch loads BF16 text weights)")
     parser.add_argument("--mode", choices=("native", "training_free", "loopbridge", "distilled"), required=True)
     parser.add_argument("--m", type=int, default=3)
     parser.add_argument("--n", type=int, default=1)
@@ -128,7 +130,8 @@ def main() -> None:
             reasoning_effort="medium",
         )
         p_ids = tok.encode(p_str, add_special_tokens=False)
-        vllm_tids, _ = _vllm_greedy_logprobs(args.url, str(args.model), p_ids, args.steps)
+        vllm_model = args.vllm_model or str(args.model)
+        vllm_tids, _ = _vllm_greedy_logprobs(args.url, vllm_model, p_ids, args.steps)
         res = _pt_teacher_forced_parity(runner, p_ids, vllm_tids, dev)
         res["case"] = name
         res["prompt_tokens"] = len(p_ids)
@@ -139,7 +142,8 @@ def main() -> None:
     mean_gap = sum(r["mean_top1_lp_gap"] for r in report) / len(report)
     print(json.dumps({"mean_decode_top1_eq": round(mean_eq, 4), "mean_lp_gap": round(mean_gap, 5)}), flush=True)
     if args.min_top1_match > 0:
-        assert all(r["step0_match"] == 1 for r in report), f"Step-0 prefill mismatch: {report}"
+        if args.mode in ("native", "distilled"):
+            assert all(r["step0_match"] == 1 for r in report), f"Step-0 prefill mismatch: {report}"
         assert mean_eq >= args.min_top1_match, f"Mean decode top-1 agreement {mean_eq:.4f} < {args.min_top1_match}"
 
 

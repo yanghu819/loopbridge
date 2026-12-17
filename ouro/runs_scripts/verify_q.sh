@@ -5,7 +5,7 @@
 # originals. Backlog queue: two jobs per GPU.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/verify_q.txt; cd $R
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/verify_q.txt; mkdir -p "$R" && cd "$R"
 for c in native1 native2 native4 S41 S42 a41 a42; do
   case $c in S*) CK=$R/X26-S-universal/checkpoint-48m.pt ;; a*) CK=$R/X26-a-universal/checkpoint-48m.pt ;; *) CK=- ;; esac
   MA="path=$M/model-2.6b,condition=$c,max_length=16384"; [ $CK = - ] || MA="$MA,checkpoint=$CK"

@@ -6,7 +6,7 @@
 # cells a41/a42); with an existing checkpoint it only queues the benchmarks.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-S=$1; GPUS=$2; PORT=$3; A=${ARM:-S}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/seed${S}main${A#S}_q.txt; N=X26-$A-seed$S; P=X26s$S; cd $R
+S=$1; GPUS=$2; PORT=$3; A=${ARM:-S}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/seed${S}main${A#S}_q.txt; N=X26-$A-seed$S; P=X26s$S; mkdir -p "$R" && cd "$R"
 [ -f $R/$N/checkpoint-48m.pt ] || { DATA=$M/mix-data-48m "$SCRIPTS_DIR/run_mix2.sh" $N $A $GPUS $PORT 48000000 --micro 1 --seed $S || exit 1; }
 CK=$R/$N/checkpoint-48m.pt
 for c in $(for x in ${CELLS:-41 42}; do echo $A$x; done); do   # env CELLS="11 12": the prefill-1 cells (same-weights depth gain)

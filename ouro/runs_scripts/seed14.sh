@@ -7,7 +7,7 @@
 # Benchmarks and settings are those of the seed-1 runs (O14x-a41-*, O14x-E48f-*), MATH-500 zero-shot.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-A=$1; S=$2; GPUS=$3; PORT=$4; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
+A=$1; S=$2; GPUS=$3; PORT=$4; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"
 if [ $A = a ]; then
   N=O14-a-seed$S; C=a41; L=O14xs$S-a41; B=O14s$S-a41f
   [ -f $R/$N/checkpoint-48m.pt ] || { MODEL=$M/model-1.4b DATA=$M/mix-data-48m "$SCRIPTS_DIR/run_mix2.sh" $N a $GPUS $PORT 48000000 --micro 1 --seed $S || exit 1; }

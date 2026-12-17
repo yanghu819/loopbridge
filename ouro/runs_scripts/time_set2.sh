@@ -6,7 +6,7 @@
 # Output: runs/e2e/{clnB,clnB3}-<name>-<task>.jsonl. Run on an otherwise idle box, one job per GPU.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/tset2_q.txt; cd $R; P=$R/e2e/prompts
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/tset2_q.txt; mkdir -p "$R" && cd "$R"; P=$R/e2e/prompts
 A=$R/X26-a-universal/checkpoint-48m.pt; F=$R/X26-a-fixed4-lora/checkpoint-48m.pt
 E=$R/X26-E48f-p1d1/checkpoint-48m.pt; D=$R/X26-D48f-p2d2/checkpoint-48m.pt
 E80=$R/X26-E48fr80-p1d1/checkpoint-48m.pt; D80=$R/X26-D48fr80-p2d2/checkpoint-48m.pt

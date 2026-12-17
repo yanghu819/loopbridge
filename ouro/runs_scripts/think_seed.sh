@@ -5,7 +5,7 @@
 # Runs: T26-a-seed<SEED>; evaluations T26s<SEED>-a42-<task>_s<k>, T26s<SEED>x-a42-<task>, T26s<SEED>ne-a42-helmet.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-S=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; MP=$M/model-2.6b-think; cd $R
+S=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; MP=$M/model-2.6b-think; mkdir -p "$R" && cd "$R"
 N=T26-a-seed$S; P=T26s$S; Q=$R/thinkseed${S}_q.txt
 [ -f $R/$N/checkpoint-48m.pt ] || { MODEL=$MP DATA=$M/mix-think-48m "$SCRIPTS_DIR/run_mix2.sh" $N a $GPUS $PORT 48000000 --micro 1 --seed $S || exit 1; }
 CK=$R/$N/checkpoint-48m.pt; c=a42

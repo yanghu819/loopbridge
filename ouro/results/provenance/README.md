@@ -1,8 +1,10 @@
 # Provenance
 
 Every Ouro and Lev number in the paper is recomputed by `ouro/scripts/paper_numbers.py` from the per-item scores in
-`ouro/results/items/`. This directory records where each of those item sets came from (26.4B Inkling-2 and SWE-bench
-provenance is archived in `inkling/results/provenance.json` and verified by `inkling/verify_paper_numbers.py`). It is
+`ouro/results/items/`. This directory records where each of those item sets came from (26.4B Inkling-2 checkpoint and
+dataset SHA256s live in `inkling/results/provenance.json`, SWE-bench Verified summary metrics live in
+`inkling/results/eval_swebench_verified.json` with Stage-2 checkpoints queued for upload, and all Inkling/SWE-bench
+assertions are checked by `inkling/verify_paper_numbers.py`). It is
 written by `ouro/scripts/provenance.py`, run on the evaluation machines after the last evaluation; machine names and
 addresses are removed from logs.
 

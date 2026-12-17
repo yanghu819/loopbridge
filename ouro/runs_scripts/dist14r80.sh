@@ -6,7 +6,7 @@
 # are started without it (a worker that inherits OURO_LORA_RANK breaks other runs' jobs).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GPUS=$1; PORT=$2; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=X14-E48fr80-p1d1
+GPUS=$1; PORT=$2; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"; N=X14-E48fr80-p1d1
 [ -f $R/$N/checkpoint-48m.pt ] || { SIZE=14 RANK=80 "$SCRIPTS_DIR/launch_x26_distill.sh" E $GPUS $PORT first || exit 1; }
 CK=$R/$N/checkpoint-48m.pt; Q=$R/dist14r80_q.txt; L=O14x-E48fr80; B=O14-E48fr80f; P="OURO_LORA_RANK=80 "
 MA="path=$M/model-1.4b,condition=E,checkpoint=$CK,max_length=16384"

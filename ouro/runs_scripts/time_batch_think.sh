@@ -8,7 +8,7 @@
 # arguments it only queues (several passes, then start the workers once).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/btime_q.txt; mkdir -p $R/e2e; cd $R; O=${OUT:-tbatch}; N=${N:-400}; S=${START:-0}
+M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/btime_q.txt; mkdir -p $R/e2e; mkdir -p "$R" && cd "$R"; O=${OUT:-tbatch}; N=${N:-400}; S=${START:-0}
 T=${TASK:-gsm8k}; X=${T%8k}; X=${X%500}think; P=$R/e2e/prompts/T26-a42-${T}_think; mkdir -p $P
 for d in $R/lmeval/out/T26-a42-${T}_think_s*; do s=${d##*_}; [ -e $P/$s ] || ln -s $(ls -d $d/*/ | head -1) $P/$s; done
 A=$R/T26-a-universal/checkpoint-48m.pt; D=$R/T26-Df-native22/checkpoint-48m.pt

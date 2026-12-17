@@ -58,10 +58,9 @@ def make_pareto_causal(d: dict) -> None:
     sym_y = [o44["resolved_pct"], o33["resolved_pct"], o22["resolved_pct"], o11["resolved_pct"]]
     ax0.plot(sym_x, sym_y, "--", color="#B8B8B8", lw=1.25, zorder=2)
 
-    # Empirical 2-point Pareto frontier (LB 4/1 -> Orig 3/3)
+    # Empirical 2-point Full-500 Pareto frontier (LB 4/1 -> Orig 3/3)
     ax0.plot([v10["mean_llm_s"], o33["mean_llm_s"]], [v10["resolved_pct"], o33["resolved_pct"]],
              "-", color=fs.OURS, lw=2.1, zorder=3)
-    ax0.axhline(o33["resolved_pct"], color=fs.NAT, ls=":", lw=0.8, alpha=0.55, zorder=1)
 
     # Native symmetric points
     ax0.scatter(sym_x, sym_y, s=30, color=fs.NAT, edgecolor="white", lw=0.6, zorder=4)
@@ -102,7 +101,7 @@ def make_pareto_causal(d: dict) -> None:
                  arrowprops=dict(arrowstyle="-", color=fs.OURS_DARK, lw=0.6))
 
     ax0.text(v8["mean_llm_s"] - 3.0, v8["resolved_pct"] - 1.6,
-             f"Stage-1\n({v8['resolved_pct']:.1f}%, 0 SWE)",
+             f"Stage-1\n({v8['resolved_pct']:.1f}%, no SWE-b.)",
              fontsize=6.2, color=fs.OURS_DARK, ha="right", va="top", linespacing=1.08, bbox=fs.HALO_TIGHT)
     ax0.text(o33["mean_llm_s"] + 1.5, o33["resolved_pct"] + 1.3,
              f"Orig 3/3: {o33['resolved_pct']:.1f}% ({o33['mean_llm_s']:.0f}s)",
@@ -132,7 +131,7 @@ def make_pareto_causal(d: dict) -> None:
     ax0.set_title("(a) Full 500 Pareto Frontier & Causal Control", fontsize=8.0, fontweight="bold", color=fs.INK, pad=6)
     ax0.set_xlabel("Mean LLM wall latency per task (s, ← faster)", fontsize=7.3, labelpad=3)
     ax0.set_ylabel("SWE-bench Verified resolved (%)", fontsize=7.3, labelpad=2.5)
-    ax0.set_xlim(86, 278)
+    ax0.set_xlim(78, 278)
     ax0.set_ylim(55.0, 84.5)
     ax0.set_xticks([100, 140, 180, 220, 260])
     ax0.set_yticks([60, 65, 70, 75, 80])
@@ -183,7 +182,7 @@ def make_pareto_causal(d: dict) -> None:
     ax1.set_ylabel("Resolved (%)", fontsize=7.3, labelpad=2.5)
     ax1.set_xticks(xs)
     ax1.set_xticklabels(xlabels, fontsize=6.5)
-    ax1.set_xlim(-0.25, 3.88)
+    ax1.set_xlim(-0.25, 4.12)
     ax1.set_ylim(28, 100)
     ax1.set_yticks([30, 50, 70, 90])
     fs.style_axes(ax1)
@@ -244,28 +243,31 @@ def make_mechanism_decomp(d: dict) -> None:
                  arrowprops=dict(arrowstyle="-|>", color=fs.OURS_DARK, lw=1.4, mutation_scale=8.0), zorder=5)
 
     pct_cut = (1.0 - v10["mean_gen_tok_k"] / d11["mean_gen_tok_k"]) * 100.0
+    c239_cut = (1.0 - c239["lb_4_1_agent_v10_s42"]["gen_tok"] / c239["distilled_1_1_35m"]["gen_tok"]) * 100.0
+    halo_solid = dict(facecolor="white", edgecolor="none", alpha=0.96, pad=0.20)
     ax0.text(41.2, 327.0,
-             f"Same ~{mean_1p_tps:.0f} tok/s 1-pass row: −{pct_cut:.0f}% tokens\n"
-             f"(Common-239: {c239['distilled_1_1_35m']['gen_tok']/1000:.1f}K → {c239['lb_4_1_agent_v10_s42']['gen_tok']/1000:.1f}K)",
-             fontsize=6.3, color=fs.OURS_DARK, fontweight="bold", ha="center", va="center", linespacing=1.14,
-             bbox=fs.HALO_TIGHT)
+             f"Full 500 (3-seed, ~{mean_1p_tps:.0f} tok/s row): −{pct_cut:.0f}% tokens\n"
+             f"Common-239 (s42): {c239['distilled_1_1_35m']['gen_tok']/1000:.1f}K → {c239['lb_4_1_agent_v10_s42']['gen_tok']/1000:.1f}K (−{c239_cut:.0f}%)",
+             fontsize=6.2, color=fs.OURS_DARK, fontweight="bold", ha="center", va="center", linespacing=1.14,
+             bbox=halo_solid, zorder=7)
 
-    # Clean labels below the 1-pass row
+    # Clean labels below the 1-pass row with opaque halos over iso-latency rays
     ax0.text(v10["mean_gen_tok_k"], 265, f"LB 4/1\n({v10['mean_llm_s']:.0f}s)",
-             fontsize=6.3, color=fs.OURS_DARK, fontweight="bold", ha="center", va="top", linespacing=1.06, bbox=fs.HALO_TIGHT)
+             fontsize=6.3, color=fs.OURS_DARK, fontweight="bold", ha="center", va="top", linespacing=1.06, bbox=halo_solid, zorder=7)
     ax0.text(v8["mean_gen_tok_k"], 265, f"Stage-1\n({v8['mean_llm_s']:.0f}s)",
-             fontsize=6.0, color=fs.OURS_DARK, ha="center", va="top", linespacing=1.06, bbox=fs.HALO_TIGHT)
+             fontsize=6.0, color=fs.OURS_DARK, ha="center", va="top", linespacing=1.06, bbox=halo_solid, zorder=7)
     ax0.text(d11["mean_gen_tok_k"], 265, f"Dist 1/1\n({d11['mean_llm_s']:.0f}s)",
-             fontsize=6.2, color=fs.DIST_DARK, fontweight="bold", ha="center", va="top", linespacing=1.06, bbox=fs.HALO_TIGHT)
+             fontsize=6.2, color=fs.DIST_DARK, fontweight="bold", ha="center", va="top", linespacing=1.06, bbox=halo_solid, zorder=7)
     ax0.text(o11["mean_gen_tok_k"], 265, f"Orig 1/1\n({o11['mean_llm_s']:.0f}s)",
-             fontsize=6.1, color=fs.NAT, ha="center", va="top", linespacing=1.06, bbox=fs.HALO_TIGHT)
+             fontsize=6.1, color=fs.NAT, ha="center", va="top", linespacing=1.06, bbox=halo_solid, zorder=7)
 
-    ax0.text(o22["mean_gen_tok_k"] + 1.1, o22["eff_tps"], f"Orig 2/2 ({o22['mean_llm_s']:.0f}s)",
-             fontsize=6.2, color=fs.NAT, ha="left", va="center")
-    ax0.text(o33["mean_gen_tok_k"] + 1.1, o33["eff_tps"], f"Orig 3/3 ({o33['mean_llm_s']:.0f}s)",
-             fontsize=6.2, color=fs.NAT, ha="left", va="center")
-    ax0.text(o44["mean_gen_tok_k"] + 1.1, o44["eff_tps"], f"Orig 4/4 ({o44['mean_llm_s']:.0f}s)",
-             fontsize=6.2, color=fs.NAT, ha="left", va="center")
+    # Place multi-pass labels slightly below-right of their iso-latency rays with opaque halos
+    ax0.text(o22["mean_gen_tok_k"] + 1.3, o22["eff_tps"] - 4.0, f"Orig 2/2 ({o22['mean_llm_s']:.0f}s)",
+             fontsize=6.2, color=fs.NAT, ha="left", va="top", bbox=halo_solid, zorder=7)
+    ax0.text(o33["mean_gen_tok_k"] + 1.3, o33["eff_tps"] - 4.0, f"Orig 3/3 ({o33['mean_llm_s']:.0f}s)",
+             fontsize=6.2, color=fs.NAT, ha="left", va="top", bbox=halo_solid, zorder=7)
+    ax0.text(o44["mean_gen_tok_k"] + 1.3, o44["eff_tps"] - 3.5, f"Orig 4/4 ({o44['mean_llm_s']:.0f}s)",
+             fontsize=6.2, color=fs.NAT, ha="left", va="top", bbox=halo_solid, zorder=7)
 
     ax0.set_title("(a) Token-Inflation Tax (All 7 Arms)", fontsize=8.0, fontweight="bold", color=fs.INK, pad=6)
     ax0.set_xlabel("Mean generated tokens per task (K)", fontsize=7.3, labelpad=3)
@@ -291,7 +293,8 @@ def make_mechanism_decomp(d: dict) -> None:
         ax1.barh(i, val, height=0.60, color=fc, edgecolor="none", zorder=3)
         if sd > 0:
             ax1.errorbar([val], [i], xerr=[[sd], [sd]], fmt="none", ecolor=fs.OURS_DARK, elinewidth=1.0, capsize=2.2, zorder=5)
-            txt = f"{val:.1f}s ({v10['delta_cost_vs_44_pct']:.1f}%)"
+            delta_str = f"{v10['delta_cost_vs_44_pct']:.1f}%".replace("-", "−")
+            txt = f"{val:.1f}s ({delta_str})"
             ax1.text(val + sd + 9.0, i, txt, fontsize=6.5, color=fs.OURS_DARK, fontweight="bold", va="center", ha="left")
         else:
             tcol = fs.DIST_DARK if "Distilled" in lab else (fs.OURS_DARK if "LB" in lab else fs.NAT)

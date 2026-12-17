@@ -6,7 +6,7 @@
 # NEED GPUs are claimed one by one as they become idle (each is reserved from the dispatcher the moment it is claimed).
 # Run queued evals in $R/jobs.txt with: "$SCRIPTS_DIR/grid_worker.sh" <GPU> "$R/jobs.txt"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NEED=${1:-4}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=X26-O-universal
+NEED=${1:-4}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"; N=X26-O-universal
 got=""
 while [ $(echo $got | wc -w) -lt $NEED ]; do
   for g in 0 1 2 3 4 5 6 7; do

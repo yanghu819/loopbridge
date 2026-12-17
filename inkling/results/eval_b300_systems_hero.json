@@ -12,7 +12,6 @@
       "n": 1,
       "policy": "apc",
       "vram": {
-        "log_path": "/dev/shm/inkling/vllm_logs/hero_vl_orig_1_1.log",
         "model_load_gib": 18.19,
         "available_kv_gib": 122.86,
         "gpu_kv_tokens": 1732097,
@@ -324,7 +323,6 @@
       "n": 2,
       "policy": "apc",
       "vram": {
-        "log_path": "/dev/shm/inkling/vllm_logs/hero_vl_orig_2_2.log",
         "model_load_gib": 18.19,
         "available_kv_gib": 121.65,
         "gpu_kv_tokens": 1143295,
@@ -636,7 +634,6 @@
       "n": 3,
       "policy": "apc",
       "vram": {
-        "log_path": "/dev/shm/inkling/vllm_logs/hero_vl_orig_3_3.log",
         "model_load_gib": 18.19,
         "available_kv_gib": 121.22,
         "gpu_kv_tokens": 854456,
@@ -948,7 +945,6 @@
       "n": 4,
       "policy": "apc",
       "vram": {
-        "log_path": "/dev/shm/inkling/vllm_logs/hero_vl_orig_4_4.log",
         "model_load_gib": 18.19,
         "available_kv_gib": 121.06,
         "gpu_kv_tokens": 682681,
@@ -1260,7 +1256,6 @@
       "n": 1,
       "policy": "inc_exact",
       "vram": {
-        "log_path": "/dev/shm/inkling/vllm_logs/hero_vl_lb_4_1.log",
         "model_load_gib": 19.12,
         "available_kv_gib": 120.29,
         "gpu_kv_tokens": 678330,
@@ -1572,7 +1567,6 @@
       "n": 2,
       "policy": "inc_exact",
       "vram": {
-        "log_path": "/dev/shm/inkling/vllm_logs/hero_vl_lb_4_2_kv.log",
         "model_load_gib": 18.21,
         "available_kv_gib": 121.22,
         "gpu_kv_tokens": 683562,
@@ -1884,7 +1878,6 @@
       "n": 3,
       "policy": "inc_exact",
       "vram": {
-        "log_path": "/dev/shm/inkling/vllm_logs/hero_vl_lb_4_3_kv.log",
         "model_load_gib": 18.22,
         "available_kv_gib": 113.09,
         "gpu_kv_tokens": 637730,
@@ -2196,7 +2189,6 @@
       "n": 2,
       "policy": "inc_exact",
       "vram": {
-        "log_path": "/dev/shm/inkling/vllm_logs/hero_vl_lb_4_2_onpolicy.log",
         "model_load_gib": 19.15,
         "available_kv_gib": 120.15,
         "gpu_kv_tokens": 677559,

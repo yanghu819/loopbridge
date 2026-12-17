@@ -6,8 +6,9 @@
 > looped models: cache-foldable prompt KV maps + optional decoder LoRA), a lightweight adapter distilled from the
 > full-loop model that folds into the prompt cache once at prefill with zero per-token decode FLOPs.
 > Evaluated on Ouro-2.6B, Ouro-1.4B, Thinking models, Lev decision models, and 26.4B sparse-MoE looped models
-> (TML-d24-varloop-research and Inkling-2-Mini) in vLLM. Every number is recomputed from released per-item scores
-> by ouro/scripts/paper_numbers.py (Ouro) and inkling/verify_paper_numbers.py (26.4B MoE & SWE-bench).
+> (TML-d24-varloop-research and Inkling-2-Mini) in vLLM. Ouro, Lev, and 26.4B single-turn/agentic numbers are
+> recomputed from released per-item scores by ouro/scripts/paper_numbers.py and inkling/verify_paper_numbers.py;
+> SWE-bench Verified cells are asserted against the committed summary archive eval_swebench_verified.json.
 
 Main findings (95% paired bootstrap intervals in the paper):
 - At batch 1 on Ouro-2.6B, prefill is 0.3-2.6% of the wall time of a chain-of-thought request (0.1-0.3% on Thinking models).
@@ -26,21 +27,21 @@ Main findings (95% paired bootstrap intervals in the paper):
 - Autonomous Software Engineering on SWE-bench Verified (eval_swebench_verified.json: Full 500 + disjoint Blind-450,
   TML-d24-varloop-research, official bash-only max_steps=250, 262K ctx, Policy I-exact append-only integer token IDs
   with PIECEWISE/twin-G_full CUDA-graph prefill guards sustaining 98.23-98.86% APC, unmodified offline swebench==4.1.0):
-  * Token-Inflation Tax: symmetric Orig 1/1 decodes 2.53x faster/tok than 4/4 (280.6 vs 110.9 tok/s) yet thrashes for
-    130.0 steps / 52.7K tokens -> 187.7s (slower than Orig 2/2's 152.4s) at 58.8% resolved (319.2s/solved).
-  * Two-Point Pareto Frontier (all 7 arms): only LB 4/1 (Stage-2, 3-seed: 73.67 +- 0.42% @ 110.03 +- 2.47s, Cost/Solved
-    149.38 +- 4.04s, -55.9% vs 4/4 and -42.5% vs 3/3) and Orig 3/3 (76.20% @ 197.93s) survive. LB 4/1 retains 96.7% of
-    peak native 3/3 accuracy (-2.53 pp [-4.73, -0.33]) at 1.80x speed (2.33x vs 4/4) and empirically dominates Orig 2/2
-    (72.00% @ 152.37s) in 2D space across all 3 seeds (statistically tied accuracy: 3-seed +1.67 pp [-0.54, +4.00],
-    s42 p=0.154; 1.38x speed, -29.4% Cost/Solved); replicates on Blind-450 (73.19 +- 0.46%).
+  * Token-Inflation Tax: symmetric Orig 1/1 decodes 2.53x faster/tok than 4/4 (280.6 vs 110.9 tok/s) yet spends
+    130.0 steps / 52.7K tokens retrying failed edits -> 187.7s (slower than Orig 2/2's 152.4s) at 58.8% resolved (319.2s/solved).
+  * Full-500 Two-Point Pareto Frontier (all 7 arms): only LB 4/1 (Stage-2, 3-seed: 73.67 +- 0.42% @ 110.03 +- 2.47s, Cost/Solved
+    149.38 +- 4.04s, -55.9% vs 4/4 and -42.5% vs 3/3) and Orig 3/3 (76.20% @ 197.93s) survive (on Blind-450, 4/4 edges 3/3 by
+    one issue at 76.22% vs 76.00%, forming a 3-point frontier). LB 4/1 retains 96.7% of peak native 3/3 accuracy
+    (-2.53 pp [-4.73, -0.33]) at 1.80x speed (2.33x vs 4/4) and matches Orig 2/2 accuracy (3-seed +1.67 pp [-0.54, +4.00],
+    s42 p=0.154) at 1.38x speed and -29.4% Cost/Solved; replicates on Blind-450 (73.19 +- 0.46%).
   * Equal-Budget Causal Proof: Distilled 1/1 (35M-token identical KL stream, identical optimizer/LR schedule without
-    a separate LR sweep, +28.2% more trainable params 78.2M vs 61.0M, same ~280 tok/s speed) stalls at 65.40% @ 161.54s
+    a separate LR sweep, 137.3 vs 26.5 GPU-h, +28.2% more trainable params 78.2M vs 61.0M, same ~280 tok/s speed) stalls at 65.40% @ 161.54s
     (+0.00 pp over Orig 1/1 at >=128K [binary 128K = 131,072 tokens, N=60: 35.0% vs 35.0%]). Isolating the joint effect
     of (4-pass prefill + Global-3 KV folding) over (1-pass prefill + pre-loop LoRA), LB 4/1 beats Distilled 1/1 by
     +8.27* pp across 3 seeds (all p <= 1.09e-5; Holm-Bonferroni max p_adj = 4.65e-3 < 0.01) and 1.47x speed, reaching
     52.78 +- 5.09% (+17.78 pp, statistically matching Orig 2/2 and 3/3 within sampling variance) at >=128K; even
-    zero-SWE Stage-1 LB 4/1 beats 35M-token Distilled 1/1 by +6.20* pp (p=6.39e-4). On Common-239 (239 bugs solved by
-    all 7 seed-42 arms), LB 4/1 cuts output from 37.4K (Orig 1/1) / 28.7K (Distilled 1/1) to 20.5K tokens (70.2s),
+    Stage-1 LB 4/1 (24M general + <1% tool/SWE-smith tokens; zero SWE-bench data) beats 35M-token Distilled 1/1 by +6.20* pp (p=6.39e-4). On the descriptive Common-239 subset (239 easiest bugs solved by
+    all 7 seed-42 arms, 47.8% of Full 500), LB 4/1 cuts output from 37.4K (Orig 1/1) / 28.7K (Distilled 1/1) to 20.5K tokens (70.2s),
     matching Orig 4/4 (19.6K) at 2.56x throughput.
 - Scales 10x to 26.4B sparse-MoE looped models in vLLM (TML-d24-varloop-research & Inkling-2-Mini) on five official
   reasoning and 256K-1M benchmarks (GPQA Diamond, LiveCodeBench v6, MRCR v2 8n 256K-512K, GraphWalks BFS 256K,
@@ -111,17 +112,18 @@ Main findings (95% paired bootstrap intervals in the paper):
   * Isolated 8-GPU single-GPU-per-arm live vLLM serving & physical VRAM matrix (eval_b300_systems_hero.json, unpatched official vllm
     serve for Orig 1/1-4/4 vs live Policy I-exact, util=0.55, 262K max_len) & hardware Pareto (eval_hardware_pareto_b300.json):
     <=0.5% decode overhead at peak concurrency (128K TPOT: 4/3 4.45 vs 4.46 ms, 4/2 3.18-3.22 vs 3.20 ms, 4/1 2.27 vs 2.50 ms;
-    1.29-2.87x decode & 1.21-2.17x single-turn 2K E2E speedup vs 4/4), merged LoRA matches r=0 within <=1.2% across all Table 28
-    regimes (<=0.3% on B=1 5-turn sessions: 11.37 vs 11.40 s at 128K), exact 78.82-79.39% 5-turn APC parity (0.00% loss, 0.3-2.7 ms
+    1.29-2.87x decode & 1.21-2.17x single-turn 2K E2E speedup vs 4/4), merged LoRA matches r=0 within <=1.2% across the seven
+    printed Table 28 timing columns and 64K B=4 5-turn sessions (<=0.3% on B=1 5-turn sessions: 11.37 vs 11.40 s at 128K; up to
+    +2.1% on cold 240K B=8-32), exact 78.82-79.39% 5-turn APC parity (0.00% loss, 0.3-2.7 ms
     incremental fold [<=1 ms for 4/1-4/2], 1.20-2.04x at B=1-4), exact +30.0%/+50.0%/+70.0% static shadow KV VRAM, and <=80 GiB
-    VRAM verification (69.1 GiB single-turn / 73.6 GiB Policy I-exact LB 4/2).
+    VRAM verification (69.1 GiB single-turn [136.5K KV tokens] / 73.6 GiB Policy I-exact LB 4/2 [27.4K APC tokens, 5.0x capacity reduction]).
 - Baselines: the Ouro distilled baselines move by at most 0.9 points over 0.3x-3x learning rates (0.7 at rank 16, 0.9 at rank 80).
 
 Limitations stated by the author: timings measured on single GPUs up to batch 64 (batch 32 on Ouro, batch 64 on 26.4B MoE; Ouro/single-turn/BC+/tau2 on one
 GPU class, SWE-bench Verified on a separate single-GPU server class; cross-arm speedups always compared within the same
 hardware and harness); on SWE-bench Verified, LB 4/1 retains 96.7% of peak native 3/3 accuracy (-2.53 pp, motivating
 execution-guided verification or self-speculative LoopBridge) and all runs use an unmodified offline swebench==4.1.0
-grader (~2.0 pp uniform offline/parser shift); under extreme cold prefill-dominated
+grader (~2.0 pp uniform offline/parser shift plus 1.0-2.5 pp harness, test-file collision, and seed variance); under extreme cold prefill-dominated
 batching (L=240K, B=32, out=64; 3,840:1 prompt-to-output), chunked-prefill queueing yields 0.98-1.01x batch speedup vs Orig
 4/4 (0.56-0.57x vs 2/2; 0.68-0.70x prefill-interleaved decode TPOT), whereas realistic reasoning and APC multi-turn workloads achieve
 1.20-2.17x E2E (up to 2.66x live BrowseComp-Plus and 2.87x 240K TPOT); at n=3, r=0 LB 4/3 matches Orig 4/4 on tau2-bench and recovers 98.5% on BrowseComp-Plus, but trails Orig 3/3 on
@@ -134,7 +136,7 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 - README.md: findings, unified official top_p=1.0 single-turn & full-scale agentic results, quick start, repository map
 - REPRODUCE.md: every table and figure -> script -> result file; Ouro and 26.4B vLLM commands
 - THIRD_PARTY_NOTICES.md: third-party attributions and upstream licenses
-- paper/loopbridge.pdf: the compiled arXiv paper (49 pages, 19 figures, 31 tables; SWE-bench Verified in Fig. 1a & Sec. 5.2 + App. P)
+- paper/loopbridge.pdf: the compiled arXiv paper (53 pages, 19 figures, 31 tables; SWE-bench Verified in Fig. 1a & Sec. 5.2 + App. P)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
 - inkling/verify_paper_numbers.py: single-command automated verifier (1,892 checks + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit

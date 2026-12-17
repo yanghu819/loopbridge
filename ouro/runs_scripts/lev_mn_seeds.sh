@@ -8,7 +8,7 @@ SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LEV_SCRIPTS="${LEV_SCRIPTS:-${REPO_ROOT}/ouro/lev}"
 LEV_WORK="${LEV_WORK:-/dev/shm/levwork}"
 M="${M:-/dev/shm/big-small-ouro}"
-Q="$M/runs/lev_seeds_q.txt"; cd "$M/runs"
+Q="$M/runs/lev_seeds_q.txt"; mkdir -p "$M/runs" && cd "$M/runs"
 R14=574fa66cb8bf5abdc979642d01cf2b79b16bfab1; R26=1ed04250da1a9936042725d302e81c8fa2ab5abd; R3=4a38e817c14b9f2c4b69b1e05cbda90395872f6b
 mkdir -p "$LEV_WORK/train" "$LEV_WORK/rows"
 job() {  # model base revision name m seed

@@ -6,7 +6,7 @@
 # Runs: O14-a-fixed4-lora[-s<SEED>]; evaluations O14xf4[s<SEED>]-a41-<task>, RULER O14f4[s<SEED>]-a41f.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-S=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
+S=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"
 SUF=$([ "$S" = 1 ] || echo "s$S"); N=O14-a-fixed4-lora$([ "$S" = 1 ] || echo "-s$S"); L=O14xf4$SUF-a41; B=O14f4$SUF-a41f
 EXTRA=$([ "$S" = 1 ] || echo "--seed $S")
 [ -f $R/$N/checkpoint-48m.pt ] || { OURO_CELLS=4x1,4x2,4x3,4x4 MODEL=$M/model-1.4b DATA=$M/mix-data-48m \

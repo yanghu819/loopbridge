@@ -8,7 +8,7 @@
 # runs' jobs).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GPUS=$1; PORT=$2; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R; N=X26-E48fr80-p1d1-s3
+GPUS=$1; PORT=$2; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"; N=X26-E48fr80-p1d1-s3
 [ -f $R/$N/TRAIN_DONE ] || { RANK=80 SEED=3 "$SCRIPTS_DIR/launch_x26_distill.sh" E $GPUS $PORT first || exit 1; }
 CK=$R/$N/checkpoint-48m.pt; Q=$R/dist26r80s3_q.txt; L=o26x-E48fr80s3; B=X26-E48fr80s3f; P="OURO_LORA_RANK=80 "
 MA="path=$M/model-2.6b,condition=E,checkpoint=$CK,max_length=16384"

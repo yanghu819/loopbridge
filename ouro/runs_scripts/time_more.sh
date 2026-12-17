@@ -4,7 +4,7 @@
 # runs/e2e/think-<cond>-gsm-more.jsonl; paper_numbers.py merges them with the first 64 by item id.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-G=$1; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; cd $R
+G=$1; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; mkdir -p "$R" && cd "$R"
 S=$R/T26-S-universal/checkpoint-48m.pt; D=$R/T26-Df-native22/checkpoint-48m.pt
 for c in "native2st - native2st" "S42sb $S S42sb" "D2st $D Df2st" "S22sb $S S22sb" "native4st - native4st"; do
   set -- $c

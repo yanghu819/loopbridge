@@ -2,7 +2,7 @@
 
 > **Quick jump:** [Main-text map](#main-text-results-and-where-they-come-from) · [Environment & data](#environment-models-data) · [Provenance](#provenance) · [Training](#training-one-gpu-node-18-gpus-per-run) · [Evaluation](#evaluation) · [Appendix map](#appendix-elements--source)
 
-All numbers in the 49-page paper (19 figures, 31 tables) come from files committed in this repository:
+All numbers in the 53-page paper (19 figures, 31 tables) come from files committed in this repository:
 
 1. **Per-item scores** (`ouro/results/items/`): one file per Ouro evaluation run used by the paper (item id → score).
    `python ouro/scripts/paper_numbers.py compute` recomputes every paired comparison, interval, and mean in the tables
@@ -61,7 +61,7 @@ The pinned `environments/ouro/pyproject.toml` / `uv.lock` covers the core PyTorc
   the final answer (last `\boxed{}`, else the Minerva closing sentence) with `math-verify` (`paper_numbers.py boxed`),
   not with `lm-eval`'s strict Minerva sentence match.
 
-The Ouro launchers resolve `REPO_ROOT` and `SCRIPTS_DIR` automatically from their own location and default to `M=${M:-/dev/shm/big-small-ouro}` (models in `$M/model-2.6b`, …, data in `$M/mix-data-48m`, benchmarks in `$M/bench`, outputs in `$M/runs`); override `M` in the environment to use another storage root. GPQA-Diamond is read from a local CSV (`$M/gpqa-data/`, not redistributed), IFEval from `$M/ifeval-data/`, and EvalPlus chat tasks (`ouro/lmeval_tasks/evalplus_local/*.yaml`) from `/root/.cache/evalplus/`. If re-running local `lm-eval` tasks from scratch under a different storage root, regenerate `gpqa_n_shot_local` / `humaneval_local` / `mbpp_local` with `mk_gpqa_local.py` / `mk_code_local.py`, and update `data_files` directly in `ifeval_local/ifeval_local.yaml` and `evalplus_local/*.yaml`.
+The Ouro launchers resolve `REPO_ROOT` and `SCRIPTS_DIR` automatically from their own location and default to `M=${M:-/dev/shm/big-small-ouro}` (models in `$M/model-2.6b`, …, data in `$M/mix-data-48m`, benchmarks in `$M/bench`, outputs in `$M/runs`); override `M` in the environment to use another storage root. GPQA-Diamond is read from a local CSV (`$M/gpqa-data/`, not redistributed), IFEval from `$M/ifeval-data/`, and EvalPlus chat tasks (`ouro/lmeval_tasks/evalplus_local/*.yaml`) from `$M/evalplus-data/` (originally `/root/.cache/evalplus/`). If re-running local `lm-eval` tasks from scratch under a different storage root, regenerate `gpqa_n_shot_local` / `humaneval_local` / `mbpp_local` / `evalplus_local` with `mk_gpqa_local.py`, `mk_code_local.py`, and `ouro/scripts/mk_evalplus_local.py`, and update `data_files` in `ifeval_local/ifeval_local.yaml`.
 
 ## Provenance
 
@@ -206,10 +206,15 @@ torchrun --standalone --nproc_per_node=8 -m inkling.train_inkling \
     --planned-tokens 11000000 --stop-tokens 11000000 --lora-rank 128 --kv-map-layers global \
     --freeze-sink --jsd-beta 0.30 --gradient-checkpointing --peak-lr 5e-5 --min-lr 5e-6 --seed 41847
 
+# Serve Stage-2 LB 4/1 (Agent-v10) with Policy I-exact APC & PIECEWISE/twin-G_full prefill guards
+python -m inkling.vllm_loopbridge serve --model /path/to/TML-d24-varloop-research --mode loopbridge --m 4 --n 1 \
+    --pass-pairing tail --checkpoint ./runs/loopbridge-4x1-agent-v10/checkpoint-11m.pt \
+    --multi-turn-policy inc_exact --enable-prefix-caching --port 8000 --max-model-len 262144
+
 # Serve Distilled 1/1 (mode=distilled merges LoRA in-place with full APC & GPU util)
 python -m inkling.vllm_loopbridge serve --model /path/to/TML-d24-varloop-research --mode distilled --m 1 --n 1 \
     --checkpoint ./runs/distilled-1x1-35m/stage2/checkpoint-11m.pt \
-    --multi-turn-policy d0 --enable-prefix-caching --gpu-memory-utilization 0.90 --port 8000 --max-model-len 262144
+    --enable-prefix-caching --gpu-memory-utilization 0.90 --port 8000 --max-model-len 262144
 ```
 
 `paper_numbers.py compute` checks every number quoted in the Ouro text against hard-coded expectations and reports any mismatch with `!!` (must end with `0 printed values differ`).
@@ -220,6 +225,6 @@ python -m inkling.vllm_loopbridge serve --model /path/to/TML-d24-varloop-researc
 
 ## What is not here
 
-- **Raw sample logs & checkpoints:** Raw `lm-evaluation-harness` sample files (16 GB), raw per-instance SWE-bench trajectories, and adapter weights are not checked into git. The committed per-item scores and aggregate JSONs are sufficient to verify every statistic in the paper on CPU.
+- **Raw sample logs & checkpoints:** Raw `lm-evaluation-harness` sample files (16 GB), raw per-instance SWE-bench trajectories, and adapter weights are not checked into git. Committed per-item scores recompute all Ouro, Lev, Inkling single-turn, BrowseComp-Plus, τ²-bench, TTS, and dark-memory statistics on CPU, while `inkling/results/eval_swebench_verified.json` is an aggregate summary archive asserted directly against paper tables.
 - **Queued SWE-bench Stage-2 artifacts:** The 2 Stage-2 SWE-bench checkpoints (`lb_4_1_agent_v10`, `distilled_1_1_35m`), the Stage-2 on-policy training mixture (`mix_agentic_v10_onpolicy.jsonl`), and the SWE-bench Phase-1 container/bash evaluation runner script are queued for upload to Hugging Face / ModelScope and this repository; exact training hyperparameters and serving code are already in this commit (`inkling/train_inkling.py`, `inkling/vllm_loopbridge.py`, `inkling/scripts/train_flagship_arms.sh`).
 - **Hardware dependence:** Wall-clock timings depend on GPU class (isolated single-GPU runs on one NVIDIA GPU class for Ouro/single-turn/BrowseComp-Plus/τ²-bench timings, and a separate single-GPU server class for SWE-bench Verified timings; all cross-arm speedups are compared strictly within the same hardware and harness).

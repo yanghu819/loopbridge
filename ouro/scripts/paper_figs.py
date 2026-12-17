@@ -302,10 +302,12 @@ def fig_tps_teaser():
         fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
         bbox=fs.HALO_TIGHT, zorder=6,
     )
-    ax_mt.text(mt_lb[2][0] - 0.08, 44.5,
-               f"4/1: {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[3][1]:.1f}, {mt_lb[2][0]:.2f}×)",
-               fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="right", va="center",
-               linespacing=1.08, bbox=fs.HALO_TIGHT, zorder=6)
+    ax_mt.annotate(
+        f"4/1: {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[3][1]:.1f}, {mt_lb[2][0]:.2f}×)",
+        (mt_lb[2][0], mt_lb[2][1]), xytext=(-2, 16), textcoords="offset points",
+        fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="right", va="bottom",
+        linespacing=1.08, bbox=fs.HALO_TIGHT, zorder=6,
+    )
 
     # --- Panel (c): 26.4B Single-Turn (3-Bench Avg; transparent hollow 4/3 so 3/3 stays visible) ---
     st_ceil = INKL["nat"][0][1]
@@ -324,7 +326,7 @@ def fig_tps_teaser():
     )
     ax_st.text(2.95, st_ceil + 1.5, f"4/4: {st_ceil:.1f}%",
                fontsize=6.4, color=NAT, fontweight="bold", ha="right", va="bottom")
-    ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=46, facecolor="none",
+    ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=60, facecolor="none",
                   edgecolor=OURS, lw=1.35, zorder=4)
     ax_st.annotate(
         f"4/3 (r=0): {st_lb_43[1]:.1f}%", (st_lb_43[0], st_lb_43[1]),
@@ -372,10 +374,12 @@ def fig_tps_teaser():
         fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="left", va="bottom", linespacing=1.08,
         bbox=fs.HALO_TIGHT, zorder=6,
     )
-    ax_ou.text(ouro_lb[1][0] - 0.14, 52.0,
-               f"4/1: {ouro_lb[1][1]:.1f}%\n(+{ouro_lb[1][1] - ouro_nat[3][1]:.1f}, {ouro_lb[1][0]:.2f}×)",
-               fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="right", va="center",
-               linespacing=1.08, bbox=fs.HALO_TIGHT, zorder=6)
+    ax_ou.annotate(
+        f"4/1: {ouro_lb[1][1]:.1f}%\n(+{ouro_lb[1][1] - ouro_nat[3][1]:.1f}, {ouro_lb[1][0]:.2f}×)",
+        (ouro_lb[1][0], ouro_lb[1][1]), xytext=(-2, 10), textcoords="offset points",
+        fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="right", va="bottom",
+        linespacing=1.08, bbox=fs.HALO_TIGHT, zorder=6,
+    )
 
     handles = [
         plt.Line2D([], [], color=NAT_LIGHT, ls="--", lw=1.35, marker="o", mfc=NAT, mec="white", ms=4.8, label="Original n/n"),
@@ -470,9 +474,9 @@ def fig0():
         ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=kw, zorder=4)
 
     # Stage background cards (strictly aligned horizontally & vertically)
-    card(0.8, 6.4, 37.2, 39.2, fs.SOFT_BG, ec="#E5E9EF")         # Card 1: Prefill
-    card(42.2, 6.4, 61.6, 39.2, fs.WARM_BG, ec="#F4D3C3")        # Card 2: LoopBridge
-    card(108.0, 6.4, 47.2, 39.2, fs.SOFT_BG, ec="#E5E9EF")       # Card 3: Decode
+    card(0.8, 5.8, 37.2, 39.8, fs.SOFT_BG, ec="#E5E9EF")         # Card 1: Prefill
+    card(42.2, 5.8, 61.6, 39.8, fs.WARM_BG, ec="#F4D3C3")        # Card 2: LoopBridge
+    card(108.0, 5.8, 47.2, 39.8, fs.SOFT_BG, ec="#E5E9EF")       # Card 3: Decode
 
     # Stage headers (strictly centered inside each card)
     ax.text(19.4, 43.2, "1. Prefill (m=4, parallel)", ha="center", va="center", fontsize=7.6, color=INK, fontweight="bold")
@@ -489,10 +493,10 @@ def fig0():
     tok_xs = [4.0, 10.6, 17.2, 28.0]
     tok_labs = ["$t_1$", "$t_2$", "$t_3$", "$t_L$"]
     for tx, tl in zip(tok_xs, tok_labs):
-        rbox(tx, 8.6, 5.6, 3.6, tl, fc="#EDF1F5", ec="#BCC4CE", lw=0.65, size=6.7, color=NAT)
-    ax.text(25.4, 10.4, "···", ha="center", va="center", fontsize=8.0, color=NAT, fontweight="bold")
-    arrow(19.4, 12.5, 19.4, 15.8, c=NAT, lw=0.9)
-    ax.text(19.4, 7.3, "prompt tokens (parallel)", ha="center", va="center", fontsize=6.0, color=fs.MUTED)
+        rbox(tx, 9.2, 5.6, 3.4, tl, fc="#EDF1F5", ec="#BCC4CE", lw=0.65, size=6.7, color=NAT)
+    ax.text(25.4, 10.9, "···", ha="center", va="center", fontsize=8.0, color=NAT, fontweight="bold")
+    arrow(19.4, 12.9, 19.4, 15.8, c=NAT, lw=0.9)
+    ax.text(19.4, 7.5, "prompt tokens (parallel)", ha="center", va="center", fontsize=6.0, color=fs.MUTED)
 
     # --- Card 2: Linear KV Bridge 2x4 Matrix Bus M -> Mapped Caches (ZERO arrow crossings!) ---
     # 4 clean horizontal inputs from Prefill Loops 1..4 straight into the M bus
@@ -500,18 +504,18 @@ def fig0():
     bus_y, bus_h = 15.6, 24.0
     ax.add_patch(FancyBboxPatch((bus_x, bus_y), bus_w, bus_h, boxstyle="round,pad=0.2,rounding_size=1.1",
                                 fc="white", ec=OURS, lw=1.0, zorder=2))
-    ax.text(bus_x + bus_w / 2, bus_y + bus_h - 2.3, "KV Map $M$", ha="center", va="center",
-            fontsize=6.9, color=OURS_DARK, fontweight="bold", zorder=3)
-    ax.text(bus_x + bus_w / 2, bus_y + bus_h - 5.1, "$I + \\Delta_{k,p}$", ha="center", va="center",
-            fontsize=6.4, color=fs.MUTED, zorder=3)
+    ax.text(bus_x + bus_w / 2, bus_y + bus_h - 1.8, "KV Map $M$", ha="center", va="center",
+            fontsize=6.8, color=OURS_DARK, fontweight="bold", zorder=3)
+    ax.text(bus_x + bus_w / 2, bus_y + bus_h - 4.3, "$I + \\Delta_{k,p}$", ha="center", va="center",
+            fontsize=6.2, color=fs.MUTED, zorder=3)
 
     # Draw stylized 4(rows=prefill p=4..1) x 2(cols=decode k=1,2) matrix grid inside M bus
     cell_w, cell_h = 4.6, 2.7
     gx0 = bus_x + 2.5
     gy_rows = [17.4, 21.1, 24.8, 28.5]  # p=1,2,3,4 bottom->top
     col_gap = 2.8
-    ax.text(gx0 + cell_w / 2, 32.5, "$k{=}1$", ha="center", va="center", fontsize=5.7, color=NAT, zorder=3)
-    ax.text(gx0 + cell_w + col_gap + cell_w / 2, 32.5, "$k{=}2$", ha="center", va="center", fontsize=5.7, color=NAT, zorder=3)
+    ax.text(gx0 + cell_w / 2, 32.1, "$k{=}1$", ha="center", va="center", fontsize=5.6, color=NAT, zorder=3)
+    ax.text(gx0 + cell_w + col_gap + cell_w / 2, 32.1, "$k{=}2$", ha="center", va="center", fontsize=5.6, color=NAT, zorder=3)
     for r_i, gy in enumerate(gy_rows):  # r_i=0 -> p=1, 1 -> p=2, 2 -> p=3, 3 -> p=4
         p_num = r_i + 1
         # Left input arrow from Prefill Loop p straight into M bus
@@ -536,10 +540,10 @@ def fig0():
     cache_x, cache_w = 68.0, 33.4
     rbox(cache_x, 30.8, cache_w, 7.6,
          "Mapped Cache 2\n$(\\tilde{K}_2, \\tilde{V}_2)$  ·  $j(2){=}4$",
-         fc="white", ec=OURS, lw=1.0, size=6.8)
+         fc="white", ec=OURS, lw=1.0, size=6.4)
     rbox(cache_x, 19.6, cache_w, 7.6,
          "Mapped Cache 1\n$(\\tilde{K}_1, \\tilde{V}_1)$  ·  $j(1){=}3$ (or $1$)",
-         fc="white", ec=OURS, lw=1.0, size=6.8)
+         fc="white", ec=OURS, lw=1.0, size=6.4)
 
     # Two clean horizontal arrows from M bus -> Mapped Caches
     arrow(bus_x + bus_w + 0.3, 34.6, cache_x - 0.3, 34.6, c=OURS, lw=1.05)
@@ -578,8 +582,8 @@ def fig0():
             ha="center", va="center", fontsize=6.2, color=NAT, linespacing=1.18)
     ax.text(73.0, 2.5, "In-place fold (single-turn)\nDual-View Shadow APC (multi-turn)",
             ha="center", va="center", fontsize=6.2, color=NAT, linespacing=1.18)
-    ax.text(131.6, 2.5, "r=0 on var-depth n≥2\nMerged LoRA if OOD / p=1.0",
-            ha="center", va="center", fontsize=6.2, color=NAT, linespacing=1.18)
+    ax.text(131.6, 2.5, "r=0 on var-depth n≥2\nMerged LoRA if OOD / top_p=1.0",
+            ha="center", va="center", fontsize=6.1, color=NAT, linespacing=1.18)
 
     save(fig, "fig0_method")
 
@@ -625,24 +629,26 @@ def fig_equal():
     )
     ys = range(len(rows))
     diffs = [r[1] for r in rows]
-    bcols = [OURS if d >= 0 else "#9EA7B0" for d in diffs]
+    bcols = [OURS if r[2] >= -0.15 else (OURS_LIGHT if r[1] >= 0 else "#9EA7B0") for r in rows]
     ax2.barh(ys, diffs, height=0.62, color=bcols, edgecolor="none", zorder=3)
     ax2.axvline(0.0, color=INK, lw=0.75, zorder=4)
     for y, (b, d2, d4, sc) in zip(ys, rows):
-        tag = f"  ({d4:+.1f} vs 4/4)" if d4 >= -0.15 else ""
+        d4_s = f"{d4:+.1f}".replace("-", "−")
+        d2_s = f"{d2:+.1f}".replace("-", "−")
+        tag = f"  ({d4_s} vs 4/4)" if d4 >= -0.15 else ""
         if d2 >= 0:
-            ax2.text(d2 + 0.35, y, f"{d2:+.1f}{tag}", va="center", ha="left", fontsize=6.6,
+            ax2.text(d2 + 0.35, y, f"{d2_s}{tag}", va="center", ha="left", fontsize=6.6,
                      fontweight="bold" if (d4 >= -0.15 or d2 >= 4.0) else "normal",
                      color=OURS_DARK if d4 >= -0.15 else INK)
         else:
-            ax2.text(0.35, y, f"{d2:+.1f}{tag}", va="center", ha="left", fontsize=6.4,
+            ax2.text(0.35, y, f"{d2_s}{tag}", va="center", ha="left", fontsize=6.4,
                      color=OURS_DARK if d4 >= -0.15 else "#666666",
                      fontweight="bold" if d4 >= -0.15 else "normal")
     ax2.set_yticks(list(ys)); ax2.set_yticklabels([r[0] for r in rows], fontsize=7.0)
     ax2.set_xlabel("LoopBridge 4/2 − Original 2/2 (pp)", fontsize=7.6)
     ax2.set_xlim(-2.0, 20.4)
     fs.style_axes(ax2, grid_axis="x")
-    ax2.set_title("(b) Per-Benchmark Gain (orange: ≥ Orig 4/4)", fontsize=7.8, fontweight="bold", pad=6)
+    ax2.set_title("(b) Per-Benchmark Gain vs. 2/2 (dark orange: ≈/≥ 4/4)", fontsize=7.5, fontweight="bold", pad=6)
 
     fig.subplots_adjust(left=0.075, right=0.985, bottom=0.18, top=0.88, wspace=0.35)
     save(fig, "fig_equal")
@@ -671,11 +677,12 @@ def fig_lev():
             y0, y1 = nat[1], by_m[top][1]
             ax.annotate("", xy=(1, y1 - 0.65), xytext=(1, y0 + 0.65),
                         arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.0, mutation_scale=7.5), zorder=4)
-            # Place +delta cleanly to the RIGHT of the vertical arrow (zero y-axis spine collision)
-            dx = 0.14 if top == 4 else 0.08
-            ax.text(1 + dx, 0.52 * (y0 + y1), f"+{g1:.1f}",
-                    fontsize=7.2, color=OURS_DARK, fontweight="bold", ha="left", va="center",
-                    bbox=fs.HALO_TIGHT, zorder=5)
+            # Place +delta cleanly ABOVE the n=1 orange square (zero overlap with grey baseline curve)
+            ax.annotate(
+                f"+{g1:.1f}", (1.0, y1), xytext=(0, 6.5), textcoords="offset points",
+                fontsize=7.1, color=OURS_DARK, fontweight="bold", ha="center", va="bottom",
+                bbox=fs.HALO_TIGHT, zorder=5,
+            )
         if m == "Lev-2.6B":
             ax.set_yticks([48, 54, 60, 66]); ax.set_ylim(45.5, 69.5)
         elif m == "Lev-3B":
@@ -687,8 +694,17 @@ def fig_lev():
         ax.set_xticks(ns); ax.set_xlim(ns[0] - (0.45 if top == 4 else 0.35), ns[-1] + 0.45)
     axes[0][0].set_ylabel("Accuracy (%)", fontsize=8.0)
     fig.supxlabel("Decision loops n (untied m > n vs. continued n/n baseline)", fontsize=7.8, y=0.01)
-    legend(fig, "LoopBridge m/n (m > n, full-depth prefill)", "", y=1.07,
-           native="Original n/n, continued (baseline)", ncol=2)
+    h_lev = [
+        plt.Line2D([], [], color=OURS, marker="s", ms=4.2, lw=1.4),
+        plt.Line2D([], [], color=NAT_LIGHT, marker="o", ms=4.0, lw=1.4),
+        plt.Line2D([], [], color=NAT_LIGHT, ls=":", lw=1.1),
+    ]
+    fig.legend(
+        h_lev,
+        ["LoopBridge m/n (m > n, full prefill)", "Original n/n, continued (baseline)", "Full-depth ceiling"],
+        loc="upper center", ncol=3, fontsize=7.6, bbox_to_anchor=(0.5, 1.07),
+        handlelength=1.5, columnspacing=1.1, frameon=False,
+    )
     fig.subplots_adjust(wspace=0.28, bottom=0.23, top=0.80)
     save(fig, "fig_lev")
 
@@ -738,13 +754,13 @@ def fig_aligned(name="fig_taskmap_domains"):
         for r_i, m in enumerate((4, 3, 2, 1)):
             for c_i, n in enumerate((1, 2, 3, 4)):
                 val = mat[r_i, c_i]
-                txt = "0.0" if abs(val) < 0.05 else f"{val:+.1f}"
+                txt = "0.0" if abs(val) < 0.05 else f"{val:+.1f}".replace("-", "−")
                 col = "white" if abs(val) >= 18.0 else INK
                 wt = "bold" if (m > n and val > 0.05) else "normal"
                 ax.text(c_i, r_i, txt, ha="center", va="center", fontsize=5.8, color=col, fontweight=wt)
         # High-contrast diagonal guide separating m > n (upper-left) from m < n (lower-right), inset cleanly inside spines
         for k in range(4):
-            ax.add_patch(plt.Rectangle((k - 0.47, 3 - k - 0.47), 0.94, 0.94, fill=False, ec="#333333", lw=0.95, ls="--", clip_on=False, zorder=5))
+            ax.add_patch(plt.Rectangle((k - 0.45, 3 - k - 0.45), 0.90, 0.90, fill=False, ec="#333333", lw=0.95, ls="--", clip_on=False, zorder=5))
         ax.set_title(title, fontsize=7.8, color=INK, fontweight="bold", pad=4.5)
         ax.set_xticks(range(4)); ax.set_xticklabels([f"n={n}" for n in (1, 2, 3, 4)], fontsize=6.9)
         ax.set_yticks(range(4)); ax.set_yticklabels([f"m={m}" for m in (4, 3, 2, 1)], fontsize=6.9)
@@ -753,7 +769,7 @@ def fig_aligned(name="fig_taskmap_domains"):
         for sp in ax.spines.values():
             sp.set_visible(True); sp.set_color("#CCCCCC"); sp.set_linewidth(0.6)
     axes[0].set_ylabel("prefill loops m", fontsize=7.6)
-    fig.suptitle("LoopBridge m/n − Original n/n (% pts): orange = gain, blue = drop (dashed = tied m = n, bold = gain at m > n)",
+    fig.suptitle("LoopBridge m/n − Original n/n (pp): orange = gain, blue = drop (dashed = tied m = n, bold = gain at m > n)",
                  fontsize=7.3, color=INK, fontweight="bold", y=0.98)
     fig.subplots_adjust(left=0.075, right=0.99, top=0.78, bottom=0.20, wspace=0.12)
     save(fig, name)

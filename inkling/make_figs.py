@@ -333,7 +333,7 @@ def make_speed_fig(vllm_vl: dict) -> None:
             f"{tag}: {val:.2f}×", (xs[-1], val), xytext=(6, 0),
             textcoords="offset points", fontsize=6.7, fontweight="bold", color=col, ha="left", va="center",
         )
-    ax.annotate("4/4: 1.00×", (xs[-1], 1.0), xytext=(6, 0.5), textcoords="offset points", fontsize=6.4, color=MUTED, ha="left", va="center")
+    ax.annotate("4/4: 1.00×", (xs[-1], 1.0), xytext=(6, 3.5), textcoords="offset points", fontsize=6.4, color=MUTED, ha="left", va="bottom", bbox=HALO_TIGHT)
     ax.annotate(
         f"5/5: {speedups('orig_5_5')[-1]:.2f}×", (xs[-1], speedups("orig_5_5")[-1]),
         xytext=(6, -1.5), textcoords="offset points", fontsize=6.4, color=MUTED, ha="left", va="center",
@@ -400,8 +400,8 @@ def make_main_body_pareto_fig(vllm_vl: dict) -> None:
 
     BAR_GRAY = "#6E6E6E"  # WCAG AA > 4.9:1 with bold white text
     x = np.arange(3)
-    bw = 0.255
-    w_a = 0.232
+    bw = 0.270
+    w_a = 0.252
     ax1.bar(x - bw, y_22, width=w_a, color=BAR_GRAY, edgecolor="none", zorder=3, label="Original n/n")
     ax1.bar(x, y_42_kv, width=w_a, color=OURS_LIGHT, edgecolor="none", zorder=3, label="LB 4/2 (r=0 KV)")
     ax1.bar(x + bw, y_42_op, width=w_a, color=OURS, edgecolor="none", zorder=3, label="LB 4/n (+LoRA)")
@@ -421,15 +421,15 @@ def make_main_body_pareto_fig(vllm_vl: dict) -> None:
             d_kv = y_42_kv[j] - y_22[j]
             ax1.text(
                 x[j], y_42_kv[j] - 3.0, f"{y_42_kv[j]:.1f}\n(+{d_kv:.1f}{star})",
-                ha="center", va="top", fontsize=6.1, color="#5A1E08", fontweight="bold", linespacing=1.12, zorder=6,
+                ha="center", va="top", fontsize=5.5, color="#5A1E08", fontweight="bold", linespacing=1.12, zorder=6,
             )
-            ax1.text(x[j] + bw, y_42_op[j] - 3.2, f"{y_42_op[j]:.1f}", ha="center", va="top", fontsize=6.3, color="white", fontweight="bold", zorder=6)
+            ax1.text(x[j] + bw, y_42_op[j] - 3.2, f"{y_42_op[j]:.1f}", ha="center", va="top", fontsize=6.2, color="white", fontweight="bold", zorder=6)
         else:
             d_op = y_42_op[j] - y_22[j]
-            ax1.text(x[j], y_42_kv[j] - 3.2, f"{y_42_kv[j]:.1f}", ha="center", va="top", fontsize=6.3, color="#5A1E08", fontweight="bold", zorder=6)
+            ax1.text(x[j], y_42_kv[j] - 3.2, f"{y_42_kv[j]:.1f}", ha="center", va="top", fontsize=6.2, color="#5A1E08", fontweight="bold", zorder=6)
             ax1.text(
                 x[j] + bw, y_42_op[j] - 3.0, f"{y_42_op[j]:.1f}\n(+{d_op:.1f}{star})",
-                ha="center", va="top", fontsize=6.1, color="white", fontweight="bold", linespacing=1.12, zorder=6,
+                ha="center", va="top", fontsize=5.5, color="white", fontweight="bold", linespacing=1.12, zorder=6,
             )
 
     ax1.set_xticks(x)
@@ -443,23 +443,23 @@ def make_main_body_pareto_fig(vllm_vl: dict) -> None:
     ax1.set_title(f"(a) n = 2 ({spd_42:.2f}×): +{d42_avg:.1f}{'*' if sig_42_avg else ''} avg (+LoRA)", fontsize=8.0, fontweight="bold", pad=6.0)
 
     # Panel (b): n = 1 — generous bar width so (+29.8*) & (+15.3*) sit comfortably inside bars
-    w_b = 0.36
-    bw1 = 0.40
+    w_b = 0.41
+    bw1 = 0.44
     ax2.bar(x - bw1 / 2, y_11, width=w_b, color=BAR_GRAY, edgecolor="none", zorder=3)
     ax2.bar(x + bw1 / 2, y_41, width=w_b, color=OURS, edgecolor="none", zorder=3)
 
     for j in range(3):
-        ax2.hlines(y_44[j], x[j] - 0.40, x[j] + 0.40, color=NAT, ls=":", lw=1.2, zorder=5)
+        ax2.hlines(y_44[j], x[j] - 0.44, x[j] + 0.44, color=NAT, ls=":", lw=1.2, zorder=5)
         ax2.text(
             x[j], y_44[j] + 1.8, f"4/4: {y_44[j]:.1f}",
             ha="center", va="bottom", fontsize=6.2, color=MUTED, fontweight="bold", zorder=6,
         )
-        ax2.text(x[j] - bw1 / 2, y_11[j] - 3.2, f"{y_11[j]:.1f}", ha="center", va="top", fontsize=6.3, color="white", fontweight="bold", zorder=6)
+        ax2.text(x[j] - bw1 / 2, y_11[j] - 3.2, f"{y_11[j]:.1f}", ha="center", va="top", fontsize=6.2, color="white", fontweight="bold", zorder=6)
         diff = y_41[j] - y_11[j]
         star = "*" if sig_41[j] else ""
         ax2.text(
             x[j] + bw1 / 2, y_41[j] - 2.6, f"{y_41[j]:.1f}\n(+{diff:.1f}{star})",
-            ha="center", va="top", fontsize=5.8, color="white", fontweight="bold", linespacing=1.12, zorder=6,
+            ha="center", va="top", fontsize=5.3, color="white", fontweight="bold", linespacing=1.12, zorder=6,
         )
 
     ax2.set_xticks(x)
@@ -534,7 +534,7 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
         h = bar.get_height()
         d_y = m3_a[i]
         # Place score cleanly inside bar away from the 3-Long diamond
-        y_txt = h - 3.5 if (h - d_y > 12.0 or d_y > h + 2.0) else (d_y - 7.0 if d_y > 22.0 else h - 3.5)
+        y_txt = d_y - 6.8 if d_y > 22.0 else h - 3.5
         ax1.text(
             pos1[i], y_txt, f"{h:.1f}{'*' if is_sig else ''}",
             ha="center", va="top", fontsize=6.4, fontweight="bold", color="white", zorder=7,
@@ -589,7 +589,7 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
     for idx, is_sig in [(1, False), (2, sig_mini_5)]:
         h = m5_b[idx]
         d_y = m3_b[idx]
-        y_txt = h - 3.5 if (h - d_y > 12.0 or d_y > h + 2.0) else (d_y - 7.0 if d_y > 22.0 else h - 3.5)
+        y_txt = d_y - 6.8 if d_y > 22.0 else h - 3.5
         ax2.text(pos2[idx], y_txt, f"{h:.1f}{'*' if is_sig else ''}", ha="center", va="top", fontsize=6.4, fontweight="bold", color="white", zorder=7)
 
     ax2.text(
@@ -696,8 +696,8 @@ def make_multiturn_agentic_fig() -> None:
     )
     ax1.annotate(
         f"4/1: {y41:.1f}%\n(+{y41-y11:.1f}*, {x41:.2f}×)", (x41, y41),
-        xytext=(-6, -15.5), textcoords="offset points", fontsize=6.1, color=OURS_DARK, fontweight="bold",
-        ha="right", va="top", linespacing=1.08, bbox=HALO_TIGHT,
+        xytext=(1.02, 31.2), textcoords="data", fontsize=6.1, color=OURS_DARK, fontweight="bold",
+        ha="left", va="center", linespacing=1.08, bbox=HALO_TIGHT,
         arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7,
     )
 
@@ -825,7 +825,7 @@ def make_multiturn_agentic_fig() -> None:
         ha="left", va="center", linespacing=1.08, bbox=HALO_TIGHT, zorder=7,
     )
     ax3.annotate("B=1", (ux41[0], gy41[0]), xytext=(5, 0), textcoords="offset points", fontsize=6.0, color=OURS_DARK, ha="left", va="center")
-    ax3.annotate("B=1", (ux44[0], gy44[0]), xytext=(5, -2.0), textcoords="offset points", fontsize=6.0, color=MUTED, ha="left")
+    ax3.annotate("B=1", (ux44[0], gy44[0]), xytext=(6, -2.5), textcoords="offset points", fontsize=6.0, color=MUTED, ha="left", va="center")
 
     ax3.set_xlabel("Interactivity (tok/s per user)", fontsize=7.0, labelpad=2.5)
     ax3.set_ylabel("GPU throughput (tok/s)", fontsize=7.0)
@@ -841,7 +841,7 @@ def make_multiturn_agentic_fig() -> None:
         plt.Line2D([], [], ls="--", color=NAT, lw=1.35, marker="o", ms=4.2, mec="white", mew=0.4, label="Original n/n"),
         plt.Line2D([], [], ls="-", color=OURS_DARK, lw=1.9, marker="s", ms=4.5, mec="white", mew=0.45, label="LoopBridge 4/n (4/2 in c)"),
         plt.Line2D([], [], ls="-", color=OURS, lw=1.8, marker="^", ms=4.6, mec="white", mew=0.45, label="LB 4/1 fast tier (c)"),
-        plt.Line2D([], [], ls=":", color="#9A9A9A", lw=1.05, marker="o", ms=5.2, mfc="none", mec="#9A9A9A", mew=0.95, label="Orig 2/2 fails SLA (c)"),
+        plt.Line2D([], [], ls=":", color="#9A9A9A", lw=1.05, marker="o", ms=5.2, mfc="none", mec="#9A9A9A", mew=0.95, label="Orig 2/2 < targets (c)"),
     ]
     fig.legend(
         handles=h_leg, loc="upper center", bbox_to_anchor=(0.51, 1.01),
@@ -980,12 +980,12 @@ def make_cost_per_solved_fig() -> None:
         nat_offs={"4/4": (0, -11.5), "3/3": (14, -6.5), "2/2": (-13, -2.0), "1/1": (13, 1.5)},
         lb_annots={
             "4/3": (f"4/3: {tau_lb[0][1]:.1f}s (≈4/4, −{(1 - tau_lb[0][1]/c44_tau)*100:.0f}%)", (6, 13), "left", "bottom"),
-            "4/2": (f"4/2: {tau_lb[1][1]:.1f}s (−{(1 - tau_lb[1][1]/c44_tau)*100:.0f}%, min)", (-6, 14), "center", "bottom"),
-            "4/1": (f"4/1: {tau_lb[2][1]:.1f}s\n(−{(1 - tau_lb[2][1]/c44_tau)*100:.0f}% vs 4/4)", (-6, -15), "center", "top"),
+            "4/2": (f"4/2: {tau_lb[1][1]:.1f}s (−{(1 - tau_lb[1][1]/c44_tau)*100:.0f}%, min)", (6, 14), "center", "bottom"),
+            "4/1": (f"4/1: {tau_lb[2][1]:.1f}s\n(−{(1 - tau_lb[2][1]/c44_tau)*100:.0f}% vs 4/4)", (16, 10), "left", "bottom"),
         },
         uturn_text=f"Naive 1/1 U-turn:\n+{tau_uturn_pct:.0f}% cost/solved\nvs 2/2 ({tau_11_ktok:.1f}K tok)",
-        uturn_text_xy=(15.4, 59.5),
-        uturn_rad=0.35,
+        uturn_text_xy=(15.6, 56.5),
+        uturn_rad=0.28,
     )
 
     h_leg = [
@@ -1060,9 +1060,9 @@ def make_hardware_pareto_fig() -> None:
         arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=7,
     )
     ax1.annotate(
-        f"Orig 2/2 fails SLA\n({tau22_pct:.1f}% τ² / {mrcr22_256k:.1f}% 256K)",
-        (ux22_4[3], gy22_4[3]), xytext=(14, 10), textcoords="offset points",
-        fontsize=5.8, color=MUTED, ha="left", va="bottom", linespacing=1.08, bbox=HALO_TIGHT,
+        f"Orig 2/2 < targets\n({tau22_pct:.1f}% τ² / {mrcr22_256k:.1f}% 256K)",
+        (ux22_4[3], gy22_4[3]), xytext=(212, 4100), textcoords="data",
+        fontsize=5.8, color=MUTED, ha="left", va="center", linespacing=1.08, bbox=HALO_TIGHT,
         arrowprops=dict(arrowstyle="-", color=NAT_LIGHT, lw=0.45, shrinkA=0, shrinkB=3.5), zorder=6,
     )
     ax1.annotate("B=1", (ux41[0], gy41[0]), xytext=(7, -3.0), textcoords="offset points", fontsize=6.0, color=OURS_DARK, ha="left", va="center")
@@ -1116,7 +1116,7 @@ def make_hardware_pareto_fig() -> None:
     badge = (
         f"≤80 GiB GPU VRAM:\n"
         f"• 1-turn 4/2: {va['lb_4_2_st_80g']['nvidia_smi_startup_gib']:.1f} GiB (128K)\n"
-        f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (+50%)"
+        f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (+50% shadow KV)"
     )
     ax2.text(
         0.03, 0.96, badge, transform=ax2.transAxes, fontsize=6.0, color=INK, ha="left", va="top",
@@ -1134,9 +1134,9 @@ def make_hardware_pareto_fig() -> None:
 
     fig.legend(
         [l_42, l_41, l_fail, l_44, l_33],
-        ["LB 4/2 (passes SLA)", "LB 4/1 (fast tier)", "Orig 2/2 (fails SLA)", "Orig 4/4 (passes SLA)", "Orig 3/3 (passes SLA)"],
+        ["LB 4/2 (meets targets)", "LB 4/1 (fast tier)", "Orig 2/2 (< targets)", "Orig 4/4", "Orig 3/3"],
         loc="upper center", ncol=5, fontsize=6.5, frameon=False,
-        bbox_to_anchor=(0.51, 1.005), handlelength=1.45, columnspacing=0.80, handletextpad=0.35,
+        bbox_to_anchor=(0.51, 1.005), handlelength=1.45, columnspacing=1.15, handletextpad=0.35,
     )
     fig.subplots_adjust(left=0.075, right=0.988, top=0.81, bottom=0.15, wspace=0.22)
     save(fig, "fig_hardware_pareto")
@@ -1182,7 +1182,7 @@ def make_mrcr_decay_fig(vllm_vl: dict) -> None:
     ax.fill_between(xs, y11, y41, where=[a >= b for a, b in zip(y41, y11)], interpolate=True,
                     color=OURS, alpha=0.12, zorder=1)
 
-    ax.plot(xs, y44, "--", color=NAT, lw=1.45, marker="o", ms=3.8, mfc=NAT, mec="white", mew=0.45, zorder=3, label="Orig 4/4 (1.00× ceiling)")
+    ax.plot(xs, y44, "--", color=NAT, lw=1.45, marker="o", ms=3.8, mfc=NAT, mec="white", mew=0.45, zorder=3, label="Orig 4/4 (1.00×)")
     ax.plot(xs, y42, "-", color=OURS_DARK, lw=2.1, marker="s", ms=4.8, mec="white", mew=0.5, zorder=5, label=f"LB 4/2 (+LoRA, {s42:.2f}×)")
     ax.plot(xs, y22, "--", color=NAT_MID, lw=1.4, marker="o", ms=3.8, mfc=NAT_MID, mec="white", mew=0.45, zorder=3, label=f"Orig 2/2 ({s22:.2f}×)")
     ax.plot(xs, y41, "-", color=OURS, lw=2.0, marker="^", ms=5.0, mec="white", mew=0.5, zorder=5, label=f"LB 4/1 (+LoRA, {s41:.2f}×)")
@@ -1218,7 +1218,7 @@ def make_mrcr_decay_fig(vllm_vl: dict) -> None:
 
     ax.set_xticks(xs)
     ax.set_xticklabels(xlabels, fontsize=6.9)
-    ax.set_xlabel("MRCR v2 8-needle context length bucket (top-p = 1.0, T = 1.0)", fontsize=7.4, labelpad=3)
+    ax.set_xlabel("MRCR v2 8-needle context length bucket (top_p=1.0, T=1.0)", fontsize=7.4, labelpad=3)
     ax.set_ylabel("MRCR v2 8-needle accuracy (%)", fontsize=7.4)
     ax.set_xlim(-0.22, 4.92)
     ax.set_ylim(10, 105)
@@ -1228,7 +1228,7 @@ def make_mrcr_decay_fig(vllm_vl: dict) -> None:
     h, l = ax.get_legend_handles_labels()
     fig.legend(
         h, l, loc="upper center", bbox_to_anchor=(0.51, 1.01),
-        ncol=5, fontsize=6.4, frameon=False, handlelength=1.4, columnspacing=0.75, handletextpad=0.32,
+        ncol=5, fontsize=6.4, frameon=False, handlelength=1.4, columnspacing=1.15, handletextpad=0.32,
     )
     fig.subplots_adjust(left=0.082, right=0.985, top=0.85, bottom=0.20)
     save(fig, "fig_mrcr_decay")
@@ -1442,7 +1442,7 @@ def make_tts_pareto_fig() -> None:
     y41_8 = tts["vl_lb_4_1_v8_lora"]["maj_at_k_high"]["8"]["acc_pct"]
 
     ax1.annotate(
-        f"LB 4/2 @3: {y42_3:.1f}% ({x42_3:.0f}s)\n> 4/4 @1 ({x44_1:.0f}s)", (x42_3, y42_3),
+        f"LB 4/2 @3: {y42_3:.1f}% ({x42_3:.0f}s)\n≈ 4/4 @1 ({x44_1:.0f}s)", (x42_3, y42_3),
         xytext=(-12, 16), textcoords="offset points", fontsize=5.9, fontweight="bold", color=OURS_DARK,
         ha="center", va="bottom", linespacing=1.10,
         bbox=dict(facecolor=WARM_BG, edgecolor=WARM_BORDER, lw=0.5, boxstyle="round,pad=0.30"),
@@ -1520,9 +1520,9 @@ def make_tts_pareto_fig() -> None:
         arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=7,
     )
     ax2.annotate(
-        f"LB 4/2 @4: {b42['4']['symconf_pct']:.1f}% ({b42['4']['parallel_wall_s']:.0f}s)\n> 4/4 @2 ({spd42_vs_44_2:.2f}× wall)",
+        f"LB 4/2 @4: {b42['4']['symconf_pct']:.1f}% ({b42['4']['parallel_wall_s']:.0f}s)\n≈ 4/4 @2 ({spd42_vs_44_2:.2f}× wall)",
         (b42["4"]["parallel_wall_s"], b42["4"]["symconf_pct"]),
-        xytext=(69.0, 66.8), textcoords="data",
+        xytext=(61.0, 66.8), textcoords="data",
         fontsize=5.8, fontweight="bold", color=OURS_DARK, ha="center", va="center", linespacing=1.10,
         bbox=dict(facecolor=WARM_BG, edgecolor=WARM_BORDER, lw=0.5, boxstyle="round,pad=0.28"),
         arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.55, shrinkA=0, shrinkB=2.8), zorder=8,
@@ -1530,14 +1530,15 @@ def make_tts_pareto_fig() -> None:
     ax2.annotate(
         f"LB 4/3 @4: {b43['4']['symconf_pct']:.1f}% ({b43['4']['parallel_wall_s']:.0f}s)\n+{d43_vs_44_2:.1f}* > 4/4 @2",
         (b43["4"]["parallel_wall_s"], b43["4"]["symconf_pct"]),
-        xytext=(136.0, 66.8), textcoords="data",
+        xytext=(148.0, 66.8), textcoords="data",
         fontsize=5.8, fontweight="bold", color=OURS_DEEP, ha="center", va="center", linespacing=1.10,
         bbox=dict(facecolor=WARM_BG, edgecolor="#E6B0A0", lw=0.5, boxstyle="round,pad=0.28"),
         arrowprops=dict(arrowstyle="-", color=OURS_DEEP, lw=0.55, shrinkA=0, shrinkB=2.8), zorder=8,
     )
     # Clear vertical corridor at x = 75.8 (right of 2/2, left of 4/3@1 at 78.3) -> ZERO line crossing!
+    d22_str = f"{d22_vs_42:+.1f}".replace("-", "−")
     ax2.annotate(
-        f"Orig 2/2 @4: {b22['4']['symconf_pct']:.1f}%\n({d22_vs_42:+.1f}* vs LB 4/2)",
+        f"Orig 2/2 @4: {b22['4']['symconf_pct']:.1f}%\n({d22_str}* vs LB 4/2)",
         (b22["4"]["parallel_wall_s"], b22["4"]["symconf_pct"]),
         xytext=(75.8, 39.2), textcoords="data",
         fontsize=5.7, color=MUTED, ha="center", va="top", linespacing=1.08, bbox=HALO_TIGHT,
@@ -1554,7 +1555,7 @@ def make_tts_pareto_fig() -> None:
     ax2.set_xticks([40, 60, 90, 140])
     ax2.set_xticklabels(["40s", "60s", "90s", "140s"])
     ax2.minorticks_off()
-    ax2.set_xlim(29.0, 195)
+    ax2.set_xlim(29.0, 215)
     ax2.set_ylim(34.5, 70.0)
     ax2.set_title("(b) BrowseComp-Plus (Conf@1 → @4, N=830)", fontsize=7.6, fontweight="bold", pad=5.5)
     ax2.set_xlabel("Parallel wall-clock E[max L] (s, log)", fontsize=7.0, labelpad=2.5)
@@ -1565,7 +1566,7 @@ def make_tts_pareto_fig() -> None:
     labels.insert(2, "LB 4/3 (r=0)")
     fig.legend(
         handles, labels, loc="upper center", ncol=5, fontsize=6.6, frameon=False,
-        bbox_to_anchor=(0.51, 1.005), handlelength=1.55, columnspacing=0.95, handletextpad=0.35,
+        bbox_to_anchor=(0.51, 1.005), handlelength=1.55, columnspacing=1.30, handletextpad=0.35,
     )
     fig.subplots_adjust(left=0.075, right=0.988, top=0.81, bottom=0.16, wspace=0.22)
     save(fig, "fig_tts_pareto")

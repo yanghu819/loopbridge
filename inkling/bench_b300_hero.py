@@ -240,14 +240,14 @@ async def stream_completion(
                             if first_tok_t is None:
                                 first_tok_t = time.perf_counter()
                             chunks_with_text += 1
-                if done:
-                    break
                     usage = obj.get("usage")
                     if isinstance(usage, dict):
                         if usage.get("prompt_tokens"):
                             prompt_tokens = int(usage["prompt_tokens"])
                         if usage.get("completion_tokens"):
                             completion_tokens = int(usage["completion_tokens"])
+                if done:
+                    break
     except Exception as e:
         err = repr(e)
 
