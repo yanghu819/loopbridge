@@ -12,8 +12,8 @@ The paper's numbers come from these places, all in this commit:
    and decode throughput, also recomputed by `paper_numbers.py compute`.
 3. **Decision-model records** (`ouro/results/lev/`): per-depth LevBench development outputs for the Lev appendix.
 4. **26.4B sparse-MoE Day-0 vLLM & multi-turn agentic records** (`inkling/results/eval_swebench_verified.json`, `eval_official_align_topp1.json`, `eval_mrcr_capacity_decay.json`, `eval_hardware_pareto_b300.json`, `eval_gpqa_tts_pareto.json`, `eval_browsecomp_agent_tts.json`, `eval_browsecomp_plus_v2_avg2.json`, `eval_browsecomp_plus_s100_extended.json`, `eval_browsecomp_plus_v2.json`, `eval_tau2_bench_qwen235b_avg4.json`, `eval_b300_systems_hero.json`, `provenance.json`, plus Appendix controls in `eval_official_exact_avg4.json`, `eval_official_exact.json`, `eval_vllm_*.json`, `vllm_sse_*.json`, `poisson_saturated_rebuttal.json`, `systems_rebuttal/`, `multiturn_systems_iex_b300.json`, `multiturn_systems_b300.json`, and `eval_tau2_bench_v2_avg4.json`):
-   Full-500 & disjoint Blind-450 **SWE-bench Verified** (`N=500`, 3-seed `N=1,500` on `LB 4/1 Agent-v10`, exact token-for-token equal-budget `Distilled 1/1 (35M)` causal control, exogenous `128 KiB` context buckets, `Common-239` token-inflation decomposition, `pilot50` ablations, and forensic offline grader audit in `eval_swebench_verified.json`), unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn scores (`GPQA Diamond` 198×4, `GraphWalks BFS 256K` 100×4, `MRCR v2 8n 256K–512K` 100×4; all 6/6 native models = 18/18 official cards + zero-parameter `TF 4/3 Anchored` + LoopBridge `3/1, 4/1 v8/v3, 4/2 r=0, 4/2 +LoRA, 4/2 V-only, 4/3 r=0, 4/3 V-only, 4/3 +LoRA, 5/3 r=0`), 5-bucket MRCR v2 8-needle capacity decay (`16K–512K`, `eval_mrcr_capacity_decay.json`), single-GPU hardware serving Pareto (`4K B=1→64`, `64K B=1→8`, plus `≤80 GiB` VRAM verification in `eval_hardware_pareto_b300.json`), parallel test-time scaling (`eval_gpqa_tts_pareto.json` `Maj@1..8` & `eval_browsecomp_agent_tts.json` `SymConf@1..4` + `m=4,5,6` prefill scout), full **BrowseComp-Plus avg@2** (`N=830×2 × 10 arms = 16,600` core episodes, external `Qwen3-32B-FP8` blind judge, `0` parse errors + seed-100 OOD `5/3` probe), full **external `Qwen3-235B` τ²-bench avg@4** (`N=278×4 × 12 arms = 13,344` episodes, `0` errors / `0` truncations), isolated 8-GPU single-GPU-per-arm live vLLM systems & physical VRAM hero matrix (`eval_b300_systems_hero.json`), and Appendix N 65K-cap controlled `5×avg@4` sweeps (31 arms = 133,424 rollouts).
-   `uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro` asserts **0 discrepancies across all 1,778 printed cells, SWE-bench tables, parallel TTS curves, BibTeX/LaTeX labels, and Ouro statistics** in one command; `uv run --with numpy --with matplotlib python paper/make_swe_figs.py` redraws `fig_swe_pareto_causal.{pdf,png}` and `fig_swe_mechanism_decomp.{pdf,png}`; `uv run --with numpy --with matplotlib python inkling/make_figs.py` recomputes every 26.4B and multi-turn item-clustered paired bootstrap 95% CI (5,000 resamples, seed 0) and redraws `fig_inkling_main`, `fig_multiturn_agentic`, `fig_inkling_speed`, `fig_inkling_controls`, `fig_mrcr_decay`, `fig_hardware_pareto`, `fig_tts_pareto`, and `fig_cost_per_solved`.
+   Full-500 & disjoint Blind-450 **SWE-bench Verified** (`N=500`, 3-seed `N=1,500` on `LB 4/1 Agent-v10`, exact token-for-token equal-budget `Distilled 1/1 (35M)` causal control, exogenous `binary 128K (131,072-token)` context buckets, `Common-239` token-inflation decomposition, `pilot50` ablations, and forensic offline grader audit in `eval_swebench_verified.json`), unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn scores (`GPQA Diamond` 198×4, `GraphWalks BFS 256K` 100×4, `MRCR v2 8n 256K–512K` 100×4; all 6/6 native models = 18/18 official cards + zero-parameter `TF 4/3 Anchored` + LoopBridge `3/1, 4/1 v8/v3, 4/2 r=0, 4/2 +LoRA, 4/2 V-only, 4/3 r=0, 4/3 V-only, 4/3 +LoRA, 5/3 r=0`), 5-bucket MRCR v2 8-needle capacity decay (`16K–512K`, `eval_mrcr_capacity_decay.json`), single-GPU hardware serving Pareto (`4K B=1→64`, `64K B=1→8`, plus `≤80 GiB` VRAM verification in `eval_hardware_pareto_b300.json`), parallel test-time scaling (`eval_gpqa_tts_pareto.json` `Maj@1..8` & `eval_browsecomp_agent_tts.json` `SymConf@1..4` + `m=4,5,6` prefill scout), full **BrowseComp-Plus avg@2** (`N=830×2 × 10 arms = 16,600` core episodes, external `Qwen3-32B-FP8` blind judge, `0` parse errors + seed-100 OOD `5/3` probe), full **external `Qwen3-235B` τ²-bench avg@4** (`N=278×4 × 12 arms = 13,344` episodes, `0` errors / `0` truncations), isolated 8-GPU single-GPU-per-arm live vLLM systems & physical VRAM hero matrix (`eval_b300_systems_hero.json`), and Appendix N 65K-cap controlled `5×avg@4` sweeps (31 arms = 133,424 rollouts).
+   `uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro` asserts **0 discrepancies across all 1,827 printed Inkling/SWE-bench/TTS/LaTeX assertions plus full Ouro statistics** in one command; `uv run --with numpy --with matplotlib python paper/make_swe_figs.py` redraws `fig_swe_pareto_causal.{pdf,png}` and `fig_swe_mechanism_decomp.{pdf,png}`; `uv run --with numpy --with matplotlib python inkling/make_figs.py` recomputes every 26.4B and multi-turn item-clustered paired bootstrap 95% CI (5,000 resamples, seed 0) and redraws `fig_inkling_main`, `fig_multiturn_agentic`, `fig_inkling_speed`, `fig_inkling_controls`, `fig_mrcr_decay`, `fig_hardware_pareto`, `fig_tts_pareto`, and `fig_cost_per_solved`.
 
 `ouro/scripts/paper_figs.py` draws `fig_tps_teaser`, `fig_depth`, `fig_taskmap_domains`, `fig_equal`, `fig_batched`, `fig_tbatched`, and `fig_lev` (plus generated Ouro tables) from `paper_numbers.json`.
 
@@ -23,7 +23,7 @@ The paper's numbers come from these places, all in this commit:
 |---|---|---|
 | Figure 1 (`fig_tps_teaser`: 2×2 4-panel `m/n` Accuracy–Speed Pareto across SWE-bench Verified, Search/Tool Agents, 26.4B Single-Turn, and Ouro-2.6B) | `aligned_cells`, `time_breakdown`, `eval_swebench_verified.json`, `eval_official_align_topp1.json`, `vllm_sse_vl_*_long.json`, `eval_browsecomp_plus_v2_avg2.json`, `eval_tau2_bench_qwen235b_avg4.json` | `launch_aligned.sh`, `time_controls.sh`, `time_sweep.sh`, Inkling Day-0 vLLM evals/timing (`paper_figs.fig_tps_teaser`) |
 | Figure 2 (Asymmetric loop inference & LoopBridge architecture `fig0_method`, pseudocode in Appendix E) | `time_breakdown` | `ouro/adapter_model.py`, `ouro/batched.py`, `inkling/vllm_loopbridge.py` |
-| Figures 3–4, Tables 1–2, Section 5.2 (`fig_swe_pareto_causal`, `fig_swe_mechanism_decomp`, `tab:swe_main`, `tab:swe_buckets_common`: SWE-bench Verified Full 500 & Blind-450, equal-budget `Distilled 1/1 (35M)` causal proof, exogenous `128 KiB` scaling, `Common-239`) | `paper/make_swe_figs.py`, `inkling/verify_paper_numbers.py` (`eval_swebench_verified.json`) | `inkling/train_inkling.py --init-ckpt`, `inkling/vllm_loopbridge.py` (`PIECEWISE` + `G_full` fix), decoupled `swebench==4.1.0` |
+| Figures 3–4, Tables 1–2, Section 5.2 (`fig_swe_pareto_causal`, `fig_swe_mechanism_decomp`, `tab:swe_main`, `tab:swe_buckets_common`: SWE-bench Verified Full 500 & Blind-450, equal-budget `Distilled 1/1 (35M)` causal proof, exogenous `binary 128K` scaling, `Common-239`) | `paper/make_swe_figs.py`, `inkling/verify_paper_numbers.py` (`eval_swebench_verified.json`) | `inkling/train_inkling.py --init-ckpt`, `inkling/vllm_loopbridge.py` (`PIECEWISE` + `G_full` fix), decoupled `swebench==4.1.0` |
 | Figure 5, Section 5.3 (`fig_inkling_main`: 26.4B Inkling-2 unified official `top_p=1.0` single-turn Pareto frontier; matched KD controls & MRCR decay in App. N) | `inkling/make_figs.py` | `inkling/train_inkling.py`, `inkling/eval_vllm.py`, `inkling/bench_vllm_timing.py` |
 | Figure 6, Section 5.4 (`fig_multiturn_agentic`: BrowseComp-Plus avg@2, external `Qwen3-235B` `τ²-bench avg@4`, KV-bound 64K hardware serving Pareto; Appendix O) | `inkling/make_figs.py` | `inkling/eval_browsecomp_plus.py`, `inkling/eval_tau2_bench.py`, `inkling/scripts/run_pareto_frontier_suite.sh`, `inkling/bench_b300_hero.py` |
 | Table 3, Sections 5.3–5.4 (`tab:inkling_pareto`, unified 26.4B official `top_p=1.0` single-turn & search/tool agentic summary) | `inkling/make_figs.py` | `inkling/eval_vllm.py`, `inkling/bench_vllm_timing.py`, `inkling/eval_browsecomp_plus.py`, `inkling/eval_tau2_bench.py` |
@@ -125,17 +125,17 @@ figure and table to its runs and generators.
 | Appendix D: Figure 8 (`fig_taskmap_domains`, 4-domain 4×4 delta heatmap), Figure 9 (`fig_equal`, Ouro-2.6B-Thinking 4/2), Table 12 (`tab_aligned`, full 4×4 LoopBridge grid) | `launch_aligned.sh`, `eval_think_aligned.sh`, `launch_t26df.sh` | `aligned_cells`, `equal("a")` → `fig_taskmap_domains`, `fig_equal`, `tab_aligned` |
 | Appendix E: Figure 10 (LoopBridge PyTorch pseudocode) | — | `ouro/adapter_model.py`, `ouro/single_bank.py` |
 | Appendix G: training details & 13-gram overlap audit | `ouro/scripts/overlap_audit.py` | `overlap_check` (`ouro/results/overlap/mix-data-48m.json`) |
-| Appendix H: Table 13 (`tab_repro`, Ouro-2.6B 4/4) & Table 14 (`tab_official_align`, official uncapped `top_p=1.0` & BM25 alignment audit) | `raw_q.sh`, `math0_q.sh ARM=a`, `evalplus_q.sh`, `inkling/scripts/run_official_topp1.sh` | `repro`, `eval_official_align_topp1.json`, `eval_browsecomp_plus_v2.json` |
+| Appendix H: Table 13 (`tab_repro`, Ouro-2.6B 4/4) & Table 14 (`tab:official_align`, official uncapped `top_p=1.0` & BM25 alignment audit) | `raw_q.sh`, `math0_q.sh ARM=a`, `evalplus_q.sh`, `inkling/scripts/run_official_topp1.sh` | `repro`, `eval_official_align_topp1.json`, `eval_browsecomp_plus_v2.json` |
 | Appendix I: Table 15 (`tab_main14`, Ouro-1.4B), Table 16 (`tab:models`, fixed-decoder comparison) | `launch_aligned_more.sh`, `launch_s.sh`, `launch_think.sh`, `seed14.sh` | `main_table_14`, `comparisons` → `tab_main14` |
 | Appendix J: Table 17 (`tab_equal_26B-T`, Figure 9 in numbers) | `eval_think_aligned.sh`, `launch_t26df.sh` | `equal("a")` → `tab_equal("2.6B-T")` |
 | Appendix K: Table 18 (`tab_batched`), Figure 11 (`fig_batched`, B=1/8/32 frontiers), Table 19 (`tab_tbatched`), Figure 12 (`fig_tbatched`) & 8K one-cache microbenchmark | `time_controls.sh`, `time_batch.sh`, `batch_set2.sh`, `time_batch_think.sh`, `tput_sb.sh`, `tput_aligned.sh`, `tput_ctx.sh`, `tput_batch.sh`, `e2e_latency.py` | `time_breakdown`, `batched_serving`, `thinking_batched`, `think_frontier`, `throughput`, `appendix_checks` → `fig_batched`, `tab_batched`, `tab_tbatched`, `fig_tbatched` |
-| Appendix L: Tables 20–21 (`tab_ouro_controls`, `tab_ablate`), unrestricted key maps & fixed-depth `m=4` LoRA | `launch_v.sh`, `launch_s.sh`, `launch_variant.sh fixed4`, `launch_x26_distill.sh`, `ablate_tokens.sh` | `main_table`, `ablations`, `lr_check`, `lora80` → `tab_main`, `tab_build`, `tab_tokens`, `tab_lr` |
+| Appendix L: Tables 20–21 (`tab:ouro_controls`, `tab:ablate`), unrestricted key maps & fixed-depth `m=4` LoRA | `launch_v.sh`, `launch_s.sh`, `launch_variant.sh fixed4`, `launch_x26_distill.sh`, `ablate_tokens.sh` | `main_table`, `ablations`, `lr_check`, `lora80` → `tab_main`, `tab_build`, `tab_tokens`, `tab_lr` |
 | Appendix M: Table 22 (`tab_lev`) & Figure 13 (`fig_lev`, Lev decision models, both directions) | `ouro/lev/train_rd.sh`, `ouro/lev/after_train.sh`, `lev_mn.sh`, `lev_mn_seeds.sh` | `lev` → `tab_lev`, `fig_lev` |
 | Appendix N: Figures 14–18 (`fig_inkling_speed`, `fig_inkling_controls`, `fig_mrcr_decay`, `fig_hardware_pareto`, `fig_tts_pareto`), Tables 23–25 (31 full `5×avg@4` 26.4B sparse-MoE arms in Day-0 vLLM, 16K–512K MRCR capacity decay, 4K/64K hardware serving Pareto & `≤80 GiB` VRAM check, parallel test-time scaling GPQA `Maj@1..8` & BrowseComp-Plus `SymConf@1..4`, split-half dark-memory CV) | `inkling/scripts/train_flagship_arms.sh`, `inkling/scripts/run_pareto_frontier_suite.sh`, `inkling/scripts/run_gpqa_tts_pareto.sh`, `inkling/prepare_official_exact.py`, `eval_vllm.py`, `bench_vllm_timing.py`, `bench_poisson_capacity.py`, `audit_dark_memory_and_geometry.py` | `inkling/verify_paper_numbers.py`, `inkling/audit_dark_memory_and_geometry.py`, `inkling/make_figs.py` (reads `eval_official_exact_avg4.json`, `eval_official_exact.json`, `eval_mrcr_capacity_decay.json`, `eval_hardware_pareto_b300.json`, `eval_gpqa_tts_pareto.json`, `eval_browsecomp_agent_tts.json`, `eval_vllm_*.json`, `vllm_sse_*.json`, `poisson_saturated_rebuttal.json`, `systems_rebuttal/`) |
 | Appendix O: Figure 19 (`fig_cost_per_solved`), Tables 26–28 (Multi-turn & agentic serving: BrowseComp-Plus avg@2 [16,600 core eps] + `m=4..6` prefill scout, external `Qwen3-235B` `τ²-bench avg@4` [13,344 eps], isolated 8-GPU single-GPU-per-arm live Policy I-exact & physical VRAM hero matrix) | `inkling/scripts/run_browsecomp_plus.sh`, `run_tau2_qwen235b.sh`, `run_b300_systems_hero.sh` | `inkling/verify_paper_numbers.py`, `inkling/make_figs.py` (reads `eval_browsecomp_plus_v2_avg2.json`, `eval_browsecomp_plus_s100_extended.json`, `eval_browsecomp_agent_tts.json`, `eval_tau2_bench_qwen235b_avg4.json`, `eval_b300_systems_hero.json`) |
 | Appendix P: Table 29 (`tab:swe_ablations`: SWE-bench Verified `pilot50` & short-budget ablations), forensic offline `swebench==4.1.0` grader offset audit, and falsified extensions (`Adapt-64K`, text-only `Best-of-K`, self-speculative probes) | `inkling/train_inkling.py --init-ckpt`, `inkling/vllm_loopbridge.py` (`PIECEWISE` + `G_full` fix) | `inkling/verify_paper_numbers.py`, `paper/make_swe_figs.py` (reads `inkling/results/eval_swebench_verified.json`) |
 | Appendix Q: Reproducibility, provenance manifest, from-scratch re-runs & single-bank exactness checks | `verify_q.sh`, `inkling/verify_paper_numbers.py`, `inkling/audit_dark_memory_and_geometry.py`, `ouro/scripts/verify_compare.py`, `check_aligned_runner.py`, `single_bank_check.py`, `check_replay_scorer.py` | `ouro/results/verify_rerun.txt`, `inkling/results/provenance.json` |
-| Paper PDF and arXiv package | — | in order: `paper_numbers.py compute`, `paper_figs.py`, `inkling/make_figs.py`, `paper/make_swe_figs.py`, `inkling/verify_paper_numbers.py --with-ouro`, `paper/build_arxiv.py` |
+| Paper PDF, README heroes, and arXiv package | — | in order: `paper_numbers.py compute`, `paper_figs.py`, `inkling/make_figs.py`, `paper/make_swe_figs.py`, `docs/assets/make_teaser.py`, `inkling/verify_paper_numbers.py --with-ouro`, `paper/build_arxiv.py` |
 
 ### 26.4B Sparse-MoE Day-0 vLLM Commands (`inkling/`)
 
@@ -180,45 +180,46 @@ python -m inkling.eval_vllm --urls http://127.0.0.1:8000 --model /path/to/TML-d2
     --max-new-tokens-map gpqa_diamond_high=131072,graphwalks_bfs_256k=196608,mrcr_8n_256k_512k=131072 \
     --benches gpqa_diamond_high graphwalks_bfs_256k mrcr_8n_256k_512k
 
-# 7. Full-suite portable 8x B300 launchers (Tables 3, 14, 26, 27, 28 & Figures 6, 16, 17, 18, 19)
+# 7. Full-suite portable 8-GPU launchers (Tables 3, 14, 26, 27, 28 & Figures 6, 16, 17, 18, 19)
 #    inkling/scripts/train_flagship_arms.sh
 #    inkling/scripts/run_official_topp1.sh
-#    inkling/scripts/run_pareto_frontier_suite.sh  # 4K/64K hardware serving Pareto + <=80 GiB H100 check + 16K-256K MRCR decay
+#    inkling/scripts/run_pareto_frontier_suite.sh  # 4K/64K hardware serving Pareto + <=80 GiB VRAM check + 16K-256K MRCR decay
 #    inkling/scripts/run_gpqa_tts_pareto.sh        # GPQA Diamond effort scaling (low/med/high) + avg@8 Maj@1..8
 #    inkling/scripts/run_browsecomp_plus.sh        # expects BC_DATA with Tevatron/browsecomp-plus queries_ds/ & corpus_ds/
 #    inkling/scripts/run_tau2_qwen235b.sh          # requires editable tau2-bench install + TAU2_DATA_DIR
 #    inkling/scripts/run_b300_systems_hero.sh
 
-# 8. SWE-bench Verified Stage-2 on-policy training & equal-budget Distilled 1/1 (35M) control
+# 8. SWE-bench Verified Stage-2 on-policy training & equal-budget Distilled 1/1 (35M tok) control
 #    (inkling/train_inkling.py includes --init-ckpt warm start + chunked JSD/KL + tiled attention + lazy relative distance;
 #     inkling/vllm_loopbridge.py includes the PIECEWISE + shared-pool twin G_full 1-token APC prefill guard;
+#     --model-path for PyTorch training expects the BF16 text-only weights of TML-d24-varloop-research;
 #     the 2 new SWE checkpoints and 11.25M on-policy Stage-2 mix are built via these commands and queued for HF/ModelScope)
 torchrun --standalone --nproc_per_node=8 -m inkling.train_inkling \
-    --model-path ./TML-d24-varloop-bf16-text --data ./data/mix_agentic_v10_onpolicy.jsonl \
-    --output ./checkpoints/loopbridge-4x1-agent-v10 \
-    --init-ckpt ./checkpoints/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt \
+    --model-path /path/to/TML-d24-varloop-bf16-text --data ./data_ms/mix_agentic_v10_onpolicy.jsonl \
+    --output ./runs/loopbridge-4x1-agent-v10 \
+    --init-ckpt ./checkpoints/tml-d24-varloop/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt \
     --micro 1 --global-batch 32 --length-bucket --mode loopbridge --cells 4x1 --teacher-passes 4 \
     --pass-pairing tail --planned-tokens 11000000 --stop-tokens 11000000 --lora-rank 128 \
     --kv-map-layers global --freeze-sink --jsd-beta 0.30 --peak-lr 5e-5 --min-lr 5e-6 --seed 41847
 
-# Equal-budget Distilled 1/1 (35M, 78.23M params): Stage-1 (24M) + Stage-2 (11M) with identical stream & LR schedule
+# Equal-budget Distilled 1/1 (35M tok, 78.23M params): Stage-1 (24M) + Stage-2 (11M) with identical stream & LR schedule
 # (MUST pass --teacher-passes 4 --jsd-beta 0.30 --freeze-sink --gradient-checkpointing!)
 torchrun --standalone --nproc_per_node=8 -m inkling.train_inkling \
-    --model-path ./TML-d24-varloop-bf16-text --data ./data/train_varloop_v8_hybrid_t4.jsonl \
-    --output ./checkpoints/distilled-1x1-35m/stage1 --micro 1 --global-batch 32 --length-bucket \
+    --model-path /path/to/TML-d24-varloop-bf16-text --data ./data_ms/train_varloop_v8_hybrid_t4/train.jsonl \
+    --output ./runs/distilled-1x1-35m/stage1 --micro 1 --global-batch 32 --length-bucket \
     --mode distilled --cells 1x1 --teacher-passes 4 --pass-pairing tail \
     --planned-tokens 24000000 --stop-tokens 24000000 --lora-rank 128 --kv-map-layers global \
     --freeze-sink --jsd-beta 0.30 --gradient-checkpointing --peak-lr 1.5e-4 --min-lr 1.5e-5 --seed 31847
 torchrun --standalone --nproc_per_node=8 -m inkling.train_inkling \
-    --model-path ./TML-d24-varloop-bf16-text --data ./data/mix_agentic_v10_onpolicy.jsonl \
-    --output ./checkpoints/distilled-1x1-35m/stage2 --init-ckpt ./checkpoints/distilled-1x1-35m/stage1/checkpoint-24m.pt \
+    --model-path /path/to/TML-d24-varloop-bf16-text --data ./data_ms/mix_agentic_v10_onpolicy.jsonl \
+    --output ./runs/distilled-1x1-35m/stage2 --init-ckpt ./runs/distilled-1x1-35m/stage1/checkpoint-24m.pt \
     --micro 1 --global-batch 32 --length-bucket --mode distilled --cells 1x1 --teacher-passes 4 --pass-pairing tail \
     --planned-tokens 11000000 --stop-tokens 11000000 --lora-rank 128 --kv-map-layers global \
     --freeze-sink --jsd-beta 0.30 --gradient-checkpointing --peak-lr 5e-5 --min-lr 5e-6 --seed 41847
 
-# Serve Distilled 1/1 (CRITICAL: --multi-turn-policy d0 avoids reprefill's 0% APC & inc_exact's 0.50 util)
-python -m inkling.vllm_loopbridge serve --model ./TML-d24-varloop-research --mode distilled --m 1 --n 1 \
-    --checkpoint ./checkpoints/distilled-1x1-35m/stage2/checkpoint-11m.pt \
+# Serve Distilled 1/1 (mode=distilled merges LoRA in-place with full APC & GPU util; --multi-turn-policy d0 keeps APC explicit)
+python -m inkling.vllm_loopbridge serve --model /path/to/TML-d24-varloop-research --mode distilled --m 1 --n 1 \
+    --checkpoint ./runs/distilled-1x1-35m/stage2/checkpoint-11m.pt \
     --multi-turn-policy d0 --enable-prefix-caching --gpu-memory-utilization 0.90 --port 8000 --max-model-len 262144
 ```
 
@@ -236,6 +237,6 @@ training-arm branches are documented in [`docs/DEPRECATED.md`](docs/DEPRECATED.m
 ## What is not here
 
 Raw lm-evaluation-harness sample files (16 GB) and checkpoints are not in the repository; the per-item scores are
-sufficient to verify every statistic, and the commands above regenerate the rest. Timing depends on the GPU (one NVIDIA
-B300 for Ouro/single-turn/BC+/τ²-bench timings, and one NVIDIA H200 for SWE-bench Verified timings; all cross-arm
-speedups are compared strictly within the same hardware and harness).
+sufficient to verify every statistic, and the commands above regenerate the rest. Timing depends on the GPU (isolated
+single-GPU runs on one NVIDIA GPU class for Ouro/single-turn/BC+/τ²-bench timings, and a separate single-GPU server
+class for SWE-bench Verified timings; all cross-arm speedups are compared strictly within the same hardware and harness).

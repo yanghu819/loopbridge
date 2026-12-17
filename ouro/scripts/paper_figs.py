@@ -398,7 +398,7 @@ def fig_tps_teaser():
     handles = [
         plt.Line2D([], [], color=NAT_LIGHT, ls="--", lw=1.35, marker="o", mfc=NAT, mec="white", ms=4.5, label="Original n/n (tied)"),
         plt.Line2D([], [], color=OURS, ls="-", lw=2.0, marker="s", mfc=OURS, mec="white", ms=4.8, label="LoopBridge 4/n (ours)"),
-        plt.Line2D([], [], color="none", marker="s", mfc=DIST, mec="white", ms=5.0, label="Distilled 1/1 (35M)"),
+        plt.Line2D([], [], color="none", marker="s", mfc=DIST, mec="white", ms=5.0, label="Distilled 1/1 (35M tok)"),
         plt.Line2D([], [], color="none", marker="s", mfc="white", mec=OURS, mew=1.2, ms=4.8, label="4/3 (r=0) boundary"),
         plt.Line2D([], [], color=NAT, ls=":", lw=0.9, alpha=0.8, label="Original 4/4 ceiling"),
     ]
@@ -516,8 +516,8 @@ def fig0():
     arrow(94.0, 17.0, 103.0, 17.0, OURS, lw=0.95)
     arrow(142.0, 28.6, 146.5, 28.6)
     ax.text(147.3, 28.6, "next\ntoken", ha="left", va="center", fontsize=6.1, color=INK, fontweight="bold")
-    ax.text(122.5, 3.2, "Frozen decoder ($r{=}0$) on var-depth $n{\\geq}2$\nMerged LoRA ($r{>}0$) for fixed-depth / $n{=}1$",
-            ha="center", va="center", fontsize=5.45, color=NAT, linespacing=1.2)
+    ax.text(122.5, 3.2, "Frozen decoder ($r{=}0$) on var-depth $n{\\geq}2$\nMerged LoRA ($r{>}0$): fixed-depth, $n{=}1$, or $p{=}1.0$",
+            ha="center", va="center", fontsize=5.25, color=NAT, linespacing=1.2)
 
     save(fig, "fig0_method")
 
@@ -609,7 +609,7 @@ def fig_lev():
             y0, y1 = nat[1], by_m[top][1]
             ax.annotate("", xy=(1, y1 - 0.65), xytext=(1, y0 + 0.65),
                         arrowprops=dict(arrowstyle="-|>", color=OURS, lw=0.9, mutation_scale=7), zorder=4)
-            ax.annotate(f"+{g1:.1f}", (1, y1), xytext=(0, 6.5), textcoords="offset points",
+            ax.annotate(f"+{g1:.1f}", (1, y1), xytext=(-6, 6.5), textcoords="offset points",
                         fontsize=7.0, color=OURS_DARK, fontweight="bold", ha="center", va="bottom")
         if m == "Lev-2.6B":
             ax.set_yticks([48, 54, 60, 66]); ax.set_ylim(45.5, 69.5)
@@ -629,7 +629,7 @@ def fig_lev():
 
 
 def tab_equal(model="1.4B-T"):
-    """Table 13: Figure 11 in numbers, with Distilled 2/2 and the average over the eight benchmarks (LaTeX rows from
+    """Table 17: Figure 9 in numbers, with Distilled 2/2 and the average over the eight benchmarks (LaTeX rows from
     paper_numbers.json)."""
     def pm(a, b, iv):   # the gap as the difference of the shown values; the paired interval as computed
         d = round(round(a, 1) - round(b, 1), 1)
@@ -674,7 +674,7 @@ def fig_aligned(name="fig_taskmap_domains"):
             for c_i, n in enumerate((1, 2, 3, 4)):
                 val = mat[r_i, c_i]
                 txt = "0.0" if abs(val) < 0.05 else f"{val:+.1f}"
-                col = "white" if abs(val) >= 14.0 else INK
+                col = "white" if abs(val) >= 18.0 else INK
                 wt = "bold" if (m > n and val > 0.05) else "normal"
                 ax.text(c_i, r_i, txt, ha="center", va="center", fontsize=5.8, color=col, fontweight=wt)
         # High-contrast diagonal guide separating m > n (upper-left) from m < n (lower-right)
@@ -1054,7 +1054,7 @@ def tab_plateau():
 
 
 def tab_depthwide():
-    """Appendix: the depth sweep behind Figure 5, the adapter trained on m in {1,2,3,4,6,8,12,16} (paper_numbers
+    """Appendix: the depth sweep behind Figure 7, the adapter trained on m in {1,2,3,4,6,8,12,16} (paper_numbers
     depth_sweep, adapter "wide"), accuracy per benchmark and decode depth against prefill loops m; best m in bold."""
     rows = [r for r in PN.get("depth_sweep", []) if r["adapter"] == "wide"]
     if not rows:

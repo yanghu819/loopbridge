@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce Table 1 & Table 11 official uncapped top_p=1.0, T=1.0, avg@4 single-turn evaluation
+# Reproduce Table 3 & Table 14 official uncapped top_p=1.0, T=1.0, avg@4 single-turn evaluation
 # (3 uncapped official splits: GPQA Diamond 198, GraphWalks BFS 256K 100, MRCR v2 8-needle 256K-512K 100).
 # Usage:
 #   MODEL_VL=/path/to/tml-d24-varloop DATA_EVAL=./eval_official_exact CKPT_DIR=./checkpoints/tml-d24-varloop \

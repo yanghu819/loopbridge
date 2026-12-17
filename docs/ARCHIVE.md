@@ -1,11 +1,13 @@
 # Archive
 
-The Ouro phase finished on 2026-11-19 and the 26.4B sparse-MoE Day-0 vLLM phase (31-arm controlled `5×avg@4` sweep,
+The Ouro phase finished on 2026-11-19, the 26.4B sparse-MoE Day-0 vLLM phase (31-arm controlled `5×avg@4` sweep,
 unified official `top_p=1.0` single-turn frontier, 16K–512K MRCR capacity decay, single-GPU hardware Pareto & `≤80 GiB` VRAM check,
 parallel test-time scaling on GPQA `Maj@1..8` & BrowseComp-Plus `SymConf@1..4`, full `BrowseComp-Plus avg@2` [16,600 core eps],
-external `Qwen3-235B` `τ²-bench avg@4` [13,344 eps], and isolated single-GPU live vLLM hero systems matrix) finished on 2026-12-02. The 8-GPU nodes' tmpfs working
-directories (`/dev/shm`) are archived to ModelScope once all results and winning checkpoints are verified. This file
-says what survived, and where.
+external `Qwen3-235B` `τ²-bench avg@4` [13,344 eps], and isolated single-GPU live vLLM hero systems matrix) finished on 2026-12-02,
+and the autonomous software engineering **SWE-bench Verified** phase (Full 500 & disjoint Blind-450, 3-seed `N=1,500`, equal-budget
+`Distilled 1/1 (35M tok)` control, `PIECEWISE`/twin-`G_full` vLLM fix, and offline `swebench==4.1.0` forensic audit in
+`inkling/results/eval_swebench_verified.json`) finished on 2026-12-17. Working directories from the 8-GPU training nodes
+are archived to private cold storage once all results and winning checkpoints are verified. This file says what survived, and where.
 
 The tag `paper-arxiv` is the commit the arXiv version was built from. Dead/dropped model lines and non-paper artifacts
 were pruned during release cleanup while keeping every module, launcher, and score file required to reproduce the paper
@@ -16,18 +18,20 @@ source tree snapshots from the training boxes are archived as they stood when th
 
 Everything the paper's numbers are made of: the source, the launcher for every run the paper uses, the Ouro per-item scores
 (`ouro/results/items/`), per-request timings (`ouro/results/e2e/`), Lev outputs (`ouro/results/lev/`), and provenance records
-(`ouro/results/provenance/`), plus the complete 26.4B sparse-MoE official-exact `avg@4` & `avg@1` per-item records and
-isolated single-GPU Day-0 vLLM timing logs (`inkling/results/`), all figures, and the LaTeX source.
-`python ouro/scripts/paper_numbers.py compute` and `python inkling/make_figs.py` recompute every printed value on a CPU,
-and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` redraw every figure. The environment is pinned in
+(`ouro/results/provenance/`), plus the complete 26.4B sparse-MoE SWE-bench Verified (`inkling/results/eval_swebench_verified.json`),
+official-exact `avg@4` & `avg@1` per-item records, and isolated single-GPU Day-0 vLLM timing logs (`inkling/results/`), all figures,
+and the LaTeX source.
+`python inkling/verify_paper_numbers.py --with-ouro` and `python ouro/scripts/paper_numbers.py compute` recompute and assert every
+printed value on a CPU, and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` + `paper/make_swe_figs.py` +
+`docs/assets/make_teaser.py` redraw every figure. The environment is pinned in
 `environments/ouro/` (`pyproject.toml`, `uv.lock`).
 
 ## Public release on Hugging Face & ModelScope
 
-All **24 core LoopBridge adapter checkpoints** (8 Ouro adapters SHA256-matched to `ouro/results/provenance/training/` plus **16 26.4B sparse-MoE adapters** for `TML-d24-varloop-research` and `Inkling-2-Mini` — covering every Table 1 flagship arm including `loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-v8-hybrid-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-4x2-v7-vonly-32m`, `loopbridge-4x3-v8-vonly-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, and `loopbridge-univ-0synth-18m`, every file SHA256-verified in `inkling/results/provenance.json` and in `SHA256SUMS.txt` on both hosts) and all **9 SHA256-verified dataset archives** (**6 GPQA-free, 13-gram-decontaminated 26.4B corpora**: `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-varloop-v8-hybrid-t4`, `train-inkling-v3`, `train-mini-v4-gkd`; **1 Ouro 48M training mix** `mix-data-48m` [post-hoc 13-gram audited in Appendix G]; and **2 Ouro eval sets** `bench`, `bench-mini`) are publicly available with byte-exact SHA256 parity on both Hugging Face and ModelScope:
+All **24 core LoopBridge adapter checkpoints** (8 Ouro adapters SHA256-matched to `ouro/results/provenance/training/` plus **16 26.4B sparse-MoE adapters** for `TML-d24-varloop-research` and `Inkling-2-Mini` — covering every Table 3 flagship arm including `loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-v8-hybrid-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-4x2-v7-vonly-32m`, `loopbridge-4x3-v8-vonly-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, and `loopbridge-univ-0synth-18m`, every file SHA256-verified in `inkling/results/provenance.json` and in `SHA256SUMS.txt` on both hosts) and all **9 SHA256-verified dataset archives** (**6 GPQA-free, 13-gram-decontaminated 26.4B corpora**: `train-varloop-v5-onpolicy-t4`, `train-varloop-v5-t4`, `train-varloop-v5-nosynth-t4`, `train-varloop-v8-hybrid-t4`, `train-inkling-v3`, `train-mini-v4-gkd`; **1 Ouro 48M training mix** `mix-data-48m` [post-hoc 13-gram audited in Appendix G]; and **2 Ouro eval sets** `bench`, `bench-mini`) are publicly available with byte-exact SHA256 parity on both Hugging Face and ModelScope. The **2 new SWE-bench Stage-2 checkpoints** (`LB 4/1 Stage-2` and `Distilled 1/1 35M tok`) and **Stage-2 11.25M on-policy mix** are queued for upload to the same repositories and reproducible from the commands in [`REPRODUCE.md`](../REPRODUCE.md).
 
-- **Checkpoints (24):** [Hugging Face (`yanghu819/LoopBridge`)](https://huggingface.co/yanghu819/LoopBridge) · [ModelScope (`torushy/LoopBridge`)](https://modelscope.cn/models/torushy/LoopBridge)
-- **Data (9):** [Hugging Face (`yanghu819/LoopBridge-Data`)](https://huggingface.co/datasets/yanghu819/LoopBridge-Data) · [ModelScope (`torushy/LoopBridge-Data`)](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
+- **Checkpoints (24 live + 2 SWE Stage-2 queued):** [Hugging Face (`yanghu819/LoopBridge`)](https://huggingface.co/yanghu819/LoopBridge) · [ModelScope (`torushy/LoopBridge`)](https://modelscope.cn/models/torushy/LoopBridge)
+- **Data (9 live + 1 SWE Stage-2 queued):** [Hugging Face (`yanghu819/LoopBridge-Data`)](https://huggingface.co/datasets/yanghu819/LoopBridge-Data) · [ModelScope (`torushy/LoopBridge-Data`)](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
 
 ## Private cold archive
 
@@ -48,10 +52,10 @@ The heavy artifacts are stored in a private cold archive (115.8 GB across 10,679
 | `a1/extra/pn.tar.gz`, `a2/extra/pn.tar.gz` | the paper-number and packaging logs, and the training-free Huginn-0125 check | 4 MB |
 | `a1/queue_logs/`, `a2/queue_logs/` | which job ran on which GPU, and when | 4 MB |
 
-Checked before the boxes were wiped: random files from `a1/lmeval/`, `a2/lmeval/`, `a1/train/`, `a2/lev/train/` and
-`a1/extra/data/` were downloaded and opened, and every file of one archived Lev run matched the copy on the box by
-SHA256. The rest of the 10,679 files was not read back. The two boxes' copies of `mix-data-48m`, `bench` and
-`bench-mini` were compared by file list and size before only a1's was archived.
+Spot-checked before decommissioning the training nodes: sampled files from `a1/lmeval/`, `a2/lmeval/`, `a1/train/`,
+`a2/lev/train/` and `a1/extra/data/` were downloaded and opened, and every file of one archived Lev run matched the
+original copy by SHA256. The remaining files in the 10,679-file cold archive were not individually read back. The two
+nodes' copies of `mix-data-48m`, `bench` and `bench-mini` were compared by file list and size before archiving `a1`'s copy.
 
 The repository is private, and it stays private: it holds GPQA items, which are never redistributed, and raw outputs
 of runs that are not in the paper. Ask the author (an issue on GitHub reaches him) for access or for a single

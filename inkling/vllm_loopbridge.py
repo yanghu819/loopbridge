@@ -623,7 +623,8 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
 
             # Swap AttnRes / message_queries references for decode (static GPU buffers)
             orig_ar = self.attn_res
-            orig_msgq = self._buffers["message_queries"]
+            has_msgq = "message_queries" in self._buffers
+            orig_msgq = self._buffers["message_queries"] if has_msgq else None
             if hasattr(self, "_lb_attn_res_dec"):
                 self._modules["attn_res"] = self._lb_attn_res_dec
             if "_lb_message_queries_dec" in self._buffers:
@@ -682,7 +683,10 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                 return out
             finally:
                 self._modules["attn_res"] = orig_ar
-                self._buffers["message_queries"] = orig_msgq
+                if has_msgq:
+                    self._buffers["message_queries"] = orig_msgq
+                elif "message_queries" in self._buffers:
+                    del self._buffers["message_queries"]
         finally:
             _state["decode_mode"] = False
 
@@ -798,7 +802,10 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
 
         def _lb_cg_run_full(self, desc):
             if _EXTRA["force_m_pass"]:
-                assert _state["decode_mode"] is False
+                if _state["decode_mode"] is not False:
+                    raise RuntimeError(
+                        "[LoopBridge-vLLM] decode_mode must be False during twin m-pass G_full replay!"
+                    )
                 if desc not in self._lb_full_m_graphs:
                     raise RuntimeError(
                         f"[LoopBridge-vLLM] Missing twin m-pass G_full graph for descriptor {desc!r}!"
@@ -809,8 +816,10 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
             return orig_cg_run_full(self, desc)
 
         def _lb_cg_run_pw(self, model, model_inputs):
-            if _state["scheduler_active"]:
-                assert _EXTRA["force_m_pass"] and not _state["decode_mode"]
+            if _state["scheduler_active"] and not (_EXTRA["force_m_pass"] and not _state["decode_mode"]):
+                raise RuntimeError(
+                    "[LoopBridge-vLLM] PIECEWISE graph replay requires prefill force_m_pass=True and decode_mode=False!"
+                )
             prev_dm = _state["decode_mode"]
             _state["decode_mode"] = False
             try:
@@ -838,7 +847,7 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
 
     # --- 3. Patch vLLM V1 Scheduler & KVCacheCoordinator for strict phase separation ---
     # Guarantees decode tokens NEVER co-batch with prefill tokens (eliminating stale pass-0/1 KV holes
-    # and enabling 100% pure-decode Blackwell CUDA Graph replay at any concurrency B=1..128).
+    # and enabling 100% pure-decode CUDA Graph replay at any concurrency B=1..128).
     # Across all multi-turn policies (`reprefill`, `d0`, `suffix_fold`, `inc_clean`), every prefill chunk runs m
     # passes identically under both CUDA graphs and `--enforce-eager`, while decode steps run pure n-pass CUDA graphs:
     #   - `reprefill`   (APC off): full m-pass prefill + fold [0..plen] on every turn.
@@ -1058,8 +1067,11 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                 else:
                     self._lb_req_should_fold[rid] = True
                     self._lb_req_fold_start[rid] = 0
-            pre_step_folds: list[tuple[str, int, int]] = []
-            # Handle preempted requests resumed by vLLM V1 scheduler (preserving APC-hit prefix counts)
+            resumed_rids: set[str] = set()
+            # Handle preempted requests resumed by vLLM V1 scheduler (preserving APC-hit prefix counts).
+            # Routing resumed requests through the m-pass prefill step (against untouched raw KV) and folding
+            # into shadow KV AFTER orig_execute_model ensures self.block_tables holds the newly allocated blocks
+            # and prevents mixed prefill+decode batches when co-scheduled with waiting prompts.
             cached = getattr(scheduler_output, "scheduled_cached_reqs", None)
             if cached is not None:
                 resumed = getattr(cached, "resumed_from_preemption", None)
@@ -1068,9 +1080,6 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                 if resumed and req_ids:
                     for idx_r, (rid, is_res) in enumerate(zip(req_ids, resumed)):
                         if is_res and rid in self._lb_req_computed:
-                            # Under APC, a resumed request may re-hit cached prefix blocks rather than
-                            # restarting at 0; read the real resumed computed count so fold triggers
-                            # reliably once `new_c >= plen`, and re-fold full [0..plen] into shadow KV.
                             actual_c = 0
                             if cached_n_comp is not None and idx_r < len(cached_n_comp):
                                 actual_c = int(cached_n_comp[idx_r])
@@ -1081,21 +1090,10 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                                     actual_c = int(ncomp_cpu[req_idx])
                             self._lb_req_computed[rid] = actual_c
                             self._lb_req_should_fold[rid] = True
-                            # Under inc_exact, fold writes to private shadow KV so folding [0..plen] is safe;
+                            # Under inc_exact, fold writes to private shadow KV so folding [0..new_c) post-step is safe;
                             # under in-place policies (inc_clean/suffix_fold), only fold uncached suffix [actual_c..plen].
                             self._lb_req_fold_start[rid] = 0 if mt_policy == "inc_exact" else actual_c
-                            plen = self._lb_req_prompt_len.get(rid)
-                            # If APC re-hit the entire prompt (`actual_c >= plen`), fold shadow KV BEFORE
-                            # this step runs so decode/recompute reads valid mapped shadow blocks immediately.
-                            if plen is not None and actual_c >= plen and mt_policy == "inc_exact":
-                                pre_step_folds.append((rid, 0, actual_c))
-                                n_sched_r = int(scheduler_output.num_scheduled_tokens.get(rid, 1))
-                                if n_sched_r > 1:
-                                    # Also fold newly recomputed tokens [actual_c..actual_c+n_sched_r) after step.
-                                    self._lb_req_fold_start[rid] = actual_c
-                                    self._lb_req_should_fold[rid] = True
-                                else:
-                                    self._lb_req_should_fold[rid] = False
+                            resumed_rids.add(rid)
 
             any_prefill = False
             any_decode = False
@@ -1103,14 +1101,18 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                 plen = self._lb_req_prompt_len.get(rid)
                 prev_c = self._lb_req_computed.get(rid, 0)
                 n_s = int(n_sched)
-                if (plen is not None and prev_c < plen) or n_s > 1:
+                if (plen is not None and prev_c < plen) or n_s > 1 or (rid in resumed_rids):
                     any_prefill = True
                     new_c = prev_c + n_s
                     self._lb_req_computed[rid] = new_c
-                    if plen is not None and new_c >= plen and self._lb_req_should_fold.get(rid, True):
-                        fold_end = new_c if mt_policy == "inc_exact" else plen
-                        completed_prefills.append((rid, self._lb_req_fold_start.get(rid, 0), fold_end))
-                        self._lb_req_should_fold[rid] = False
+                    if plen is not None and new_c >= plen:
+                        if self._lb_req_should_fold.get(rid, True):
+                            fold_end = new_c if mt_policy == "inc_exact" else plen
+                            completed_prefills.append((rid, self._lb_req_fold_start.get(rid, 0), fold_end))
+                            self._lb_req_should_fold[rid] = False
+                        elif mt_policy == "inc_exact" and prev_c >= plen:
+                            # Multi-chunk preemption-resume recompute past plen: fold newly recomputed range into shadow KV
+                            completed_prefills.append((rid, prev_c, new_c))
                 else:
                     any_decode = True
                     if rid in self._lb_req_computed:
@@ -1123,33 +1125,6 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
             # Every prefill chunk (incl. <=512 PIECEWISE & 1-tok APC-hit FULL) runs frozen m passes; decode runs n
             step_is_decode = any_decode and (not any_prefill)
             step_force_m = any_prefill
-
-            if pre_step_folds and not dummy_run:
-                inner = getattr(self.model, "model", self.model)
-                kv_bundle = getattr(inner, "_lb_kv_bundle", None)
-                if kv_bundle is not None:
-                    if self._lb_layer_to_gid is None:
-                        l2g = {}
-                        for gid, grp in enumerate(self.kv_cache_config.kv_cache_groups):
-                            for lname in grp.layer_names:
-                                l2g[lname] = gid
-                        self._lb_layer_to_gid = l2g
-                    for rid, fstart, plen in pre_step_folds:
-                        req_idx = self.req_states.req_id_to_index.get(rid)
-                        if req_idx is not None:
-                            _fold_request_kv_maps(
-                                inner,
-                                kv_bundle,
-                                inner._lb_m,
-                                inner._lb_n,
-                                self.block_tables,
-                                self._lb_layer_to_gid,
-                                req_idx,
-                                plen,
-                                pass_pairing=getattr(inner, "_lb_pass_pairing", "tail"),
-                                start_pos=fstart,
-                                write_to_shadow=True,
-                            )
 
         prev_flag = _state["step_is_decode"]
         prev_force = _EXTRA["force_m_pass"]
@@ -1293,7 +1268,10 @@ def main() -> None:
         print(f"Installed hook: {pth}")
         return
 
-    assert args.m >= args.n, f"LoopBridge requires m >= n (got m={args.m}, n={args.n})"
+    if args.m < args.n:
+        raise ValueError(f"LoopBridge requires m >= n (got m={args.m}, n={args.n})")
+    if args.mode == "distilled" and args.m != args.n:
+        raise ValueError(f"mode='distilled' requires symmetric m == n (got m={args.m}, n={args.n})")
     if args.mode == "distilled":
         # Distilled folds weights in-place (zero shadow KV buffers; safe with APC and full gpu_memory_utilization)
         use_apc = True if args.enable_prefix_caching is None else bool(args.enable_prefix_caching)
@@ -1352,30 +1330,17 @@ def main() -> None:
     ]
     if args.mode == "distilled" or args.m != 3:
         passes = args.n if args.mode == "distilled" else args.m
-        base_loop_cfg = {
-            "num_passes": 3,
-            "core_start": 6,
-            "core_end": 18,
-            "gate_rank": 64,
-            "is_varloop": True,
-        }
+        tc_override: dict = {"loop_num_passes": passes}
         cfg_json_p = Path(args.model) / "config.json"
         if cfg_json_p.exists():
             try:
                 raw_cfg = json.loads(cfg_json_p.read_text())
                 tc = raw_cfg.get("text_config", raw_cfg)
                 if isinstance(tc.get("loop_config"), dict):
-                    base_loop_cfg = dict(tc["loop_config"])
+                    tc_override["loop_config"] = dict(tc["loop_config"])
             except Exception:
                 pass
-        overrides = json.dumps(
-            {
-                "text_config": {
-                    "loop_config": base_loop_cfg,
-                    "loop_num_passes": passes,
-                }
-            }
-        )
+        overrides = json.dumps({"text_config": tc_override})
         cmd += ["--hf-overrides", overrides]
     extra = list(args.extra_args or [])
     cmd += ["--enable-prefix-caching" if use_apc else "--no-enable-prefix-caching"]

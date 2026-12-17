@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce Table 1 & Table 23 BrowseComp-Plus (N=830, avg@2, seeds 100 & 101) + blind Qwen3-32B judging.
+# Reproduce Table 3 & Table 26 BrowseComp-Plus (N=830, avg@2, seeds 100 & 101) + blind Qwen3-32B judging.
 # Prepare BC_DATA: download HF `Tevatron/browsecomp-plus` -> ${BC_DATA}/queries_ds/
 # and `Tevatron/browsecomp-plus-corpus` -> ${BC_DATA}/corpus_ds/.
 # Usage:

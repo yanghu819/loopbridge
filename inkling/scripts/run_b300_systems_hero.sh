@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce Table 25 / Fig 1b / Fig 3 / Fig 4 isolated 8-GPU 1x B300 live vLLM systems & physical VRAM hero matrix.
+# Reproduce Table 28 / Fig 1b / Fig 6 isolated 8-GPU single-GPU live vLLM systems & physical VRAM hero matrix.
 # All 8 arms run simultaneously on dedicated GPUs 0..7 with identical max-model-len=262144, enable-prefix-caching,
 # max-num-batched-tokens=16384, and --no-enable-extensible-kv-cache (gpu_util=0.55; LB 4/3 auto-capped at 0.52).
 # Usage:

@@ -160,7 +160,11 @@ def _tiled_eager_attention_impl(
     k_len = int(k_s.shape[2])
     for q0 in range(0, q_len, q_tile):
         q1 = min(q0 + q_tile, q_len)
-        pb_c = position_bias[:, :, q0:q1, :k_len] if (position_bias is not None and position_bias.shape[-2] == q_len) else position_bias
+        pb_c = (
+            position_bias[:, :, q0:q1, :k_len]
+            if (position_bias is not None and position_bias.shape[-2] == q_len)
+            else (position_bias[..., :k_len] if position_bias is not None else None)
+        )
         am_c = attention_mask[:, :, q0:q1, :k_len] if (attention_mask is not None and attention_mask.shape[-2] == q_len) else (
             attention_mask[..., :k_len] if attention_mask is not None else None
         )
@@ -881,6 +885,8 @@ class InklingLoopBridgeSystem(nn.Module):
         self.kv_maps: InklingKVMapAdapter | None = None
 
         if cfg.mode in ("native", "training_free"):
+            if _LAZY_REL_ACTIVE:
+                _enable_chunked_rel_attention(self.base)
             return
 
         loop_start = self.config.loop_layer_index_start

@@ -23,7 +23,7 @@
 
 Looped language models run the same loop count for prompt prefill and token decode—even though at batch 1 prefill takes **<3%** of chain-of-thought wall time and decode takes **>97%**. **LoopBridge** unties prefill depth (*m*) from decode depth (*n* < *m*) using a tiny adapter (**0.017–0.25%** of parameters on 26.4B sparse-MoE; **2.4%** on Ouro-2.6B) that folds into the prompt KV cache once after prefill, preserving **Original *n*/*n*'s native decode speed (<1% overhead)** in both PyTorch and vLLM.
 
-> **Fully Open-Source in this Repo (MIT):** Every piece of LoopBridge is publicly released—full training & evaluation code ([`ouro/`](ouro/), [`inkling/`](inkling/)), live Day-0 vLLM **Policy I-exact** multi-turn serving with `PIECEWISE` / twin-<i>G</i><sub>full</sub> prefill guards ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), all raw per-item evaluation & timing logs, a one-command **0-diff** paper verifier (`1,778` assertions), plus **24 SHA256-verified checkpoints** and **9 datasets** on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
+> **Fully Open-Source in this Repo (MIT):** Every piece of LoopBridge is publicly released—full training & evaluation code ([`ouro/`](ouro/), [`inkling/`](inkling/)), live Day-0 vLLM **Policy I-exact** multi-turn serving with `PIECEWISE` / twin-<i>G</i><sub>full</sub> prefill guards ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), all raw per-item evaluation & timing logs, a one-command **0-diff** paper verifier (`1,827` assertions), plus **24 SHA256-verified checkpoints** and **9 datasets** live on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge) *(with the 2 new SWE-bench Stage-2 checkpoints and Stage-2 on-policy mix queued for upload and reproducible via [`REPRODUCE.md`](REPRODUCE.md))*.
 
 <p align="center">
   <picture>
@@ -49,11 +49,11 @@ Evaluated on all **500 SWE-bench Verified** issues (`TML-d24-varloop-research`, 
 | **Original `3/3` (Native Frontier)** | **76.20%** | **76.00%** | +10.80\* (`6.42e-10`) | **197.9 s (`1.00×`)** | **259.8 s (−23.4%)** | 55.00% |
 | Original `2/2` | 72.00% | 72.22% | +6.60\* (`8.10e-4`) | 152.4 s (`1.30×`) | 211.6 s (−37.6%) | 51.67% |
 | Original `1/1` | 58.80% | 58.00% | −6.60\* (`6.10e-4`) | 187.7 s (`1.05×`) | 319.2 s (−5.8%) | 35.00% |
-| Distilled `1/1` *(35M equal-budget, +28% params)* | 65.40% | 66.00% | — | 161.5 s (`1.23×`) | 247.0 s (−27.1%) | **35.00% (+0.0 pp)** |
-| LB `4/1` *(+LoRA v8, 24M, 0 SWE data)* | 71.60% | 71.56% | **+6.20\* (`6.39e-4`)** | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
-| **LB `4/1` (Agent-v10, 3-Seed Mean ± SD)** | **73.67 ± 0.42%** | **73.19 ± 0.46%** | **+8.27\* (all `p ≤ 1.09e-5`)** | **110.0 ± 2.5 s (`1.80×`)** | **149.4 ± 4.0 s (−55.9%)** | **52.78 ± 5.09%** |
+| Distilled `1/1` *(35M tok equal-budget, +28% params)* | 65.40% | 66.00% | — | 161.5 s (`1.23×`) | 247.0 s (−27.1%) | **35.00% (+0.0 pp)** |
+| LB `4/1` *(Stage-1, 24M tok, 0 SWE data)* | 71.60% | 71.56% | **+6.20\* (`6.39e-4`)** | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
+| **LB `4/1` (Stage-2, 3-Seed Mean ± SD)** | **73.67 ± 0.42%** | **73.19 ± 0.46%** | **+8.27\* (all `p ≤ 1.09e-5`)** | **110.0 ± 2.5 s (`1.80×`)** | **149.4 ± 4.0 s (−55.9%)** | **52.78 ± 5.09%** |
 
-<sub><i>All 16 single-seed comparisons vs. <code>Distilled 1/1</code> across Full 500 and Blind-450 survive Holm–Bonferroni correction (<code>p_adj ≤ 4.65e-3 &lt; 0.01</code>). Relative to <code>Original 3/3</code>, 3-seed <code>LB 4/1</code> retains <b>96.7%</b> of peak native accuracy (<code>−2.53 pp</code>) at <b>1.80×</b> speed (<b>2.33×</b> vs. <code>4/4</code>) and <b>−42.5%</b> lower Cost/Solved (<b>−55.9%</b> vs. <code>4/4</code>), empirically dominating <code>Original 2/2</code> in 2D space across all three seeds (non-inferior/higher accuracy, 3-seed <code>+1.67 pp [−0.54, +4.00]</code>, <code>s42 p=0.154</code>, paired with <code>1.38×</code> speedup and <code>−29.4%</code> Cost/Solved). Exogenous long-context bucket <code>≥128K</code> uses binary <code>128 KiB = 131,072</code> tokens (<code>N=60</code>). On the exact 239 bugs solved by all 7 seed-42 arms (<code>Common-239</code>), <code>LB 4/1</code> cuts output from <code>37.4K</code> (<code>Orig 1/1</code>) / <code>28.7K</code> (<code>Distilled 1/1</code>) to <b>20.5K tokens (70.2 s)</b>, matching <code>Orig 4/4</code> (<code>19.6K</code>) at <code>2.56×</code> throughput. See <a href="docs/blog_swebench_v2.md">full blog write-up</a> and Section 5.2 / Appendix P of <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a>.</i></sub>
+<sub><i>All 16 single-seed comparisons vs. <code>Distilled 1/1</code> across Full 500 and Blind-450 survive Holm–Bonferroni correction (<code>p_adj ≤ 4.65e-3 &lt; 0.01</code>), isolating the joint causal effect of 4-pass prefill + Global-3 KV folding over 1-pass prefill + pre-loop LoRA. Relative to <code>Original 3/3</code>, 3-seed <code>LB 4/1</code> retains <b>96.7%</b> of peak native accuracy (<code>−2.53 pp</code>) at <b>1.80×</b> speed (<b>2.33×</b> vs. <code>4/4</code>) and <b>−42.5%</b> lower Cost/Solved (<b>−55.9%</b> vs. <code>4/4</code>), empirically dominating <code>Original 2/2</code> in 2D space across all three seeds (non-inferior/higher accuracy, 3-seed <code>+1.67 pp [−0.54, +4.00]</code>, <code>Seed-42 p=0.154</code>, paired with <code>1.38×</code> speedup and <code>−29.4%</code> Cost/Solved). Exogenous long-context bucket <code>≥128K</code> uses binary <code>128K = 131,072</code> tokens (<code>N=60</code>). On the exact 239 bugs solved by all 7 Seed-42 arms (<code>Common-239</code>), <code>LB 4/1</code> cuts output from <code>37.4K</code> (<code>Orig 1/1</code>) / <code>28.7K</code> (<code>Distilled 1/1</code>) to <b>20.5K tokens (70.2 s)</b>, matching <code>Orig 4/4</code> (<code>19.6K</code>) at <code>2.56×</code> throughput. See <a href="docs/blog_swebench_v2.md">full blog write-up</a> and Section 5.2 / Appendix P of <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a>.</i></sub>
 
 <table>
   <tr>
@@ -63,7 +63,7 @@ Evaluated on all **500 SWE-bench Verified** issues (`TML-d24-varloop-research`, 
     </td>
     <td align="center" width="50%">
       <img src="paper/figs/fig_swe_mechanism_decomp.png" alt="SWE-bench Verified Token-Inflation Tax and Cost per Solved Issue" width="99%"><br/>
-      <sub><b>Token-Inflation Tax &amp; Cost/Solved</b> (same <code>~281 tok/s</code> row, <code>−31%</code> tokens, <code>−55.9%</code> GPU-s/solved vs. <code>4/4</code>)</sub>
+      <sub><b>Token-Inflation Tax &amp; Cost/Solved</b> (same <code>~281 tok/s</code> row, <code>−31%</code> tokens vs. <code>Distilled 1/1</code>, <code>−55.9%</code> GPU-s/solved vs. <code>4/4</code>)</sub>
     </td>
   </tr>
 </table>
@@ -155,7 +155,8 @@ git clone https://github.com/yanghu819/loopbridge && cd loopbridge
 # 2. Verify EVERY paper number & provenance hash on a CPU (~30s -> 0 discrepancies)
 uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro
 
-# 3. Download all 24 SHA256-verified checkpoints & 9 datasets (Hugging Face)
+# 3. Download all 24 live SHA256-verified checkpoints & 9 datasets (Hugging Face;
+#    2 SWE Stage-2 checkpoints + Stage-2 on-policy mix are queued for upload & reproducible via REPRODUCE.md)
 pip install -U huggingface_hub
 hf download yanghu819/LoopBridge --local-dir ./checkpoints
 hf download --repo-type dataset yanghu819/LoopBridge-Data --local-dir ./loopbridge-data
@@ -175,7 +176,7 @@ cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' '!inklin
 ```
 
 - **[`REPRODUCE.md`](REPRODUCE.md)** — Exact script-to-table/figure map, GPU training launchers, and Day-0 vLLM evaluation commands.
-- **[`docs/ARCHIVE.md`](docs/ARCHIVE.md)** — Full manifest of all 24 checkpoints, 9 datasets, and SHA256 provenance records.
+- **[`docs/ARCHIVE.md`](docs/ARCHIVE.md)** — Full manifest of all 24 live checkpoints, 9 datasets (plus queued SWE Stage-2 artifacts), and SHA256 provenance records.
 
 </details>
 
@@ -185,7 +186,7 @@ cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' '!inklin
 
 ```bibtex
 @misc{hu2026loopbridge,
-  title  = {LoopBridge: Should Prefill and Decode Loop Equally?},
+  title  = {{LoopBridge}: Should Prefill and Decode Loop Equally?},
   author = {Hu, Yang},
   year   = {2026},
   url    = {https://github.com/yanghu819/loopbridge}

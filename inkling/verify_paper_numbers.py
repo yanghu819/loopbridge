@@ -1,10 +1,11 @@
 """Automated, zero-tolerance paper-to-repo provenance & numeric verifier for LoopBridge.
 
 Parses `paper/latex/main.tex` directly and asserts EVERY SINGLE printed cell across all
-26.4B Inkling-2 tables (Tables 1, 11, 20, 21, 22, 23, 24, 25), Table 17 caption, provenance
-manifest (`inkling/results/provenance.json`), LaTeX figure/table citations, and file provenance
-against committed JSON records. Run with `--with-ouro` to also invoke
-`ouro/scripts/paper_numbers.py compute --check-only` for complete single-command verification.
+26.4B Inkling-2 tables (Tables 1, 2, 3, 5, 14, 23, 24, 25, 26, 27, 28, 29), Ouro Table 20,
+key SWE-bench prose claims, provenance manifest (`inkling/results/provenance.json`), LaTeX
+figure/table citations, and file provenance against committed JSON records. Run with `--with-ouro`
+to also invoke `ouro/scripts/paper_numbers.py compute --check-only` for complete single-command
+verification.
 
 Usage:
   python3 inkling/verify_paper_numbers.py
@@ -105,11 +106,11 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
     # 1. No draft/placeholder markers or disallowed hardware SKU names in published LaTeX source
     for bad in ("TODO:", "FIXME:", "TBD"):
         v.check_true(f"clean_text:{bad}", bad not in tex, f"Found draft marker {bad!r} in main.tex")
-    for sku in ("B300", "Blackwell", "H100", "H200", "A100", "B200", "NVFP4", "datacenter"):
+    for sku in ("B300", "Blackwell", "H100", "H200", "A100", "B200", "NVFP4", "MXFP8", "datacenter", "rebuttal"):
         v.check_true(
             f"hw_scrub:{sku}",
             re.search(rf"\b{re.escape(sku)}\b", tex, re.I) is None,
-            f"Found disallowed hardware term {sku!r} in main.tex",
+            f"Found disallowed hardware/internal term {sku!r} in main.tex",
         )
     nvidia_prose = re.findall(r"(?<!-)\bNVIDIA\b(?!-smi)", tex, re.I)
     v.eq("hw_single_nvidia_mention", len(nvidia_prose), 1)
@@ -135,8 +136,9 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
         p = (TEX_PATH.parent / rel).resolve()
         v.check_true(f"tab_input_exists:{rel}", p.exists(), f"Missing table input {p}")
 
-    # 4. All concrete JSON files referenced in Appendix P exist
+    # 4. All concrete JSON files backing Appendix Q exist
     for fn in (
+        "eval_swebench_verified.json",
         "eval_official_align_topp1.json",
         "eval_browsecomp_plus_v2_avg2.json",
         "eval_browsecomp_plus_s100_extended.json",
@@ -262,7 +264,7 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
 
     # --- Table 11 ---
     t11_rows = _parse_rows(_extract_table_block(tex, "tab:official_align"))
-    t11_data = [r for r in t11_rows if r[0].startswith(("Inkling-2-Mini", "TML-varloop", "LoopBridge", "Training-free"))]
+    t11_data = [r for r in t11_rows if r[0].startswith(("Inkling-2-Mini", "TML-d24-varloop", "LoopBridge", "Training-free"))]
     native_keys = [
         ("mini_orig_3_3", (86.6, 69.7, 46.4)),
         ("vl_orig_1_1", (69.6, 23.5, 27.2)),
@@ -295,6 +297,7 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
     for row, (ak, refk) in zip(t11_data[6:], lb_keys):
         for bi, bk in enumerate(benches):
             if row[2 + 3 * bi] == "--":
+                v.check_true(f"tab11:{ak}:{bk}:absent", bk not in tp1[ak], f"Dashed cell {ak}:{bk} exists in JSON")
                 continue
             sc = pct(tp1[ak][bk]["score"])
             ref_sc = pct(tp1[refk][bk]["score"])
@@ -857,7 +860,7 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
     bc_v2 = json.loads((RES_DIR / "eval_browsecomp_plus_v2.json").read_text())["arms"]
     t23_rows = _parse_rows(_extract_table_block(tex, "tab:browsecomp"))
     t23_n200 = [r for r in t23_rows if r[1] == "200"]
-    v.eq("tab23_n200_row_count", len(t23_n200), 3)
+    v.eq("tab23_n200_row_count", len(t23_n200), 5)
     d22 = bc_v2["vl_distilled_2_2_apc"]
     v.eq("tab23_n200:d22:apc", _floats(t23_n200[0][2])[0], r_hu(d22["apc_hit_rate_pct"], 1))
     v.eq("tab23_n200:d22:acc", _floats(t23_n200[0][3])[0], round(d22["graded_summary"]["judge_acc_pct"], 2))
@@ -867,14 +870,21 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
     v.eq("tab23_n200:d22:lat", _floats(t23_n200[0][7])[0], round(d22["summary"]["mean_llm_s"], 2))
     for pi, pak in enumerate(("vl_lb_4_2_kv_policy_d0", "vl_lb_4_2_kv_policy_ic", "vl_lb_4_2_kv_policy_ri")):
         pa = bc_v2[pak]
-        v.eq(f"tab23_n200:{pak}:acc", _floats(t23_n200[1][3])[pi], round(pa["graded_summary"]["judge_acc_pct"], 1))
-        v.eq(f"tab23_n200:{pak}:empty", _floats(t23_n200[1][6])[pi], pa["graded_summary"]["empty_responses"])
-        v.eq(f"tab23_n200:{pak}:lat", _floats(t23_n200[1][7])[pi], round(pa["summary"]["mean_llm_s"]))
+        prow = t23_n200[1 + pi]
+        if pa.get("apc_hit_rate_pct") is not None:
+            v.eq(f"tab23_n200:{pak}:apc", _floats(prow[2])[0], r_hu(pa["apc_hit_rate_pct"], 1))
+        else:
+            v.eq(f"tab23_n200:{pak}:apc", _floats(prow[2])[0], 0.0)
+        v.eq(f"tab23_n200:{pak}:acc", _floats(prow[3])[0], round(pa["graded_summary"]["judge_acc_pct"], 2))
+        v.eq(f"tab23_n200:{pak}:em", _floats(prow[4])[0], round(pa["graded_summary"]["exact_match_pct"], 2))
+        v.eq(f"tab23_n200:{pak}:rec", _floats(prow[5])[0], round(pa["graded_summary"]["gold_doc_recall_pct"], 2))
+        v.eq(f"tab23_n200:{pak}:empty", _floats(prow[6])[0], pa["graded_summary"]["empty_responses"])
+        v.eq(f"tab23_n200:{pak}:lat", _floats(prow[7])[0], round(pa["summary"]["mean_llm_s"], 2))
     sc200 = json.loads((RES_DIR / "eval_browsecomp_agent_tts.json").read_text())["prefill_scout_n200"]
     for si, sak in enumerate(("bc200_tf_4_3_anchored", "bc200_tf_5_3_anchored", "bc200_tf_6_3_anchored")):
-        v.eq(f"tab23_n200:{sak}:acc", _floats(t23_n200[2][3])[si], round(sc200[sak]["judge_acc_pct"], 1))
-        v.eq(f"tab23_n200:{sak}:em", _floats(t23_n200[2][4])[si], round(sc200[sak]["exact_match_pct"], 1))
-        v.eq(f"tab23_n200:{sak}:lat", _floats(t23_n200[2][7])[si], round(sc200[sak]["mean_llm_s"]))
+        v.eq(f"tab23_n200:{sak}:acc", _floats(t23_n200[4][3])[si], round(sc200[sak]["judge_acc_pct"], 1))
+        v.eq(f"tab23_n200:{sak}:em", _floats(t23_n200[4][4])[si], round(sc200[sak]["exact_match_pct"], 1))
+        v.eq(f"tab23_n200:{sak}:lat", _floats(t23_n200[4][7])[si], round(sc200[sak]["mean_llm_s"]))
 
     # 6. Table 22 extra speed claims: TF 4/3 & 4/2 (<=0.8% at L>=64K) and LB 3/2 v2 (<=2.2% all cells)
     def load_sse_map(stem: str) -> dict[tuple[int, int], float]:
@@ -1082,6 +1092,16 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
                 v.eq(f"{tag}:delta", dnums[0], exp["delta_vs_dist11_pp"])
                 v.eq(f"{tag}:ci_lo", dnums[1], exp["delta_vs_dist11_ci"][0])
                 v.eq(f"{tag}:ci_hi", dnums[2], exp["delta_vs_dist11_ci"][1])
+            # Verify McNemar p column (row[4])
+            p_cell = row[4]
+            if "mcnemar_p_vs_dist11" in exp:
+                p_nums = _floats(p_cell)
+                p_val = p_nums[0] * (10.0 ** p_nums[2]) if len(p_nums) >= 3 else p_nums[0]
+                v.eq(f"{tag}:mcnemar_p", p_val, exp["mcnemar_p_vs_dist11"], tol=exp["mcnemar_p_vs_dist11"] * 0.02)
+            elif "mcnemar_p_max_vs_dist11" in exp:
+                p_nums = _floats(p_cell)
+                p_val = p_nums[0] * (10.0 ** p_nums[2]) if len(p_nums) >= 3 else p_nums[0]
+                v.eq(f"{tag}:mcnemar_p_max", p_val, exp["mcnemar_p_max_vs_dist11"], tol=exp["mcnemar_p_max_vs_dist11"] * 0.02)
             lat_nums = _floats(row[5])
             v.eq(f"{tag}:llm_s", lat_nums[0], exp["mean_llm_s"])
             if "mean_llm_sd" in exp:
@@ -1149,6 +1169,39 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
     v.eq("swe_abl:s60:44", s60_nums[0], s60["orig_4_4"])
     v.eq("swe_abl:s60:22", s60_nums[1], s60["orig_2_2"])
     v.eq("swe_abl:s60:11", s60_nums[2], s60["orig_1_1"])
+    v.eq("swe_abl:s60:v8", s60_nums[3], s60["lb_4_1_v8"])
+
+    # 4. Guard key SWE-bench headline prose claims across Abstract, Intro, Sec 3.3, Sec 5.2, Conclusion, App P
+    f_v10 = swe["full500"]["arms"]["lb_4_1_agent_v10_3seed"]
+    f_33 = swe["full500"]["arms"]["orig_3_3"]
+    f_44 = swe["full500"]["arms"]["orig_4_4"]
+    f_d11 = swe["full500"]["arms"]["distilled_1_1_35m"]
+    neg = swe["falsified_and_probes"]
+    for tag, needle in [
+        ("swe_prose:ret_pct", f"{f_v10['retention_vs_33_pct']:.1f}"),
+        ("swe_prose:res_v10", f"{f_v10['resolved_pct']:.2f}"),
+        ("swe_prose:res_33", f"{f_33['resolved_pct']:.2f}"),
+        ("swe_prose:delta_dist", f"+{f_v10['delta_vs_dist11_pp']:.2f}"),
+        ("swe_prose:spd_dist", f"{f_v10['spd_vs_dist11']:.2f}"),
+        ("swe_prose:spd_33", f"{f_v10['spd_vs_33']:.2f}"),
+        ("swe_prose:dcps_33", f"{abs(f_v10['delta_cost_vs_33_pct']):.1f}"),
+        ("swe_prose:dcps_44", f"{abs(f_v10['delta_cost_vs_44_pct']):.1f}"),
+        ("swe_prose:piecewise_pct", f"{swe['protocol']['piecewise_affected_pct']:.1f}"),
+        ("swe_prose:oracle_p2", f"{neg['oracle_pass_at_2_pct']:.2f}"),
+        ("swe_prose:oracle_p3", f"{neg['oracle_pass_at_3_pct']:.2f}"),
+        ("swe_prose:bok2", f"{neg['best_of_2_text_pct']:.2f}"),
+        ("swe_prose:bok3", f"{neg['best_of_3_text_pct']:.2f}"),
+        ("swe_prose:spec_lo", f"{neg['self_spec_pure_1pass_accept_pct'][0]:.1f}"),
+        ("swe_prose:spec_hi", f"{neg['self_spec_pure_1pass_accept_pct'][1]:.1f}"),
+        ("swe_prose:no_kib_tokens", None),
+    ]:
+        if needle is None:
+            v.check_true(tag, "128\\,\\text{KiB}" not in tex and "128 KiB" not in tex, "KiB unit used for token count")
+        else:
+            v.check_true(tag, needle in tex, f"Expected {needle!r} in main.tex")
+    v.check_true("swe_prose:fkl_v10", f"{swe['training']['stage2_agent_v10']['final_forward_kl']:.4f}" in tex, "Missing LB Forward-KL")
+    v.check_true("swe_prose:fkl_d11", f"{swe['training']['distilled_1_1_35m']['final_forward_kl']:.4f}" in tex, "Missing Distilled Forward-KL")
+    v.check_true("swe_prose:no_training_free_42", "training-free LB~4/2" not in tex, "Trained LB 4/2 r=0 mislabeled training-free")
 
 
 def main() -> None:

@@ -1,6 +1,6 @@
 """Generate publication figures (PDF + PNG) and verified paired bootstrap tables
 for the 26.4B Sparse-MoE Looped Transformers results (TML-d24-varloop-research
-and Inkling-2-Mini in Day-0 vLLM Blackwell).
+and Inkling-2-Mini in Day-0 vLLM).
 
 Strictly recomputes every number directly from archived JSON files in
 inkling/results/ (zero hardcoded numbers). Matches ouro/scripts/paper_figs.py
@@ -295,11 +295,11 @@ def load_vllm_vl_timing() -> dict[str, dict[tuple[int, int, int], dict]]:
 
 
 def make_speed_fig(vllm_vl: dict) -> None:
-    """Single-panel Appendix N figure (ZERO Pareto duplication — Pareto lives exclusively in Figure 1b!):
-    Isolated 1x B300 pure decode speedup vs. Original 4/4 across L=512..256K, visually proving 0.0%
+    """Single-panel Appendix N figure (ZERO Pareto duplication — Pareto lives exclusively in Figure 1):
+    Isolated single-GPU pure decode speedup vs. Original 4/4 across L=512..256K, visually proving 0.0%
     KV-map folding decode overhead at n=3, n=2, and n=1.
     """
-    fig, ax2 = plt.subplots(figsize=(5.1, 2.55))
+    fig, ax2 = plt.subplots(figsize=(5.4, 2.75))
 
     cfgs = [
         ((512, 16, 1024), "512\nB=16"),
@@ -333,17 +333,17 @@ def make_speed_fig(vllm_vl: dict) -> None:
     ]:
         val = speedups(arm)[-1]
         ax2.annotate(f"{val:.2f}×", (xs[-1], val), xytext=(-2, dy), textcoords="offset points", fontsize=7.0, fontweight="bold", color=col, ha="center")
-    ax2.annotate(f"{speedups('orig_5_5')[-1]:.2f}×", (xs[-1], speedups("orig_5_5")[-1]), xytext=(-2, 4.5), textcoords="offset points", fontsize=6.5, color=NAT, ha="center")
+    ax2.annotate(f"{speedups('orig_5_5')[-1]:.2f}×", (xs[-1], speedups("orig_5_5")[-1]), xytext=(-2, -5.0), textcoords="offset points", fontsize=6.8, color=NAT, ha="center", va="top")
 
     ax2.set_xticks(xs)
-    ax2.set_xticklabels([lab for _, lab in cfgs], fontsize=7.8)
-    ax2.set_xlabel("Prompt length L and batch size B (single GPU, vLLM)", fontsize=8.0)
-    ax2.set_ylabel("Pure decode speedup vs. Original 4/4", fontsize=8.0)
-    ax2.set_ylim(0.68, 3.08)
+    ax2.set_xticklabels([lab for _, lab in cfgs], fontsize=8.0)
+    ax2.set_xlabel("Prompt length L and batch size B (single GPU, vLLM)", fontsize=8.4)
+    ax2.set_ylabel("Pure decode speedup vs. Original 4/4", fontsize=8.4)
+    ax2.set_ylim(0.50, 3.16)
     ax2.grid(axis="y", color=GRID, lw=0.6)
-    ax2.set_title("Single-GPU pure decode speedup (folded KV maps)", fontsize=8.2, fontweight="bold", pad=26)
-    ax2.legend(loc="upper center", bbox_to_anchor=(0.50, 1.18), ncol=4, fontsize=5.8, columnspacing=0.75, handletextpad=0.30, handlelength=1.25, frameon=False)
-    fig.subplots_adjust(top=0.80, bottom=0.18)
+    ax2.set_title("Single-GPU pure decode speedup (folded KV maps)", fontsize=8.6, fontweight="bold", pad=30)
+    ax2.legend(loc="upper center", bbox_to_anchor=(0.50, 1.21), ncol=4, fontsize=6.4, columnspacing=0.80, handletextpad=0.35, handlelength=1.40, frameon=False)
+    fig.subplots_adjust(top=0.78, bottom=0.18)
 
     save(fig, "fig_inkling_speed")
 
@@ -467,7 +467,7 @@ def make_main_body_pareto_fig(vllm_vl: dict) -> None:
 def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
     """Appendix Figure (fig_inkling_controls.pdf): Clean matched-budget causal controls (LoopBridge vs
     param- and budget-matched Tied KV / Distilled controls across variable-depth VarLoop and fixed-depth Mini;
-    full 24-arm top_p=0.95 grid including n=3 native saturation is reported in Table 20)."""
+    full 24-arm top_p=0.95 grid including n=3 native saturation is reported in Table 23)."""
     fig, (ax1, ax2) = plt.subplots(
         1, 2, figsize=(6.9, 2.75), gridspec_kw={"width_ratios": [1.22, 0.95], "wspace": 0.24}
     )
@@ -491,7 +491,7 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
     ceil44 = macro_pct(evals_avg4, "vl_native_4_4", BENCH_KEYS)
     orig11 = macro_pct(evals_avg1, "vl_native_1_1", BENCH_KEYS)
     ax1.hlines(ceil44, -0.45, 2.35, colors=NAT, linestyles=":", lw=1.0, zorder=2)
-    ax1.text(0.95, ceil44 + 1.2, f"Orig 4/4 ({ceil44:.1f}%)", fontsize=5.4, color=NAT, ha="center", va="bottom")
+    ax1.text(0.85, ceil44 + 1.4, f"Orig 4/4 ({ceil44:.1f}%)", fontsize=5.4, color=NAT, ha="center", va="bottom")
     ax1.hlines(orig11, 2.80, 4.65, colors=NAT, linestyles="--", lw=0.9, zorder=2)
     ax1.text(3.72, 65.5, f"Orig 1/1 (@1): {orig11:.1f}%", fontsize=5.2, color=INK, fontweight="bold",
              ha="center", va="center", bbox=dict(facecolor="white", edgecolor="#CCCCCC", lw=0.45, alpha=0.95, pad=0.22), zorder=8)
@@ -501,20 +501,29 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
     for i, (bar, (_, _, _, is_ours)) in enumerate(zip(bars1, a_specs)):
         h = bar.get_height()
         suf = "*" if is_ours else ""
-        ax1.annotate(f"{h:.1f}{suf}", (pos1[i], h), xytext=(0, 1.4), textcoords="offset points",
-                     ha="center", va="bottom", fontsize=5.6, fontweight="bold" if is_ours else "normal",
-                     color=OURS_DARK if is_ours else INK, zorder=7)
+        if i == 2:
+            # Place above Orig 4/4 dotted ceiling with crisp white backing and short stem so zero line collision
+            ax1.annotate(
+                f"{h:.1f}{suf}", (pos1[i], h), xytext=(0, 10.5), textcoords="offset points",
+                ha="center", va="bottom", fontsize=5.6, fontweight="bold", color=OURS_DARK,
+                bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.12),
+                arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=1.5), zorder=8,
+            )
+        else:
+            ax1.annotate(f"{h:.1f}{suf}", (pos1[i], h), xytext=(0, 1.4), textcoords="offset points",
+                         ha="center", va="bottom", fontsize=5.6, fontweight="bold" if is_ours else "normal",
+                         color=OURS_DARK if is_ours else INK, zorder=7)
 
     ax1.axvline(2.58, color=GRID, lw=1.0)
-    ax1.text(0.95, 93.8, f"n = 2 (12M, r=0)\n+{m5_a[2]-m5_a[1]:.1f}* vs Tied KV · +{m3_a[2]-m3_a[1]:.1f}* long",
+    ax1.text(0.95, 99.5, f"n = 2 (12M, r=0)\n+{m5_a[2]-m5_a[1]:.1f}* vs Tied KV · +{m3_a[2]-m3_a[1]:.1f}* long",
              fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
-    ax1.text(3.72, 93.8, f"n = 1 (24M, r=64)\n+{m5_a[4]-m5_a[3]:.1f}* vs Dist · +{m3_a[4]-m3_a[3]:.1f}* long",
+    ax1.text(3.72, 99.5, f"n = 1 (24M, r=64)\n+{m5_a[4]-m5_a[3]:.1f}* vs Dist · +{m3_a[4]-m3_a[3]:.1f}* long",
              fontsize=5.2, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.15)
 
     ax1.set_xticks(pos1)
     ax1.set_xticklabels([lab for _, lab, _, _ in a_specs], fontsize=5.7)
     ax1.set_ylabel("Accuracy (%, 5×avg@4)", fontsize=7.2)
-    ax1.set_ylim(0.0, 96.5)
+    ax1.set_ylim(0.0, 102.5)
     ax1.grid(axis="y", color=GRID, lw=0.6)
     ax1.set_axisbelow(True)
     ax1.set_title("(a) VarLoop 26.4B: Locked-Budget Tied Controls", fontsize=7.0, fontweight="bold", pad=6)
@@ -738,8 +747,8 @@ def make_multiturn_agentic_fig() -> None:
         return [r["per_user_decode_tok_s"] for r in rows], [r["agg_decode_tok_s"] for r in rows], [r["B"] for r in rows]
 
     for arm, lbl, ls, col, xo, ha, va in [
-        ("vl_orig_4_4", "Orig 4/4 (✓)", "--", "#4D4D4D", (-6, -2.0), "right", "top"),
-        ("vl_orig_3_3", "Orig 3/3 (✓)", "--", "#828282", (-6, 3.0), "right", "bottom"),
+        ("vl_orig_4_4", "Orig 4/4 (✓)", "--", "#4D4D4D", (-5, -2.5), "right", "top"),
+        ("vl_orig_3_3", "Orig 3/3 (✓)", "--", "#828282", (-5, 3.0), "right", "bottom"),
     ]:
         ux, gy, _ = hw_pts(arm)
         ax3.plot(ux, gy, ls=ls, color=col, lw=1.35, marker="o", ms=3.2, mfc=col, mec="white", mew=0.35, zorder=2)
@@ -777,14 +786,14 @@ def make_multiturn_agentic_fig() -> None:
 
     ax3.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.4, labelpad=2.0)
     ax3.set_ylabel("GPU Throughput (tok/s / GPU)", fontsize=6.4)
-    ax3.set_xlim(48, 465)
+    ax3.set_xlim(10, 465)
     ax3.set_ylim(0, 2780)
     ax3.set_yticks([0, 500, 1000, 1500, 2000, 2500])
     ax3.set_yticklabels(["0", "0.5k", "1.0k", "1.5k", "2.0k", "2.5k"])
     ax3.grid(color=GRID, lw=0.55)
     ax3.set_axisbelow(True)
     ax3.set_title("(c) Iso-Quality 64K Hardware Pareto", fontsize=6.5, fontweight="bold", pad=5)
-    ax3.legend(loc="upper left", fontsize=5.0, handlelength=1.2, handletextpad=0.32, labelspacing=0.20, borderaxespad=0.25,
+    ax3.legend(loc="upper left", fontsize=5.0, handlelength=1.65, handletextpad=0.55, labelspacing=0.22, borderaxespad=0.25,
                frameon=True, facecolor="white", edgecolor="#E5E5E5", framealpha=0.94)
 
     fig.subplots_adjust(left=0.062, right=0.992, top=0.88, bottom=0.18, wspace=0.26)
@@ -793,8 +802,8 @@ def make_multiturn_agentic_fig() -> None:
 
 def make_cost_per_solved_fig() -> None:
     """ARC-Prize style 'Cost per Solved Task' (Expected LLM-Seconds / Solved Task = Mean LLM-s / Accuracy)
-    computed directly from released BrowseComp-Plus avg@2 (C=48, 8xB300) and external Qwen3-235B tau2-bench
-    avg@4 (C=18, 6xB300) archives. Exposes the naive-compression U-turn: Orig 1/1 rambles & fails so much that
+    computed directly from released BrowseComp-Plus avg@2 (C=48, 8 GPUs) and external Qwen3-235B tau2-bench
+    avg@4 (C=18, 6 GPUs) archives. Exposes the naive-compression U-turn: Orig 1/1 rambles & fails so much that
     it costs +17.5% to +29.9% MORE per solved task than Orig 2/2, while LoopBridge cuts cost-to-solve by 37-51%."""
     bc_path = RES / "eval_browsecomp_plus_v2_avg2.json"
     tau_path = RES / "eval_tau2_bench_qwen235b_avg4.json"
@@ -945,7 +954,7 @@ def make_hardware_pareto_fig() -> None:
     tau22_pct = _load_json(RES / "eval_tau2_bench_qwen235b_avg4.json")["arms"]["vl_orig_2_2_apc"]["avg4_pass_all_pct"]
     mrcr22_256k = _load_json(RES / "eval_mrcr_capacity_decay.json")["arms"]["vl_orig_2_2"]["mrcr_8n_128k_256k"]["score_pct"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.9, 2.95))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.1, 3.15))
 
     def pts(arm: str, L: int):
         rows = sorted([r for r in hw_d[arm] if r["L"] == L], key=lambda x: x["B"])
@@ -953,19 +962,19 @@ def make_hardware_pareto_fig() -> None:
 
     # ---- Panel (a): Iso-Quality 4K Context (B=1..64) ----
     for arm, lbl, ls, col, xyoff, ha, va in [
-        ("vl_orig_4_4", "Orig 4/4 (✓)", "--", "#4D4D4D", (-6, -2.0), "right", "top"),
-        ("vl_orig_3_3", "Orig 3/3 (✓)", "--", "#828282", (-6, 3.0), "right", "bottom"),
+        ("vl_orig_4_4", "Orig 4/4 (✓)", "--", "#4D4D4D", (-4, -2.5), "right", "top"),
+        ("vl_orig_3_3", "Orig 3/3 (✓)", "--", "#828282", (-4, 3.0), "right", "bottom"),
     ]:
         ux, gy, _ = pts(arm, 4096)
         ax1.plot(ux, gy, ls=ls, color=col, lw=1.4, marker="o", ms=3.3, mfc=col, mec="white", mew=0.35, zorder=2)
         ax1.annotate(lbl, (ux[-1], gy[-1]), xytext=xyoff, textcoords="offset points",
-                     fontsize=4.9, color="#4D4D4D", ha=ha, va=va, linespacing=1.04,
-                     bbox=dict(facecolor="white", edgecolor="none", alpha=0.80, pad=0.08), zorder=6)
+                     fontsize=5.3, color="#4D4D4D", ha=ha, va=va, linespacing=1.04,
+                     bbox=dict(facecolor="white", edgecolor="none", alpha=0.86, pad=0.10), zorder=6)
 
     ux22_4, gy22_4, _ = pts("vl_orig_2_2", 4096)
     l_fail, = ax1.plot(ux22_4, gy22_4, ":", color="#C97B7B", lw=1.1, marker="x", ms=4.6, mew=1.25, zorder=6)
     ax1.annotate(f"Orig 2/2 (✗ fails SLA:\n{tau22_pct:.1f}% τ² / {mrcr22_256k:.1f}% 256K)", (ux22_4[-1], gy22_4[-1]), xytext=(-3, 8.5),
-                 textcoords="offset points", fontsize=4.65, color="#9E2A2B", ha="center", va="bottom", linespacing=1.05)
+                 textcoords="offset points", fontsize=4.9, color="#9E2A2B", ha="center", va="bottom", linespacing=1.05)
 
     ux42, gy42, _ = pts("vl_lb_4_2_kv", 4096)
     ux41, gy41, _ = pts("vl_lb_4_1", 4096)
@@ -983,24 +992,24 @@ def make_hardware_pareto_fig() -> None:
     ax1.annotate("", xy=(ux42[-1], gy42[-1] - 250), xytext=(ux42[-1], gy44[i44_16] + 250),
                  arrowprops=dict(arrowstyle="<->", color=OURS_DARK, lw=0.95, mutation_scale=7.0), zorder=4)
     ax1.annotate(f"{ratio_4k_sla:.2f}× SLA GPU tok/s\nat ~{ux_4k_sla:.0f} tok/s/user\n(LB 4/2 B=64 vs 4/4 B=16)",
-                 (ux42[-1], 0.44 * gy42[-1] + 0.56 * gy44[i44_16]), xytext=(14, -4), textcoords="offset points",
-                 fontsize=4.45, fontweight="bold", color=OURS_DARK, ha="left", va="center", linespacing=1.06,
-                 bbox=dict(facecolor="#FFF5F0", edgecolor="#F2C6B4", lw=0.5, alpha=0.95, pad=0.14),
-                 arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.5, shrinkA=0, shrinkB=2.0), zorder=7)
+                 (ux42[-1], 0.54 * gy42[-1] + 0.46 * gy44[i44_16]), xytext=(268, 8250), textcoords="data",
+                 fontsize=4.95, fontweight="bold", color=OURS_DARK, ha="left", va="center", linespacing=1.08,
+                 bbox=dict(facecolor="#FFF5F0", edgecolor="#F2C6B4", lw=0.55, alpha=0.96, pad=0.18),
+                 arrowprops=dict(arrowstyle="-|>", color=OURS_DARK, lw=0.6, mutation_scale=6.5, shrinkA=0, shrinkB=2.5), zorder=7)
 
     ax1.annotate(f"LB 4/1 B=64: {gy41[-1]:,.0f} tok/s\n({spd_41_4k:.2f}× fast tier)", (ux41[-1], gy41[-1]), xytext=(14, -1),
-                 textcoords="offset points", fontsize=5.05, fontweight="bold", color=OURS, ha="left", va="center",
+                 textcoords="offset points", fontsize=5.3, fontweight="bold", color=OURS, ha="left", va="center",
                  linespacing=1.08, bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.18),
                  arrowprops=dict(arrowstyle="-", color=OURS, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
-    ax1.annotate("B=1", (ux41[0], gy41[0]), xytext=(6, -1), textcoords="offset points", fontsize=4.9, color=OURS, ha="left", va="center")
-    ax1.annotate("B=1", (ux44[0], gy44[0]), xytext=(6, -1), textcoords="offset points", fontsize=4.8, color="#666666", ha="left", va="center")
+    ax1.annotate("B=1", (ux41[0], gy41[0]), xytext=(5, 4.5), textcoords="offset points", fontsize=5.2, color=OURS, ha="left", va="bottom")
+    ax1.annotate("B=1", (ux44[0], gy44[0]), xytext=(5, -5.0), textcoords="offset points", fontsize=5.1, color="#555555", ha="left", va="top")
 
-    ax1.set_title("(a) Iso-Quality 4K Context (B = 1 → 64, 1 GPU)", fontsize=6.9, fontweight="bold", pad=5.5)
-    ax1.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.4, labelpad=2.2)
-    ax1.set_ylabel("System Throughput (tok/s / GPU)", fontsize=6.5)
-    ax1.set_xlim(-12, 445)
+    ax1.set_title("(a) Iso-Quality 4K Context (B = 1 → 64, 1 GPU)", fontsize=7.2, fontweight="bold", pad=5.5)
+    ax1.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.8, labelpad=2.2)
+    ax1.set_ylabel("System Throughput (tok/s / GPU)", fontsize=6.8)
+    ax1.set_xlim(-22, 445)
     ax1.set_xticks([50, 100, 150, 200, 250, 300, 350, 400])
-    ax1.set_ylim(-250, 12600)
+    ax1.set_ylim(-650, 12800)
     ax1.set_yticks([0, 2000, 4000, 6000, 8000, 10000, 12000])
     ax1.set_yticklabels(["0", "2k", "4k", "6k", "8k", "10k", "12k"])
     ax1.grid(color=GRID, lw=0.55)
@@ -1008,14 +1017,14 @@ def make_hardware_pareto_fig() -> None:
 
     # ---- Panel (b): Iso-Quality KV-Bound 64K Context (B=1..8) + <=80 GiB Cap Badge ----
     for arm, lbl, ls, col, xyoff, ha, va in [
-        ("vl_orig_4_4", "Orig 4/4 (✓)", "--", "#4D4D4D", (-6, -2.0), "right", "top"),
-        ("vl_orig_3_3", "Orig 3/3 (✓)", "--", "#828282", (-6, 3.0), "right", "bottom"),
+        ("vl_orig_4_4", "Orig 4/4 (✓)", "--", "#4D4D4D", (-4, -2.5), "right", "top"),
+        ("vl_orig_3_3", "Orig 3/3 (✓)", "--", "#828282", (-4, 3.0), "right", "bottom"),
     ]:
         ux, gy, _ = pts(arm, 65536)
         ax2.plot(ux, gy, ls=ls, color=col, lw=1.4, marker="o", ms=3.3, mfc=col, mec="white", mew=0.35, zorder=2)
         ax2.annotate(lbl, (ux[-1], gy[-1]), xytext=xyoff, textcoords="offset points",
-                     fontsize=4.9, color="#4D4D4D", ha=ha, va=va,
-                     bbox=dict(facecolor="white", edgecolor="none", alpha=0.80, pad=0.08), zorder=6)
+                     fontsize=5.3, color="#4D4D4D", ha=ha, va=va,
+                     bbox=dict(facecolor="white", edgecolor="none", alpha=0.86, pad=0.10), zorder=6)
 
     ux22_64, gy22_64, _ = pts("vl_orig_2_2", 65536)
     ax2.plot(ux22_64, gy22_64, ":", color="#C97B7B", lw=1.1, marker="x", ms=4.6, mew=1.25, zorder=6)
@@ -1030,15 +1039,15 @@ def make_hardware_pareto_fig() -> None:
     spd_41_64 = gy41_64[-1] / gy44_64[-1]
     pct_42_64 = (gy42_64[-1] / gy44_64[-1] - 1.0) * 100.0
     ax2.annotate(f"LB 4/1 B=8: {gy41_64[-1]:,.0f} tok/s\n({spd_41_64:.2f}× fast tier)", (ux41_64[-1], gy41_64[-1]), xytext=(12, 6),
-                 textcoords="offset points", fontsize=5.0, fontweight="bold", color=OURS, ha="left", va="center",
+                 textcoords="offset points", fontsize=5.3, fontweight="bold", color=OURS, ha="left", va="center",
                  linespacing=1.08, bbox=dict(facecolor="white", edgecolor="none", alpha=0.92, pad=0.16),
                  arrowprops=dict(arrowstyle="-", color=OURS, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
-    ax2.annotate(f"LB 4/2 (✓ SLA): {gy42_64[-1]:,.0f} tok/s\n(+{pct_42_64:.0f}% both axes vs 4/4;\nOrig 2/2 ✗ fails SLA)", (ux42_64[-1], gy42_64[-1]), xytext=(12, 16),
-                 textcoords="offset points", fontsize=4.65, fontweight="bold", color=OURS_DARK, ha="center", va="bottom",
-                 linespacing=1.05, bbox=dict(facecolor="#FFF5F0", edgecolor="#F2C6B4", lw=0.45, alpha=0.95, pad=0.15),
+    ax2.annotate(f"LB 4/2 (✓ SLA): {gy42_64[-1]:,.0f} tok/s\n(+{pct_42_64:.0f}% both axes vs 4/4;\nOrig 2/2 ✗ fails SLA)", (ux42_64[-1], gy42_64[-1]), xytext=(14, 18),
+                 textcoords="offset points", fontsize=5.0, fontweight="bold", color=OURS_DARK, ha="center", va="bottom",
+                 linespacing=1.06, bbox=dict(facecolor="#FFF5F0", edgecolor="#F2C6B4", lw=0.5, alpha=0.96, pad=0.18),
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.45, shrinkA=0, shrinkB=2.8), zorder=7)
-    ax2.annotate("B=1", (ux41_64[0], gy41_64[0]), xytext=(5, 4.0), textcoords="offset points", fontsize=4.9, color=OURS, ha="left")
-    ax2.annotate("B=1", (ux44_64[0], gy44_64[0]), xytext=(5, -2.0), textcoords="offset points", fontsize=4.8, color="#666666", ha="left")
+    ax2.annotate("B=1", (ux41_64[0], gy41_64[0]), xytext=(5, 4.0), textcoords="offset points", fontsize=5.2, color=OURS, ha="left")
+    ax2.annotate("B=1", (ux44_64[0], gy44_64[0]), xytext=(5, -3.5), textcoords="offset points", fontsize=5.1, color="#555555", ha="left", va="top")
 
     va = h100["vram_audit"]
     badge = (
@@ -1046,14 +1055,14 @@ def make_hardware_pareto_fig() -> None:
         f"• 1-turn 4/2: {va['lb_4_2_st_80g']['nvidia_smi_startup_gib']:.1f} GiB (128K)\n"
         f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (+50%)"
     )
-    ax2.text(0.025, 0.965, badge, transform=ax2.transAxes, fontsize=4.65, color="#333333", ha="left", va="top",
-             linespacing=1.18, bbox=dict(facecolor="#F9F9F9", edgecolor="#CCCCCC", lw=0.6, pad=0.30), zorder=7)
+    ax2.text(0.025, 0.965, badge, transform=ax2.transAxes, fontsize=5.4, color="#333333", ha="left", va="top",
+             linespacing=1.18, bbox=dict(facecolor="#F9F9F9", edgecolor="#CCCCCC", lw=0.6, pad=0.32), zorder=7)
 
-    ax2.set_title("(b) Iso-Quality 64K Context (B = 1 → 8, 1 GPU)", fontsize=6.9, fontweight="bold", pad=5.5)
-    ax2.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.4, labelpad=2.2)
-    ax2.set_ylabel("System Throughput (tok/s / GPU)", fontsize=6.5)
-    ax2.set_xlim(32, 455)
-    ax2.set_ylim(-50, 2560)
+    ax2.set_title("(b) Iso-Quality 64K Context (B = 1 → 8, 1 GPU)", fontsize=7.2, fontweight="bold", pad=5.5)
+    ax2.set_xlabel("User Interactivity (tok/s / user)", fontsize=6.8, labelpad=2.2)
+    ax2.set_ylabel("System Throughput (tok/s / GPU)", fontsize=6.8)
+    ax2.set_xlim(10, 460)
+    ax2.set_ylim(-100, 2650)
     ax2.set_yticks([0, 500, 1000, 1500, 2000])
     ax2.set_yticklabels(["0", "0.5k", "1.0k", "1.5k", "2.0k"])
     ax2.grid(color=GRID, lw=0.55)
@@ -1061,7 +1070,7 @@ def make_hardware_pareto_fig() -> None:
 
     fig.legend([l1, l2, l3, l_fail],
                ["LB 4/2 (✓ SLA: 73% τ² r=0 / 93% 256K LoRA)", "LB 4/1 (fast tier)", "Orig 4/4, 3/3 (✓ SLA)", "Orig 2/2 (✗ fails SLA)"],
-               loc="upper center", ncol=4, fontsize=5.0, frameon=False, bbox_to_anchor=(0.51, 0.995), handlelength=1.4, columnspacing=0.80)
+               loc="upper center", ncol=4, fontsize=5.6, frameon=False, bbox_to_anchor=(0.51, 0.995), handlelength=1.55, columnspacing=0.85, handletextpad=0.45)
     fig.subplots_adjust(left=0.075, right=0.985, top=0.81, bottom=0.16, wspace=0.20)
     save(fig, "fig_hardware_pareto")
 
@@ -1101,7 +1110,7 @@ def make_mrcr_decay_fig() -> None:
     ax.plot(xs, y44, "--", color="#3A3A3A", lw=1.45, marker="o", ms=3.8, mfc="#3A3A3A", mec="white", mew=0.45, zorder=3, label="Original 4/4 (1.00× ceiling)")
     ax.plot(xs, y42, "-", color=OURS_DARK, lw=2.1, marker="s", ms=4.8, mec="white", mew=0.5, zorder=5, label="LoopBridge 4/2 (+LoRA, 1.73×, 0% trunc.)")
     ax.plot(xs, y22, "--", color="#7F7F7F", lw=1.4, marker="o", ms=3.8, mfc="#7F7F7F", mec="white", mew=0.45, zorder=3, label="Original 2/2 (1.72×)")
-    ax.plot(xs, y41, "-", color=OURS, lw=2.0, marker="^", ms=5.0, mec="white", mew=0.5, zorder=5, label="LoopBridge 4/1 (+LoRA, v3, 2.72×)")
+    ax.plot(xs, y41, "-", color=OURS, lw=2.0, marker="^", ms=5.0, mec="white", mew=0.5, zorder=5, label="LoopBridge 4/1 (+LoRA, 2.72×)")
     ax.plot(xs, y11, ":", color="#A6A6A6", lw=1.4, marker="o", ms=3.8, mfc="#A6A6A6", mec="white", mew=0.45, zorder=3, label="Original 1/1 (2.68×)")
 
     ax.annotate(f"{y44[-1]:.1f}%", (xs[-1], y44[-1]), xytext=(6, 0), textcoords="offset points", fontsize=5.6, fontweight="bold", color="#3A3A3A", va="center")
@@ -1126,7 +1135,7 @@ def make_mrcr_decay_fig() -> None:
     ax.set_xlabel("MRCR v2 8-Needle Context Length Bucket (Official top_p=1.0, T=1.0)", fontsize=6.5, labelpad=2.5)
     ax.set_ylabel("MRCR v2 8-Needle Accuracy (%)", fontsize=6.6)
     ax.set_xlim(-0.22, 4.72)
-    ax.set_ylim(14, 105)
+    ax.set_ylim(9, 105)
     ax.set_yticks([20, 40, 60, 80, 100])
     ax.grid(axis="y", color=GRID, lw=0.55)
     ax.set_axisbelow(True)
@@ -1233,7 +1242,7 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
         ("eval_official_align_topp1.json", "THINKING MACHINES UNCAPPED top_p=1.0 ALIGNMENT"),
         ("eval_browsecomp_plus_v2_avg2.json", "BROWSECOMP-PLUS v2 AVG@2"),
         ("eval_tau2_bench_qwen235b_avg4.json", "EXTERNAL QWEN3-235B TAU2-BENCH AVG@4"),
-        ("eval_b300_systems_hero.json", "ISOLATED 1x B300 LIVE vLLM SYSTEMS HERO MATRIX"),
+        ("eval_b300_systems_hero.json", "ISOLATED SINGLE-GPU LIVE vLLM SYSTEMS HERO MATRIX"),
     ]:
         fp = RES / fn
         if not fp.exists():
@@ -1278,7 +1287,7 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
 def make_tts_pareto_fig() -> None:
     """Single clean, fair Test-Time Scaling figure (fig_tts_pareto.{pdf,png}) — clean 1-line-per-model
     Pareto curves vs. parallel wall-clock latency:
-      (a) GPQA Diamond (N=198, avg@8 unbiased Maj@1..8) vs 1xB300 parallel wall-clock latency;
+      (a) GPQA Diamond (N=198, avg@8 unbiased Maj@1..8) vs single-GPU parallel wall-clock latency;
       (b) BrowseComp-Plus (N=830, Qwen3-32B-FP8 blind judge, symmetric Conf@1..k) vs Parallel Wall-Clock E[max L]."""
     gpqa_p = RES / "eval_gpqa_tts_pareto.json"
     hw_p = RES / "eval_hardware_pareto_b300.json"
@@ -1421,7 +1430,7 @@ def make_tts_pareto_fig() -> None:
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=8)
     ax2.annotate(f"LB 4/1 @4: {b41['4']['symconf_pct']:.1f}% ({b41['4']['parallel_wall_s']:.0f}s)\nties 2/2 @4 (-{gpu41_save_pct:.0f}% GPU-s)",
                  (b41["4"]["parallel_wall_s"], b41["4"]["symconf_pct"]),
-                 xytext=(-6, 6), textcoords="offset points", fontsize=4.5, fontweight="bold", color=OURS,
+                 xytext=(-9, 10), textcoords="offset points", fontsize=4.5, fontweight="bold", color=OURS,
                  ha="right", va="bottom", linespacing=1.06,
                  bbox=dict(facecolor="white", edgecolor="#F2C6B4", lw=0.4, alpha=0.94, pad=0.14),
                  arrowprops=dict(arrowstyle="-", color=OURS, lw=0.45, shrinkA=0, shrinkB=2.5), zorder=7)
@@ -1442,7 +1451,7 @@ def make_tts_pareto_fig() -> None:
     ax2.set_xticks([40, 60, 80, 100, 140])
     ax2.set_xticklabels(["40s", "60s", "80s", "100s", "140s"])
     ax2.minorticks_off()
-    ax2.set_xlim(34.5, 165)
+    ax2.set_xlim(34.5, 188)
     ax2.set_ylim(34.5, 68.5)
     ax2.set_title("(b) BrowseComp-Plus (Conf@1 → @4, N=830)", fontsize=7.0, fontweight="bold", pad=5.5)
     ax2.set_xlabel("Parallel Wall-Clock E[max L] (s, log)", fontsize=6.2, labelpad=2.2)

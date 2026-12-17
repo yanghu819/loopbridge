@@ -2626,6 +2626,8 @@ def _compute(counter):
         print(f"wrote {OUT}; {counter.flags} printed values differ ({bad} in the paired comparisons)")
     else:
         print(f"checked {OUT} (read-only); {counter.flags} printed values differ ({bad} in the paired comparisons)")
+        if counter.flags > 0:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

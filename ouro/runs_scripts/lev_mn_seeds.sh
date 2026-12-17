@@ -2,7 +2,7 @@
 # Lev decision models, fewer prefill than decision loops (m < n): seeds 1-3 for every prefill count of lev_mn.sh, so
 # the m < n direction has the same four-seed replication as the main comparison (controls ctl-*-s{1,2,3} exist).
 # Queues one line per run (train, then read LevBench development rows) and starts one grid_worker.sh per GPU; a worker
-# only takes a job when its GPU is completely free (Lev training needs most of a B300).
+# only takes a job when its GPU is completely free (Lev training needs a dedicated high-VRAM GPU).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LEV_SCRIPTS="${LEV_SCRIPTS:-${REPO_ROOT}/ouro/lev}"
 LEV_WORK="${LEV_WORK:-/dev/shm/levwork}"

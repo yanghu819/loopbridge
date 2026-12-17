@@ -124,7 +124,7 @@ def make_pareto_causal(d: dict) -> None:
                  arrowprops=dict(arrowstyle="-", color=OURS_DARK, lw=0.6))
 
     ax0.text(v8["mean_llm_s"] - 6.0, v8["resolved_pct"] - 1.9,
-             f"LB 4/1 v8\n({v8['resolved_pct']:.1f}%, 0 SWE)",
+             f"LB 4/1 Stage-1\n({v8['resolved_pct']:.1f}%, 0 SWE)",
              fontsize=5.7, color=OURS_DARK, ha="right", va="top", linespacing=1.08)
     ax0.text(o33["mean_llm_s"] + 2.0, o33["resolved_pct"] + 1.4,
              f"Orig 3/3: {o33['resolved_pct']:.1f}% ({o33['mean_llm_s']:.0f}s)",
@@ -136,13 +136,14 @@ def make_pareto_causal(d: dict) -> None:
              f"Orig 2/2: {o22['resolved_pct']:.1f}%",
              fontsize=5.8, color=NAT, ha="left", va="top")
     ax0.text(d11["mean_llm_s"] + 5.5, d11["resolved_pct"] + 0.3,
-             f"Distilled 1/1 (35M)\n{d11['resolved_pct']:.1f}% ({d11['mean_llm_s']:.0f}s)",
-             fontsize=5.8, color=DIST, fontweight="bold", ha="left", va="center", linespacing=1.08)
+             f"Distilled 1/1 (35M tok)\n{d11['resolved_pct']:.1f}% ({d11['mean_llm_s']:.0f}s)",
+             fontsize=5.7, color=DIST, fontweight="bold", ha="left", va="center", linespacing=1.08)
     ax0.text(o11["mean_llm_s"] + 5.0, o11["resolved_pct"],
              f"Orig 1/1: {o11['resolved_pct']:.1f}%\n({o11['mean_llm_s']:.0f}s, slower than 2/2!)",
              fontsize=5.6, color=NAT, ha="left", va="center", linespacing=1.08)
+    max_p_dist = v10["mcnemar_p_max_vs_dist11"]
     ax0.text(124.5, 61.2,
-             f"+{v10['delta_vs_dist11_pp']:.1f} pp* (all p≤1.1e-5)\n{v10['spd_vs_dist11']:.2f}× faster",
+             f"+{v10['delta_vs_dist11_pp']:.1f} pp* (all p≤{max_p_dist:.2e})\n{v10['spd_vs_dist11']:.2f}× faster",
              fontsize=5.8, color=OURS_DARK, fontweight="bold", ha="center", va="center", linespacing=1.12,
              bbox=dict(facecolor="white", edgecolor=OURS_LIGHT, boxstyle="round,pad=0.28", lw=0.85))
 
@@ -171,7 +172,7 @@ def make_pareto_causal(d: dict) -> None:
         ("orig_3_3", "Orig 3/3", NAT, "--", "^", 4.2, 1.2),
         ("orig_2_2", "Orig 2/2", NAT_LIGHT, ":", "D", 3.6, 1.2),
         ("orig_1_1", "Orig 1/1", NAT_LIGHT, "-.", "v", 3.8, 1.2),
-        ("distilled_1_1_35m", "Distilled 1/1 (35M)", DIST, "-", "s", 4.4, 1.55),
+        ("distilled_1_1_35m", "Distilled 1/1 (35M tok)", DIST, "-", "s", 4.4, 1.55),
     ]
     for ak, lab, col, ls, mk, ms, lw in series:
         ys = [ba[ak][k] for k in keys]
@@ -186,20 +187,21 @@ def make_pareto_causal(d: dict) -> None:
 
     # Highlight >=128K gap
     y_dist_128 = ba["distilled_1_1_35m"]["ge128k"]
+    y_orig11_128 = ba["orig_1_1"]["ge128k"]
     y_lb_128 = lb3["ge128k"]
     ax1.annotate("", xy=(3.08, y_lb_128 - 1.2), xytext=(3.08, y_dist_128 + 1.2),
                  arrowprops=dict(arrowstyle="<->", color=OURS_DARK, lw=1.1, mutation_scale=7.5), zorder=6)
     ax1.text(3.16, 0.5 * (y_lb_128 + y_dist_128),
-             f"+{y_lb_128 - y_dist_128:.1f} pp\n(Dist: +0.0)",
-             fontsize=5.8, color=OURS_DARK, fontweight="bold", ha="left", va="center", linespacing=1.1,
+             f"+{y_lb_128 - y_dist_128:.1f} pp\n(Dist: {y_dist_128 - y_orig11_128:+.1f})",
+             fontsize=5.7, color=OURS_DARK, fontweight="bold", ha="left", va="center", linespacing=1.1,
              bbox=dict(facecolor="white", edgecolor=OURS_LIGHT, boxstyle="round,pad=0.22", lw=0.75))
 
     ax1.set_title("(b) Accuracy by Exogenous Context", fontsize=7.6, fontweight="bold", color=INK, pad=6)
-    ax1.set_xlabel("Exogenous bucket (Orig 4/4 max prompt, 128 KiB)", fontsize=6.8, labelpad=3)
+    ax1.set_xlabel("Exogenous bucket (Orig 4/4 max prompt, 128K = 131,072 tok)", fontsize=6.5, labelpad=3)
     ax1.set_ylabel("Resolved (%)", fontsize=6.9, labelpad=2.5)
     ax1.set_xticks(xs)
     ax1.set_xticklabels(xlabels, fontsize=6.2)
-    ax1.set_xlim(-0.25, 3.92)
+    ax1.set_xlim(-0.25, 4.18)
     ax1.set_ylim(28, 100)
     ax1.set_yticks([30, 50, 70, 90])
     ax1.grid(color=GRID, lw=0.6)
@@ -228,7 +230,7 @@ def make_mechanism_decomp(d: dict) -> None:
     v10 = arms["lb_4_1_agent_v10_3seed"]
 
     x_grid = np.linspace(23.5, 56.0, 100)
-    for lat, lx, ly in [(110, 25.0, 232), (152, 33.8, 224), (198, 44.2, 225), (257, 52.8, 206)]:
+    for lat, lx, ly in [(110, 27.2, 247), (152, 33.8, 224), (198, 44.2, 225), (257, 52.8, 206)]:
         y_ray = x_grid * 1000.0 / lat
         mask = (y_ray >= 92) & (y_ray <= 332)
         ax0.plot(x_grid[mask], y_ray[mask], "--", color="#CCCCCC", lw=0.85, zorder=1)
@@ -268,8 +270,8 @@ def make_mechanism_decomp(d: dict) -> None:
     ax0.text(v10["mean_gen_tok_k"], 265, f"LB 4/1\n({v10['mean_llm_s']:.0f}s)",
              fontsize=5.8, color=OURS_DARK, fontweight="bold", ha="center", va="top", linespacing=1.05,
              bbox=dict(facecolor="white", edgecolor="none", pad=0.3, alpha=0.88))
-    ax0.text(v8["mean_gen_tok_k"], 265, f"v8\n({v8['mean_llm_s']:.0f}s)",
-             fontsize=5.6, color=OURS_DARK, ha="center", va="top", linespacing=1.05,
+    ax0.text(v8["mean_gen_tok_k"], 265, f"Stage-1\n({v8['mean_llm_s']:.0f}s)",
+             fontsize=5.5, color=OURS_DARK, ha="center", va="top", linespacing=1.05,
              bbox=dict(facecolor="white", edgecolor="none", pad=0.3, alpha=0.88))
     ax0.text(d11["mean_gen_tok_k"], 265, f"Dist 1/1\n({d11['mean_llm_s']:.0f}s)",
              fontsize=5.7, color=DIST, fontweight="bold", ha="center", va="top", linespacing=1.05,
@@ -298,9 +300,9 @@ def make_mechanism_decomp(d: dict) -> None:
     # --- Panel (b): End-to-End GPU-Seconds per Solved Issue ---
     bar_spec = [
         ("LB 4/1 (3-seed)", v10["cost_per_solved_s"], v10["cost_per_solved_sd"], OURS, OURS_DARK, True),
-        ("LB 4/1 v8 (0 SWE)", v8["cost_per_solved_s"], 0.0, OURS_LIGHT, OURS_DARK, False),
+        ("LB 4/1 Stage-1 (0 SWE)", v8["cost_per_solved_s"], 0.0, OURS_LIGHT, OURS_DARK, False),
         ("Orig 2/2", o22["cost_per_solved_s"], 0.0, "#7A7A7A", NAT, False),
-        ("Distilled 1/1 (35M)", d11["cost_per_solved_s"], 0.0, DIST, "#1E5AA8", False),
+        ("Distilled 1/1 (35M tok)", d11["cost_per_solved_s"], 0.0, DIST, "#1E5AA8", False),
         ("Orig 3/3", o33["cost_per_solved_s"], 0.0, "#7A7A7A", NAT, False),
         ("Orig 1/1", o11["cost_per_solved_s"], 0.0, "#7A7A7A", NAT, False),
         ("Orig 4/4", o44["cost_per_solved_s"], 0.0, "#555555", INK, False),

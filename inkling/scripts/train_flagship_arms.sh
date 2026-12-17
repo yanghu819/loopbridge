@@ -9,17 +9,17 @@
 #   arm in: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 4_1_v8 | 4_2_v7_vonly | 4_3_v8_vonly | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1
 #
 # Output dir -> HF (`yanghu819/LoopBridge/tml-d24-varloop/`) / ModelScope (`torushy/LoopBridge/tml-d24-varloop/`) directory mapping:
-#   vl_lb_4_1_v8_hybrid_jsd03        -> loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt  (Table 1 flagship LB 4/1)
+#   vl_lb_4_1_v8_hybrid_jsd03        -> loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt  (Table 3 flagship LB 4/1)
 #   vl_lb_4_1_24m                    -> loopbridge-4x1-24m/checkpoint-24m.pt            (controlled v3 LB 4/1)
-#   vl_lb_4_2_kvonly_12m             -> loopbridge-4x2-kvonly-12m/checkpoint-12m.pt     (Table 1 LB 4/2 r=0)
-#   vl_lb_4_2_onpolicy_24m           -> loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt   (Table 1 LB 4/2 +LoRA)
+#   vl_lb_4_2_kvonly_12m             -> loopbridge-4x2-kvonly-12m/checkpoint-12m.pt     (Table 3 LB 4/2 r=0)
+#   vl_lb_4_2_onpolicy_24m           -> loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt   (Table 3 LB 4/2 +LoRA)
 #   vl_lb_4_2_v7_vonly_fkl           -> loopbridge-4x2-v7-vonly-32m/checkpoint-32m.pt   (V-only NoPE 4/2 ablation)
-#   vl_lb_4_3_kvonly_12m             -> loopbridge-4x3-kvonly-12m/checkpoint-12m.pt     (Table 1 LB 4/3 r=0)
+#   vl_lb_4_3_kvonly_12m             -> loopbridge-4x3-kvonly-12m/checkpoint-12m.pt     (Table 3 LB 4/3 r=0)
 #   vl_lb_4_3_v8_vonly_fkl           -> loopbridge-4x3-v8-vonly-24m/checkpoint-24m.pt   (V-only NoPE 4/3 recovery)
 #   vl_lb_4_3_onpolicy_12m           -> loopbridge-4x3-onpolicy-12m/checkpoint-12m.pt   (4/3 +LoRA control)
 #   vl_lb_5_3_kvonly_12m             -> loopbridge-5x3-kvonly-12m/checkpoint-12m.pt     (OOD m=5 probe)
 #   vl_lb_universal_kvonly_nosynth_18m -> loopbridge-univ-0synth-18m/checkpoint-18m.pt  (0%-synth universal r=0)
-#   vl_lb_3_1_24m                    -> loopbridge-3x1-24m/checkpoint-24m.pt            (Table 1 LB 3/1 +LoRA)
+#   vl_lb_3_1_24m                    -> loopbridge-3x1-24m/checkpoint-24m.pt            (Table 3 LB 3/1 +LoRA)
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -32,6 +32,14 @@ DATA_DIR="${DATA_DIR:?Set DATA_DIR to directory containing LoopBridge-Data archi
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/runs}"
 NPROC="${NPROC:-8}"
 ARM="${1:-all}"
+case "$ARM" in
+  all|4_3_kv|4_2_kv|4_2_onpolicy|4_1|4_1_v8|4_2_v7_vonly|4_3_v8_vonly|5_3_kv|4_3_onpolicy|univ_nosynth|3_1) ;;
+  *)
+    echo "Unknown arm: $ARM" >&2
+    echo "Valid arms: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 4_1_v8 | 4_2_v7_vonly | 4_3_v8_vonly | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1" >&2
+    exit 2
+    ;;
+esac
 
 # Auto-extract ModelScope .tar.gz archives if present and not yet extracted
 for spec in \
@@ -63,68 +71,90 @@ run_train() {
     "$@"
 }
 
-[[ "$ARM" == "all" || "$ARM" == "4_3_kv" ]] && run_train vl_lb_4_3_kvonly_12m \
-  --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
-  --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
-  --peak-lr 1e-4 --min-lr 1e-5
+if [[ "$ARM" == "all" || "$ARM" == "4_3_kv" ]]; then
+  run_train vl_lb_4_3_kvonly_12m \
+    --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
+    --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
+    --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
+    --peak-lr 1e-4 --min-lr 1e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "4_2_kv" ]] && run_train vl_lb_4_2_kvonly_12m \
-  --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
-  --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
-  --peak-lr 1e-4 --min-lr 1e-5
+if [[ "$ARM" == "all" || "$ARM" == "4_2_kv" ]]; then
+  run_train vl_lb_4_2_kvonly_12m \
+    --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
+    --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
+    --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
+    --peak-lr 1e-4 --min-lr 1e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "4_2_onpolicy" ]] && run_train vl_lb_4_2_onpolicy_24m \
-  --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_ONPOLICY}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,24 \
-  --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.0 \
-  --peak-lr 1.5e-4 --min-lr 1.5e-5
+if [[ "$ARM" == "all" || "$ARM" == "4_2_onpolicy" ]]; then
+  run_train vl_lb_4_2_onpolicy_24m \
+    --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
+    --data "${DATA_ONPOLICY}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,24 \
+    --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.0 \
+    --peak-lr 1.5e-4 --min-lr 1.5e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "4_1" ]] && run_train vl_lb_4_1_24m \
-  --mode loopbridge --cells 4x1 --teacher-passes 3 --pass-pairing tail \
-  --data "${DATA_V3}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 8,16,24 \
-  --lora-rank 64 --kv-map-layers global --jsd-beta 0.0 \
-  --peak-lr 1.5e-4 --min-lr 1.5e-5
+if [[ "$ARM" == "all" || "$ARM" == "4_1" ]]; then
+  run_train vl_lb_4_1_24m \
+    --mode loopbridge --cells 4x1 --teacher-passes 3 --pass-pairing tail \
+    --data "${DATA_V3}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 8,16,24 \
+    --lora-rank 64 --kv-map-layers global --jsd-beta 0.0 \
+    --peak-lr 1.5e-4 --min-lr 1.5e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "5_3_kv" ]] && run_train vl_lb_5_3_kvonly_12m \
-  --mode loopbridge --cells 5x3 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
-  --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
-  --peak-lr 1e-4 --min-lr 1e-5
+if [[ "$ARM" == "all" || "$ARM" == "5_3_kv" ]]; then
+  run_train vl_lb_5_3_kvonly_12m \
+    --mode loopbridge --cells 5x3 --teacher-passes 4 --pass-pairing anchored \
+    --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
+    --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
+    --peak-lr 1e-4 --min-lr 1e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "4_3_onpolicy" ]] && run_train vl_lb_4_3_onpolicy_12m \
-  --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
-  --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.0 \
-  --peak-lr 1.5e-4 --min-lr 1.5e-5
+if [[ "$ARM" == "all" || "$ARM" == "4_3_onpolicy" ]]; then
+  run_train vl_lb_4_3_onpolicy_12m \
+    --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
+    --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
+    --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.0 \
+    --peak-lr 1.5e-4 --min-lr 1.5e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "univ_nosynth" ]] && run_train vl_lb_universal_kvonly_nosynth_18m \
-  --mode loopbridge --cells 4x3,4x2,3x2 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_NOSYNTH}" --planned-tokens 18000000 --stop-tokens 18000000 --save-every-m 6,12,18 \
-  --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
-  --peak-lr 1e-4 --min-lr 1e-5
+if [[ "$ARM" == "all" || "$ARM" == "univ_nosynth" ]]; then
+  run_train vl_lb_universal_kvonly_nosynth_18m \
+    --mode loopbridge --cells 4x3,4x2,3x2 --teacher-passes 4 --pass-pairing anchored \
+    --data "${DATA_NOSYNTH}" --planned-tokens 18000000 --stop-tokens 18000000 --save-every-m 6,12,18 \
+    --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
+    --peak-lr 1e-4 --min-lr 1e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "3_1" ]] && run_train vl_lb_3_1_24m \
-  --mode loopbridge --cells 3x1 --teacher-passes 3 --pass-pairing tail \
-  --data "${DATA_V3}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 8,16,24 \
-  --lora-rank 64 --kv-map-layers global --jsd-beta 0.0 \
-  --peak-lr 1.5e-4 --min-lr 1.5e-5
+if [[ "$ARM" == "all" || "$ARM" == "3_1" ]]; then
+  run_train vl_lb_3_1_24m \
+    --mode loopbridge --cells 3x1 --teacher-passes 3 --pass-pairing tail \
+    --data "${DATA_V3}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 8,16,24 \
+    --lora-rank 64 --kv-map-layers global --jsd-beta 0.0 \
+    --peak-lr 1.5e-4 --min-lr 1.5e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "4_1_v8" ]] && run_train vl_lb_4_1_v8_hybrid_jsd03 \
-  --mode loopbridge --cells 4x1 --teacher-passes 4 --pass-pairing tail \
-  --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 16,24 \
-  --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.30 \
-  --peak-lr 1.5e-4 --min-lr 1.5e-5
+if [[ "$ARM" == "all" || "$ARM" == "4_1_v8" ]]; then
+  run_train vl_lb_4_1_v8_hybrid_jsd03 \
+    --mode loopbridge --cells 4x1 --teacher-passes 4 --pass-pairing tail \
+    --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 16,24 \
+    --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.30 \
+    --peak-lr 1.5e-4 --min-lr 1.5e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "4_2_v7_vonly" ]] && run_train vl_lb_4_2_v7_vonly_fkl \
-  --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_ONPOLICY}" --planned-tokens 32000000 --stop-tokens 32000000 --save-every-m 24,32 \
-  --lora-rank 128 --kv-map-layers global --freeze-key-maps --freeze-sink --jsd-beta 0.0 \
-  --peak-lr 1.5e-4 --min-lr 1.5e-5
+if [[ "$ARM" == "all" || "$ARM" == "4_2_v7_vonly" ]]; then
+  run_train vl_lb_4_2_v7_vonly_fkl \
+    --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
+    --data "${DATA_ONPOLICY}" --planned-tokens 32000000 --stop-tokens 32000000 --save-every-m 24,32 \
+    --lora-rank 128 --kv-map-layers global --freeze-key-maps --freeze-sink --jsd-beta 0.0 \
+    --peak-lr 1.5e-4 --min-lr 1.5e-5
+fi
 
-[[ "$ARM" == "all" || "$ARM" == "4_3_v8_vonly" ]] && run_train vl_lb_4_3_v8_vonly_fkl \
-  --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
-  --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,16,24 \
-  --lora-rank 128 --kv-map-layers global --freeze-key-maps --freeze-sink --jsd-beta 0.0 \
-  --peak-lr 1.5e-4 --min-lr 1.5e-5
+if [[ "$ARM" == "all" || "$ARM" == "4_3_v8_vonly" ]]; then
+  run_train vl_lb_4_3_v8_vonly_fkl \
+    --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
+    --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,16,24 \
+    --lora-rank 128 --kv-map-layers global --freeze-key-maps --freeze-sink --jsd-beta 0.0 \
+    --peak-lr 1.5e-4 --min-lr 1.5e-5
+fi

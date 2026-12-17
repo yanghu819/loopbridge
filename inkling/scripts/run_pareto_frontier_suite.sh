@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# S/A-Tier Pareto Frontier Experimental Suite (~55 min total on 8x B300):
-#   1. [~3 min,  2 GPUs] Isolated 1xB300 LB 3/1 vs Orig 4/4 at 240K B=1 (clears Table 1 '--‡').
-#   2. [~16 min, 5->3 GPUs] DeepSeek/SemiAnalysis Hardware Serving Pareto (TPS/GPU vs TPS/User)
-#      across 4K (B=1..64) & 64K (B=1..8) + <=80 GiB H100 Memory-Budget Verification (nvidia-smi verified).
+# Pareto Frontier Experimental Suite (~55 min total on an 8-GPU node):
+#   1. [~3 min,  1 GPU] Isolated single-GPU sequential timing for LB 3/1, LB 4/1, Orig 1/1, Orig 4/4 (incl. 240K B=1).
+#   2. [~16 min, 5->3 GPUs] Hardware Serving Pareto (TPS/GPU vs TPS/User)
+#      across 4K (B=1..64) & 64K (B=1..8) + <=80 GiB GPU VRAM Memory-Budget Verification (nvidia-smi verified).
 #   3. [~35 min, 8 GPUs] Long-Context Effective Capacity Decay Curve (MRCR v2 8-needle:
-#      32K -> 64K -> 128K -> 256K, top_p=1.0 avg@2, anchored to existing 512K avg@4).
+#      16K -> 32K -> 64K -> 128K -> 256K, top_p=1.0 avg@2, anchored to existing 512K avg@4).
 set -euo pipefail
 
 REPO="${REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
@@ -91,7 +91,7 @@ launch_arm() {
 
 # =============================================================================
 # STEP 1 (~6 min, 1 GPU strictly sequential!): Unconfounded single-GPU sequential timing
-# Clears Table 1 '--‡' (LB 3/1 240K B=1) AND eliminates cross-GPU host jitter between
+# Measures LB 3/1 240K B=1 (Table 3 / Table 25) AND eliminates cross-GPU host jitter between
 # Orig 1/1, LB 4/1, LB 3/1 at 4K B=16, 16K B=8, 128K B=1, 240K B=1!
 # =============================================================================
 if [ ! -f "$OUT/lb31_240k/vl_lb_4_1_seq.json" ]; then
@@ -144,17 +144,19 @@ if [ ! -f "$OUT/hw_pareto/vl_lb_4_2_kv.json" ]; then
 fi
 
 # =============================================================================
-# STEP 2B (~6 min, 3 GPUs parallel): <= 80 GiB H100 Memory-Budget Verification
+# STEP 2B (~6 min, 3 GPUs parallel): <= 80 GiB GPU VRAM Memory-Budget Verification
 # Proves 26.4B LB 4/2 (both single-turn & Policy I-exact) runs cleanly inside <= 80 GiB!
 # =============================================================================
 if [ ! -f "$OUT/h100_80g/lb_4_2_iex_80g.json" ]; then
-  echo "[$(date +%H:%M:%S)] === STEP 2B: <= 80 GiB H100 Memory-Budget Verification (3 GPUs parallel) ==="
+  echo "[$(date +%H:%M:%S)] === STEP 2B: <= 80 GiB GPU VRAM Memory-Budget Verification (3 GPUs parallel) ==="
   wait_gpus_empty
-  # On 268.6 GiB B300: util=0.255 -> 69.1-69.4 GiB physical VRAM (<= 80 GiB H100!) with 136K KV tokens (fits 128K B=1!)
-  # For Policy I-exact 4/2 (+50% shadow + APC hybrid blocks): util=0.215 -> ~57.8 GiB vLLM (~31.4 GiB KV, ~27K APC toks) + ~15.7 GiB shadow = ~74 GiB (<= 80 GiB H100!)
-  launch_arm 0 8000 0.255 135000 native     4 4 "" "" noapc "$OUT/vllm_logs/s2b_orig44_80g.log" 1
-  launch_arm 1 8001 0.255 135000 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored noapc     "$OUT/vllm_logs/s2b_lb42_st_80g.log" 1
-  launch_arm 2 8002 0.215  24576 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored inc_exact "$OUT/vllm_logs/s2b_lb42_iex_80g.log" 1
+  # Override UTIL_80G_ST / UTIL_80G_IEX for your GPU's total VRAM (defaults target ~69 GiB / ~74 GiB physical VRAM on a high-VRAM GPU;
+  # on an 80 GiB GPU use UTIL_80G_ST=0.86 UTIL_80G_IEX=0.72).
+  UTIL_80G_ST="${UTIL_80G_ST:-0.255}"
+  UTIL_80G_IEX="${UTIL_80G_IEX:-0.215}"
+  launch_arm 0 8000 "$UTIL_80G_ST"  135000 native     4 4 "" "" noapc "$OUT/vllm_logs/s2b_orig44_80g.log" 1
+  launch_arm 1 8001 "$UTIL_80G_ST"  135000 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored noapc     "$OUT/vllm_logs/s2b_lb42_st_80g.log" 1
+  launch_arm 2 8002 "$UTIL_80G_IEX"  24576 loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt" anchored inc_exact "$OUT/vllm_logs/s2b_lb42_iex_80g.log" 1
   wait_port_list "step2b_80g" 8000 8001 8002
 
   # Capture exact live nvidia-smi + vLLM KV/shadow telemetry BEFORE & DURING serving
@@ -239,8 +241,8 @@ run_mrcr_decay_arm vl_orig_4_4         native     4 4 "" ""
 run_mrcr_decay_arm vl_orig_2_2         native     2 2 "" ""
 run_mrcr_decay_arm vl_lb_4_2_onpolicy  loopbridge 4 2 "${CKPT_ROOT}/loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt" anchored
 run_mrcr_decay_arm vl_orig_1_1         native     1 1 "" ""
-# Note: Fig 14's 16K-512K MRCR decay archive (`eval_mrcr_capacity_decay.json`) evaluated controlled v3
+# Note: Fig 16's 16K-512K MRCR decay archive (`eval_mrcr_capacity_decay.json`) evaluated controlled v3
 # (`loopbridge-4x1-24m`, 31.9% at 512K); swap to `loopbridge-4x1-v8-hybrid-24m` for the promoted v8 checkpoint (36.8% at 512K).
 run_mrcr_decay_arm vl_lb_4_1           loopbridge 4 1 "${CKPT_ROOT}/loopbridge-4x1-24m/checkpoint-24m.pt"           tail
 
-echo "[$(date +%H:%M:%S)] === ALL S/A-TIER PARETO FRONTIER SUITE STEPS COMPLETE! ==="
+echo "[$(date +%H:%M:%S)] === ALL PARETO FRONTIER SUITE STEPS COMPLETE! ==="

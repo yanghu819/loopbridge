@@ -35,7 +35,7 @@ Main findings (95% paired bootstrap intervals in the paper):
     s42 p=0.154; 1.38x speed, -29.4% Cost/Solved); replicates cleanly on Blind-450 (73.19 +- 0.46%).
   * Equal-Budget Causal Proof: Distilled 1/1 (35M token-for-token identical KL stream, identical optimizer/LR schedule
     without a separate LR sweep, +28.2% more trainable params 78.2M vs 61.0M, same ~280 tok/s speed) stalls at 65.40% @
-    161.54s (+0.00 pp over Orig 1/1 at >=128K [128 KiB = 131,072 tokens, N=60: 35.0% vs 35.0%]). Isolating the joint
+    161.54s (+0.00 pp over Orig 1/1 at >=128K [binary 128K = 131,072 tokens, N=60: 35.0% vs 35.0%]). Isolating the joint
     effect of (4-pass prefill + Global-3 KV folding) over (1-pass prefill + pre-loop LoRA), LB 4/1 beats Distilled 1/1
     by +8.27* pp across 3 seeds (all p <= 1.09e-5; Holm-Bonferroni max p_adj = 4.65e-3 < 0.01) and 1.47x speed, reaching
     52.78 +- 5.09% (+17.78 pp, statistically matching Orig 2/2 and 3/3 within sampling variance) at >=128K; even zero-SWE
@@ -116,7 +116,7 @@ Main findings (95% paired bootstrap intervals in the paper):
     static shadow KV VRAM, and <=80 GiB VRAM verification (69.1 GiB single-turn / 73.6 GiB Policy I-exact LB 4/2).
 - Baselines: the Ouro distilled baselines move by at most 0.9 points over 0.3x-3x learning rates (0.7 at rank 16, 0.9 at rank 80).
 
-Limitations stated by the author: timings measured on single GPUs up to batch 32 (Ouro/single-turn/BC+/tau2 on one
+Limitations stated by the author: timings measured on single GPUs up to batch 64 (batch 32 on Ouro, batch 64 on 26.4B MoE; Ouro/single-turn/BC+/tau2 on one
 GPU class, SWE-bench Verified on a separate single-GPU server class; cross-arm speedups always compared within the same
 hardware and harness); on SWE-bench Verified, LB 4/1 retains 96.7% of peak native 3/3 accuracy (-2.53 pp, motivating
 execution-guided verification or self-speculative LoopBridge) and all runs use an unmodified offline swebench==4.1.0
@@ -134,12 +134,12 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 - REPRODUCE.md: every table and figure -> script -> result file; Ouro and 26.4B vLLM commands
 - paper/loopbridge.pdf: the compiled arXiv paper (with SWE-bench Verified featured in Fig. 1a & Sec. 5.2 + Appendices A-Q; 19 figures, 29 tables)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (1,778 checks, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
+- inkling/verify_paper_numbers.py: single-command automated verifier (1,827 checks + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit
-- inkling/results/: eval_swebench_verified.json (Full 500, Blind-450, 3-seed, exogenous 128 KiB buckets, Common-239, pilot50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto_b300.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_b300_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs (eval_official_exact_avg4.json [31 arms], eval_official_exact.json, vllm_sse_*.json, poisson_saturated_rebuttal.json, systems_rebuttal/, multiturn_systems_iex_b300.json, multiturn_systems_b300.json, eval_tau2_bench_v2_avg4.json)
+- inkling/results/: eval_swebench_verified.json (Full 500, Blind-450, 3-seed, exogenous binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto_b300.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_b300_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs (eval_official_exact_avg4.json [31 arms], eval_official_exact.json, vllm_sse_*.json, poisson_saturated_rebuttal.json, systems_rebuttal/, multiturn_systems_iex_b300.json, multiturn_systems_b300.json, eval_tau2_bench_v2_avg4.json)
 - ouro/results/provenance/: Ouro run manifests, logs, configs, and checkpoint hashes
 - docs/ARCHIVE.md: public Hugging Face & ModelScope checkpoints/data (`yanghu819/LoopBridge` / `torushy/LoopBridge`, `yanghu819/LoopBridge-Data` / `torushy/LoopBridge-Data`) and cold-archive notes
-- Checkpoints (24 SHA256-verified adapters: 8 Ouro + 16 26.4B MoE): https://huggingface.co/yanghu819/LoopBridge (ModelScope mirror: https://modelscope.cn/models/torushy/LoopBridge)
-- Data (9 SHA256-verified archives: 6 GPQA-free 13-gram-decontaminated 26.4B corpora + 1 Ouro 48M mix + 2 Ouro eval sets): https://huggingface.co/datasets/yanghu819/LoopBridge-Data (ModelScope mirror: https://modelscope.cn/datasets/torushy/LoopBridge-Data)
+- Checkpoints (24 live SHA256-verified adapters: 8 Ouro + 16 26.4B MoE; 2 SWE Stage-2 checkpoints queued for upload & reproducible via REPRODUCE.md): https://huggingface.co/yanghu819/LoopBridge (ModelScope mirror: https://modelscope.cn/models/torushy/LoopBridge)
+- Data (9 live SHA256-verified archives: 6 GPQA-free 13-gram-decontaminated 26.4B corpora + 1 Ouro 48M mix + 2 Ouro eval sets; 1 Stage-2 SWE on-policy mix queued for upload): https://huggingface.co/datasets/yanghu819/LoopBridge-Data (ModelScope mirror: https://modelscope.cn/datasets/torushy/LoopBridge-Data)
 - docs/DEPRECATED.md: pruned legacy scripts/arms and remaining optional branches
 - The tag paper-arxiv points to the exact commit the arXiv PDF and all figures/tables were built from.

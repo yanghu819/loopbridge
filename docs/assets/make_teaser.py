@@ -196,9 +196,9 @@ def draw(theme):
     ax_st.annotate(
         f"4/3 (r=0)\n{st_lb_43[1]:.1f}%", (st_lb_43[0], st_lb_43[1]),
         xytext=(-16, -18), textcoords="offset points",
-        fontsize=6.4, color=c["ours"], ha="center", va="top", linespacing=1.08,
-        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.84, pad=0.14),
-        arrowprops=dict(arrowstyle="-", color=c["ours"], lw=0.5, shrinkA=0, shrinkB=3.0), zorder=6,
+        fontsize=6.5, color=c["ours_dark"], fontweight="bold", ha="center", va="top", linespacing=1.08,
+        bbox=dict(facecolor=c["bg"], edgecolor="none", alpha=0.88, pad=0.14),
+        arrowprops=dict(arrowstyle="-", color=c["ours_dark"], lw=0.55, shrinkA=0, shrinkB=3.0), zorder=6,
     )
     ax_st.annotate("", xy=(st_lb[0][0], st_lb[0][1] - 1.9), xytext=(st_nat[2][0], st_nat[2][1] + 1.9),
                    arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.1, mutation_scale=8.5), zorder=4)
@@ -253,7 +253,7 @@ def draw(theme):
     handles = [
         plt.Line2D([], [], color=c["nat_light"], ls="--", lw=1.55, marker="o", mfc=c["nat"], mec=c["bg"], ms=5.6, label="Original n/n (tied)"),
         plt.Line2D([], [], color=c["ours"], ls="-", lw=2.3, marker="s", mfc=c["ours"], mec=c["bg"], ms=5.8, label="LoopBridge 4/n (ours)"),
-        plt.Line2D([], [], color="none", marker="s", mfc=c["dist"], mec=c["bg"], ms=6.0, label="Distilled 1/1 (35M)"),
+        plt.Line2D([], [], color="none", marker="s", mfc=c["dist"], mec=c["bg"], ms=6.0, label="Distilled 1/1 (35M tok)"),
         plt.Line2D([], [], color="none", marker="s", mfc=c["bg"], mec=c["ours"], mew=1.4, ms=5.8, label="4/3 (r=0) boundary"),
         plt.Line2D([], [], color=c["nat"], ls=":", lw=1.05, alpha=0.82, label="Original 4/4 ceiling"),
     ]

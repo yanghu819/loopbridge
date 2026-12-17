@@ -263,6 +263,7 @@ def main():
         print(f"[rank 0] Saved checkpoint: {out_pt} (kl_tokens={consumed})", flush=True)
 
     started = perf_counter()
+    start_consumed = consumed
     last_stats = {}
     n_rows = len(rows)
 
@@ -361,7 +362,7 @@ def main():
             "teacher_ce": vals[2] / toks_actual,
             "lr": lr,
             "grad_norm": float(grad_norm),
-            "tok_per_sec": consumed / max(elapsed, 1e-6),
+            "tok_per_sec": (consumed - start_consumed) / max(elapsed, 1e-6),
             "elapsed_sec": elapsed,
         }
         if rank == 0 and (update == 1 or update % args.log_every == 0 or consumed >= args.stop_tokens):

@@ -1028,7 +1028,7 @@ def cmd_build(args) -> None:
 
     assert leaks == 0, f"Detected {leaks} 13-gram eval leaks!"
     if not rows:
-        raise ValueError("No valid training rows collected in cmd_build; check --sources paths and filters.")
+        raise ValueError("No valid training rows collected in cmd_build; check --inputs paths and filters.")
     rng = random.Random(args.seed)
     rng.shuffle(rows)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce Table 1 & Table 24 external Qwen3-235B tau2-bench avg@4 (278 tasks x 4 seeds = 1,112 ep/arm).
+# Reproduce Table 3 & Table 27 external Qwen3-235B tau2-bench avg@4 (278 tasks x 4 seeds = 1,112 ep/arm).
 # GPUs 6-7 host Qwen3-235B-A22B-Instruct-2507-FP8 (TP=2) user simulator & NL judge; GPUs 0-5 serve agent.
 # Requires editable tau2-bench (`git clone https://github.com/sierra-research/tau2-bench.git && pip install -e ./tau2-bench`)
 # or `export TAU2_DATA_DIR=/path/to/tau2-bench/data`.
