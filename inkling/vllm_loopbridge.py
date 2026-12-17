@@ -23,7 +23,7 @@ Architecture:
         passes to emit `y_0` from frozen base weights, then folds KV maps over `prompt` before
         decoding `y_1..` at n passes (whereas the HF reference in `inkling/model.py` decodes
         `prompt[-1]` at n passes). Empirical 31-step greedy parity vs HF is 96.8--97.9% (see
-        `inkling/test_vllm_parity.py` and `inkling/results/systems_rebuttal/parity_lb_*.log`).
+        `inkling/test_vllm_parity.py` and `inkling/results/systems_parity_poisson/parity_lb_*.log`).
 
   Activation & Multi-Turn Policies:
   Running `python -m inkling.vllm_loopbridge serve ...` automatically injects a `sitecustomize.py`

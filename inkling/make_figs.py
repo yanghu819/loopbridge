@@ -628,7 +628,7 @@ def make_multiturn_agentic_fig() -> None:
     """
     bc_p = RES / "eval_browsecomp_plus_v2_avg2.json"
     tau_p = RES / "eval_tau2_bench_qwen235b_avg4.json"
-    hw_p = RES / "eval_hardware_pareto_b300.json"
+    hw_p = RES / "eval_hardware_pareto.json"
     if not (bc_p.exists() and tau_p.exists() and hw_p.exists()):
         return
 
@@ -1005,12 +1005,12 @@ def make_hardware_pareto_fig() -> None:
     across 4K (B=1..64) and KV-bound 64K (B=1..8), with <=80 GiB VRAM badge.
     Non-crossing 4.04x SLA pointer, hollow Orig 2/2 behind LB 4/2, split Orig 4/4 & 3/3 legend.
     """
-    hw_path = RES / "eval_hardware_pareto_b300.json"
+    hw_path = RES / "eval_hardware_pareto.json"
     if not hw_path.exists():
         return
     raw = _load_json(hw_path)
     hw_d = raw["step2a_hw_pareto"]
-    cap80g = raw["step2b_h100_80g"]
+    cap80g = raw["step2b_80g_cap"]
     tau22_pct = _load_json(RES / "eval_tau2_bench_qwen235b_avg4.json")["arms"]["vl_orig_2_2_apc"]["avg4_pass_all_pct"]
     mrcr22_256k = _load_json(RES / "eval_mrcr_capacity_decay.json")["arms"]["vl_orig_2_2"]["mrcr_8n_128k_256k"]["score_pct"]
 
@@ -1329,7 +1329,7 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
         ("eval_official_align_topp1.json", "THINKING MACHINES UNCAPPED top_p=1.0 ALIGNMENT"),
         ("eval_browsecomp_plus_v2_avg2.json", "BROWSECOMP-PLUS v2 AVG@2"),
         ("eval_tau2_bench_qwen235b_avg4.json", "EXTERNAL QWEN3-235B TAU2-BENCH AVG@4"),
-        ("eval_b300_systems_hero.json", "ISOLATED SINGLE-GPU LIVE vLLM SYSTEMS HERO MATRIX"),
+        ("eval_systems_hero.json", "ISOLATED SINGLE-GPU LIVE vLLM SYSTEMS HERO MATRIX"),
     ]:
         fp = RES / fn
         if not fp.exists():
@@ -1347,7 +1347,7 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
         elif "tau2" in fn:
             for k, v in d["arms"].items():
                 print(f"  {k:28s} | avg@4={v['avg4_pass_all_pct']:5.2f}% (k={v['n_seeds']}) | Lat={v['mean_llm_s']:5.2f}s | Air={v['by_domain']['airline']:.1f} Ret={v['by_domain']['retail']:.1f} Tel={v['by_domain']['telecom']:.1f}")
-        elif "b300_systems_hero" in fn:
+        elif "systems_hero" in fn:
             for k, v in d["arms"].items():
                 vr = v["vram"]
                 print(f"  {k:20s} | nv_smi={vr['nvidia_smi_startup_mib']/1024:.2f}GiB | shadow={vr['shadow_gib']:.2f}G ({vr['true_shadow_pct_of_kv']}%)")
@@ -1378,7 +1378,7 @@ def make_tts_pareto_fig() -> None:
     Fixes left-spine clipping, evenly spaced log ticks, non-crossing pointers, >=6.0pt labels.
     """
     gpqa_p = RES / "eval_gpqa_tts_pareto.json"
-    hw_p = RES / "eval_hardware_pareto_b300.json"
+    hw_p = RES / "eval_hardware_pareto.json"
     bc_p = RES / "eval_browsecomp_agent_tts.json"
     if not (gpqa_p.exists() and hw_p.exists() and bc_p.exists()):
         return

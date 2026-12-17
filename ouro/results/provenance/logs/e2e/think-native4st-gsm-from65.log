@@ -1,5 +1,0 @@
-Traceback (most recent call last):
-  File "/root/big-small/ouro/scripts/e2e_latency.py", line 20, in <module>
-    model_dir, cond, ckpt, task, n, out = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), Path(sys.argv[6])
-                                                                                              ^^^^^^^^^^^^^^^^
-ValueError: invalid literal for int() with base 10: '/dev/shm/big-small-ouro/runs/e2e/think-native4st-gsm-from65.jsonl'

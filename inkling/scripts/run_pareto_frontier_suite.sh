@@ -160,7 +160,7 @@ try:
     mib = float(subprocess.check_output(["nvidia-smi", "-i", "0", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], text=True).strip().splitlines()[0])
     gib = mib / 1024.0
 except Exception:
-    gib = 288.0
+    gib = 80.0
 st = min(0.88, max(0.255, round(69.0 / gib, 3)))
 # Policy I-exact 4/2 allocates 1.5x KV pool: weight(~23 GiB) + 1.5*(util*gib - 23) <= 74 => util <= (23 + 51/1.5)/gib = 57/gib
 iex = min(0.76, max(0.215, round(57.0 / gib, 3)))
@@ -178,7 +178,7 @@ print(f"{st} {iex}")
   "$VLLM_PY" - "$OUT" <<'PY'
 import json, sys
 from pathlib import Path
-from inkling.bench_b300_hero import parse_vllm_log_vram, query_nvidia_smi_mem
+from inkling.bench_systems_hero import parse_vllm_log_vram, query_nvidia_smi_mem
 out = Path(sys.argv[1])
 mem = query_nvidia_smi_mem()
 audit = {}

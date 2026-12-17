@@ -109,8 +109,8 @@ Main findings (95% paired bootstrap intervals in the paper):
     I-exact: flagship LB 4/1 (+LoRA, v8) hits 60.6% @ 8.4s (+10.2* p<1e-4, 1.64x; v3 4/1 61.6% @ 8.1s; LB 3/1 60.4% +10.0*),
     r=0 LB 4/2 hits 73.0% @ 8.4s (+3.1 p=0.061, 97.7% of 4/4 at 1.63x, edging LoRA 4/2 71.9% p=0.45), and r=0 LB 4/3 hits
     75.4% @ 10.6s (numerically #1 overall, matching full Orig 4/4 [+0.6 p=0.75] and Orig 3/3 [+1.7 p=0.30] at 1.30x).
-  * Isolated 8-GPU single-GPU-per-arm live vLLM serving & physical VRAM matrix (eval_b300_systems_hero.json, unpatched official vllm
-    serve for Orig 1/1-4/4 vs live Policy I-exact, util=0.55, 262K max_len) & hardware Pareto (eval_hardware_pareto_b300.json):
+  * Isolated 8-GPU single-GPU-per-arm live vLLM serving & physical VRAM matrix (eval_systems_hero.json, unpatched official vllm
+    serve for Orig 1/1-4/4 vs live Policy I-exact, util=0.55, 262K max_len) & hardware Pareto (eval_hardware_pareto.json):
     <=0.5% decode overhead at peak concurrency (128K TPOT: 4/3 4.45 vs 4.46 ms, 4/2 3.18-3.22 vs 3.20 ms, 4/1 2.27 vs 2.50 ms;
     1.29-2.87x decode & 1.21-2.17x single-turn 2K E2E speedup vs 4/4), merged LoRA matches r=0 within <=1.2% across the seven
     printed Table 28 timing columns and 64K B=4 5-turn sessions (<=0.3% on B=1 5-turn sessions: 11.37 vs 11.40 s at 128K; up to
@@ -138,10 +138,10 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 - THIRD_PARTY_NOTICES.md: third-party attributions and upstream licenses
 - paper/loopbridge.pdf: the compiled arXiv paper (53 pages, 19 figures, 31 tables; SWE-bench Verified in Fig. 1a & Sec. 5.2 + App. P)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (1,892 checks + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
+- inkling/verify_paper_numbers.py: single-command automated verifier (1,889 checks + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit
-- inkling/results/: eval_swebench_verified.json (Full 500, Blind-450, 3-seed, exogenous binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto_b300.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_b300_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 live checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs
-- ouro/results/provenance/: Ouro run manifests, logs, configs, and checkpoint hashes
+- inkling/results/: eval_swebench_verified.json (Full 500, Blind-450, 3-seed, exogenous binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 live checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs
+- ouro/results/provenance/: Ouro run manifests (`runs/`), training configs/logs (`training/`), BBH early-stop traces (`outputs/`), and checkpoint hashes
 - docs/ARCHIVE.md: public Hugging Face & ModelScope checkpoints/data (`yanghu819/LoopBridge` / `torushy/LoopBridge`, `yanghu819/LoopBridge-Data` / `torushy/LoopBridge-Data`) and cold-archive notes
 - Checkpoints (24 live SHA256-verified adapters: 8 Ouro + 16 26.4B MoE; 2 SWE Stage-2 checkpoints queued for upload & reproducible via REPRODUCE.md): https://huggingface.co/yanghu819/LoopBridge (ModelScope mirror: https://modelscope.cn/models/torushy/LoopBridge)
 - Data (9 live SHA256-verified archives: 6 GPQA-free 13-gram-decontaminated 26.4B corpora + 1 Ouro 48M mix + 2 Ouro eval sets; 1 Stage-2 SWE on-policy mix & SWE Phase-1 bash runner queued for upload): https://huggingface.co/datasets/yanghu819/LoopBridge-Data (ModelScope mirror: https://modelscope.cn/datasets/torushy/LoopBridge-Data)

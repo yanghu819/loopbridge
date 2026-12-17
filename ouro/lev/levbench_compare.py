@@ -8,6 +8,7 @@ report-only rows have uniform targets and a placeholder label). 95% intervals: p
 (as Lev's analysis/adaptive_depth.py; 5,000 draws, seed 0). Breakdown by state length (tokens) and by LevBench tier.
 """
 import glob
+import gzip
 import json
 import sys
 
@@ -15,10 +16,11 @@ import numpy as np
 
 
 def load(path):
-    matches = sorted(glob.glob(f"{path}/*.json"))
+    matches = sorted(glob.glob(f"{path}/*.json")) or sorted(glob.glob(f"{path}/*.json.gz"))
     if not matches:
-        raise FileNotFoundError(f"No .json files found under {path}")
-    with open(matches[0]) as fh:
+        raise FileNotFoundError(f"No .json or .json.gz files found under {path}")
+    opener = gzip.open if matches[0].endswith(".gz") else open
+    with opener(matches[0], "rt") as fh:
         rows = json.load(fh)["rows"]
     return {(r["id"], r.get("question")): r for r in rows if not r.get("unanswerable") and not r.get("report_only")}
 

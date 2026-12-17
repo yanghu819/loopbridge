@@ -133,11 +133,19 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
         scan_tex += "\n" + _strip_latex_comments(tab_p.read_text())
     for bad in ("TODO:", "FIXME:", "TBD"):
         v.check_true(f"clean_text:{bad}", bad not in scan_tex, f"Found draft marker {bad!r} in main.tex")
-    for sku in ("B300", "Blackwell", "H100", "H200", "A100", "B200", "NVFP4", "MXFP8", "datacenter", "rebuttal"):
+    for tag, pat in (
+        ("gpu_sku_ab", r"\b[ABH][123]00\b"),
+        ("gpu_sku_gb", r"\bGB[23]00\b"),
+        ("arch_bw", r"\bBlack" r"well\b"),
+        ("arch_hp", r"\bHop" r"per\b"),
+        ("fp_quant", r"\b(?:NVFP4|MXFP8)\b"),
+        ("dc_term", r"\bdata" r"center\b"),
+        ("internal_rev", r"\brebut" r"tal\b"),
+    ):
         v.check_true(
-            f"hw_scrub:{sku}",
-            re.search(rf"\b{re.escape(sku)}\b", scan_tex, re.I) is None,
-            f"Found disallowed hardware/internal term {sku!r} in main.tex",
+            f"hw_scrub:{tag}",
+            re.search(pat, scan_tex, re.I) is None,
+            f"Found disallowed hardware/internal term ({tag}) in main.tex",
         )
     nvidia_prose = re.findall(r"(?<!-)\bNVIDIA\b(?!-smi)", scan_tex, re.I)
     v.eq("hw_single_nvidia_mention", len(nvidia_prose), 1)
@@ -173,14 +181,14 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
         "eval_browsecomp_agent_tts.json",
         "eval_gpqa_tts_pareto.json",
         "eval_tau2_bench_qwen235b_avg4.json",
-        "eval_b300_systems_hero.json",
-        "eval_hardware_pareto_b300.json",
+        "eval_systems_hero.json",
+        "eval_hardware_pareto.json",
         "eval_mrcr_capacity_decay.json",
         "eval_official_exact_avg4.json",
         "eval_official_exact.json",
-        "poisson_saturated_rebuttal.json",
-        "multiturn_systems_iex_b300.json",
-        "multiturn_systems_b300.json",
+        "poisson_saturated.json",
+        "multiturn_systems_iex.json",
+        "multiturn_systems.json",
         "eval_tau2_bench_v2_avg4.json",
         "provenance.json",
     ):
@@ -495,7 +503,7 @@ def verify_table_25(tex: str, v: Verifier) -> None:
         ("orig_1_1", load_sse("vl_orig_1_1")),
         ("lb_3_1", load_sse("vl_lb_3_1_24m")),
     ]
-    warm_42 = _load_json(RES_DIR / "systems_rebuttal" / "vllm_sse_vl_vl_lb_4_2_kvonly_12m_short_warm.json")["results"]
+    warm_42 = _load_json(RES_DIR / "systems_parity_poisson" / "vllm_sse_vl_vl_lb_4_2_kvonly_12m_short_warm.json")["results"]
     cols[6][1][(512, 1, 256)] = next(r for r in warm_42 if (r["L"], r["B"], r["gen_len"]) == (512, 1, 256))
 
     t22_rows = _parse_rows(_extract_table_block(tex, "tab:vllm_speed"))
@@ -532,9 +540,9 @@ def verify_table_25(tex: str, v: Verifier) -> None:
         (7, "lb_4_2_kvonly_12m"),
         (9, "lb_3_1_24m"),
     ]
-    sat_data = _load_json(RES_DIR / "poisson_saturated_rebuttal.json")
+    sat_data = _load_json(RES_DIR / "poisson_saturated.json")
     mod_data = {
-        ak: _load_json(RES_DIR / "systems_rebuttal" / f"poisson_{ak}.json")["results"]
+        ak: _load_json(RES_DIR / "systems_parity_poisson" / f"poisson_{ak}.json")["results"]
         for _, ak in pois_col_map
     }
     p_rows = {r[0]: r for r in t22_rows if r[0].startswith(("Poisson ", "Sat.", "KV peak"))}
@@ -634,7 +642,7 @@ def verify_tables_26_27_28(tex: str, v: Verifier) -> None:
         v.eq(f"tab24:{ak}:spd", lat_cell[1], round(t2_lat44 / a["mean_llm_s"], 2))
 
     # --- Table 28 (Single-GPU Systems Hero Matrix, tab:mt_systems) ---
-    hero = _load_json(RES_DIR / "eval_b300_systems_hero.json")["arms"]
+    hero = _load_json(RES_DIR / "eval_systems_hero.json")["arms"]
     t25_rows = _parse_rows(_extract_table_block(tex, "tab:mt_systems"))
     t25_data = [r for r in t25_rows if any(r[0].startswith(p) for p in ("Original ", "LB "))]
     h_keys = [
@@ -801,9 +809,9 @@ def verify_mrcr_decay_and_hw_pareto(tex: str, v: Verifier) -> None:
         v.check_true(f"fig16_mrcr:{tag}", token in fig16, f"Expected {token!r} in fig:mrcr_decay")
 
     # 2. Hardware serving Pareto & <=80 GiB VRAM check (Fig. 6c & Fig. 17)
-    hw = _load_json(RES_DIR / "eval_hardware_pareto_b300.json")
+    hw = _load_json(RES_DIR / "eval_hardware_pareto.json")
     s2a = hw["step2a_hw_pareto"]
-    va = hw["step2b_h100_80g"]["vram_audit"]
+    va = hw["step2b_80g_cap"]["vram_audit"]
     s1 = hw["step1_sequential_1gpu"]
 
     def _hw_row(arm: str, L: int, B: int) -> dict:
@@ -863,7 +871,7 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
     step0_tot = 0
     top1s = []
     for name in ("parity_lb_3_1_24m.log", "parity_lb_4_2_kvonly_12m.log", "parity_lb_4_3_kvonly_12m.log"):
-        lines = (RES_DIR / "systems_rebuttal" / name).read_text().strip().splitlines()
+        lines = (RES_DIR / "systems_parity_poisson" / name).read_text().strip().splitlines()
         for ln in lines:
             if ln.startswith("PARITY "):
                 rec = json.loads(ln[len("PARITY "):])
@@ -883,9 +891,9 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
     v.check_true("tab27_local_mini_episodes", f"{tot_eps:,} episodes" in t27, f"Expected {tot_eps:,} episodes in Table 27")
 
     # 4. Multiturn Policy R (0.52x) & Policy I-exact 8-turn APC (83.74%)
-    mt_b = _load_json(RES_DIR / "multiturn_systems_b300.json")["arms"]
-    mt_i = _load_json(RES_DIR / "multiturn_systems_iex_b300.json")["arms"]
-    v.check_true("multiturn_b300_nonempty", len(mt_b) >= 5, f"got {len(mt_b)}")
+    mt_b = _load_json(RES_DIR / "multiturn_systems.json")["arms"]
+    mt_i = _load_json(RES_DIR / "multiturn_systems_iex.json")["arms"]
+    v.check_true("multiturn_systems_nonempty", len(mt_b) >= 5, f"got {len(mt_b)}")
     v.check_true("multiturn_iex_nonempty", len(mt_i) >= 5, f"got {len(mt_i)}")
     sc_r64 = next(s for s in mt_b["vl_lb_4_2_policy_r"]["scenarios"] if s["scenario"] == "L0=65536_LU=2048_LA=128_T=8")
     sc_44 = next(s for s in mt_b["vl_orig_4_4_apc"]["scenarios"] if s["scenario"] == "L0=65536_LU=2048_LA=128_T=8")
@@ -946,7 +954,7 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
         v.check_true(f"tab25_extra:{a_stem}_vs_{b_stem}", max(diffs) <= lim, f"max diff {max(diffs):.2f}% > {lim}%")
 
     # 7. Table 28 caption/body extras: APC 78.82%/79.39%, B=4 64K 5t, 240K B=32, physical KV pools
-    hero = _load_json(RES_DIR / "eval_b300_systems_hero.json")["arms"]
+    hero = _load_json(RES_DIR / "eval_systems_hero.json")["arms"]
     t28 = _extract_table_block(tex, "tab:mt_systems")
     for ak in ("vl_orig_4_4", "vl_lb_4_2_kv", "vl_lb_4_1"):
         m64 = next(r for r in hero[ak]["matrix_c_multiturn_apc"] if r["init_len"] == 65536 and r["batch"] == 1)

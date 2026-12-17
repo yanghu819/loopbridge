@@ -17,8 +17,8 @@ source tree snapshots from the training boxes are archived as they stood when th
 ## In this repository
 
 Everything the paper's numbers are made of: the source, the launcher for every run the paper uses, the Ouro per-item scores
-(`ouro/results/items/`), per-request timings (`ouro/results/e2e/`), Lev outputs (`ouro/results/lev/`), and provenance records
-(`ouro/results/provenance/`), plus the complete 26.4B sparse-MoE SWE-bench Verified (`inkling/results/eval_swebench_verified.json`),
+(`ouro/results/items/`), compressed per-request timings (`ouro/results/e2e/`), compressed Lev outputs (`ouro/results/lev/`), and compact provenance records
+(`ouro/results/provenance/`: `runs/` manifests, `training/` configs/logs, and the 2 BBH early-stop `outputs/` traces; bulk raw logs and generative text dumps stay in cold storage), plus the complete 26.4B sparse-MoE SWE-bench Verified (`inkling/results/eval_swebench_verified.json`),
 official-exact `avg@4` & `avg@1` per-item records, and isolated single-GPU vLLM timing logs (`inkling/results/`), all figures,
 and the LaTeX source.
 `python inkling/verify_paper_numbers.py --with-ouro` and `python ouro/scripts/paper_numbers.py compute` recompute and assert every

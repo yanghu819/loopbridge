@@ -520,13 +520,42 @@ RATIOS = [("2.6B-T GSM8K prefill 4/decode 2 vs native 4/4", "think", "gsm", "S42
 _E2E_CACHE = {}
 
 
+def _e2e_stem(path: Path) -> str:
+    name = path.name
+    if name.endswith(".jsonl.gz"):
+        return name[:-len(".jsonl.gz")]
+    if name.endswith(".jsonl"):
+        return name[:-len(".jsonl")]
+    return path.stem
+
+
+def _e2e_file(stem: str) -> Path:
+    p = E2E / f"{stem}.jsonl"
+    if p.exists():
+        return p
+    gz = E2E / f"{stem}.jsonl.gz"
+    return gz if gz.exists() else p
+
+
+def _e2e_glob(stem_pattern: str) -> list[Path]:
+    found = {}
+    for ext in (".jsonl.gz", ".jsonl"):
+        for p in E2E.glob(f"{stem_pattern}{ext}"):
+            found[_e2e_stem(p)] = p
+    return [found[k] for k in sorted(found)]
+
+
+def _open_text(path: Path):
+    return gzip.open(path, "rt") if str(path).endswith(".gz") else open(path)
+
+
 def e2e(model, task, cond):
     """Per-answer records of one configuration; the first record of every file is a warm-up and is dropped."""
     key = (model, task, cond)
     if key not in _E2E_CACHE:
         out = {}
-        for f in sorted(E2E.glob(f"{model}-{cond}-{task}*.jsonl")):
-            with open(f) as fh:
+        for f in _e2e_glob(f"{model}-{cond}-{task}*"):
+            with _open_text(f) as fh:
                 rows = [json.loads(line) for line in fh][1:]
             out.update({r["id"]: r for r in rows})
         _E2E_CACHE[key] = out
@@ -771,9 +800,14 @@ def lev():
     _corr_cache = {}
     def rows(d):
         if d not in _rows_cache:
-            f = sorted((LEV / d).glob("*.json"))
-            _rows_cache[d] = None if not f else {(r["id"], r.get("question")): r for r in json.loads(f[0].read_text())["rows"]
-                                                  if not r.get("unanswerable") and not r.get("report_only")}
+            f = sorted((LEV / d).glob("*.json")) or sorted((LEV / d).glob("*.json.gz"))
+            if not f:
+                _rows_cache[d] = None
+            else:
+                with _open_text(f[0]) as fh:
+                    data = json.load(fh)["rows"]
+                _rows_cache[d] = {(r["id"], r.get("question")): r for r in data
+                                  if not r.get("unanswerable") and not r.get("report_only")}
         return _rows_cache[d]
     def corr_for(d, k):
         ck = (d, k)
@@ -1116,10 +1150,10 @@ _E2E_JSONL_CACHE = {}
 
 
 def _read_e2e_jsonl(path):
-    """Read and cache small batch-1 timing JSONL files shared across time_breakdown, timed_requests, and timing_repeat."""
+    """Read and cache small batch-1 timing JSONL (or .jsonl.gz) files shared across time_breakdown, timed_requests, and timing_repeat."""
     key = str(path)
     if key not in _E2E_JSONL_CACHE:
-        with open(path) as fh:
+        with _open_text(path) as fh:
             _E2E_JSONL_CACHE[key] = [json.loads(line) for line in fh]
     return _E2E_JSONL_CACHE[key]
 
@@ -1196,7 +1230,7 @@ def timed_requests(cond, model="Ouro-2.6B"):
     out = {}
     for task in TIME_TASKS:
         for i, block in enumerate(TIME_BLOCKS):
-            use = [E2E / f"{p}-{cond}-{task}.jsonl" for p in block]
+            use = [_e2e_file(f"{p}-{cond}-{task}") for p in block]
             passes = [_read_e2e_jsonl(f) for f in use if f.exists()]
             passes = [p for p in passes if len(p) >= 100]
             if not passes:
@@ -1225,14 +1259,14 @@ def batched_requests(cond, b, prefix="batch", model="2.6B", wall_only=False):
     rows, wall, n = {}, 0.0, 0
     tasks, name = (TIME_TASKS, cond) if model == "2.6B" else (("gsm", "math", "bbh", "mmlupro"), "14-" + cond)
     for task in tasks:
-        f, s = E2E / f"{prefix}{b}-{name}-{task}.jsonl", E2E / f"{prefix}{b}-{name}-{task}.summary.json"
-        if not (f.exists() and s.exists()):
+        f, s = _e2e_file(f"{prefix}{b}-{name}-{task}"), E2E / f"{prefix}{b}-{name}-{task}.summary.json"
+        if not s.exists() or (not wall_only and not f.exists()):
             return None
         with open(s) as fh:
             summ = json.load(fh)
         wall, n = wall + summ["wall_s"], n + summ["n"]
         if not wall_only:
-            with open(f) as fh:
+            with _open_text(f) as fh:
                 for r in map(json.loads, fh):
                     rows[f"{task}/{r['id']}"] = (replay_score(r["id"], r["text"], r["target"]), r["prefill_s"], r["new_tokens"])
     return rows, wall, n
@@ -1337,12 +1371,12 @@ def thinking_batched(reps=5000):
                 for i, block in enumerate(THINK_BATCH_BLOCKS if task == "gsmthink" else THINK_BATCH_BLOCKS[:1]):
                     first_rows, walls = None, []   # timing passes of one block (answers are identical; only pass 0 parses .jsonl)
                     for pre in block:
-                        f, sm = E2E / f"{pre}{b}-{c}-{task}.jsonl", E2E / f"{pre}{b}-{c}-{task}.summary.json"
-                        if f.exists() and sm.exists():
+                        f, sm = _e2e_file(f"{pre}{b}-{c}-{task}"), E2E / f"{pre}{b}-{c}-{task}.summary.json"
+                        if sm.exists() and (first_rows is not None or f.exists()):
                             with open(sm) as fh:
                                 walls.append(json.load(fh)["wall_s"])
                             if first_rows is None:
-                                with open(f) as fh:
+                                with _open_text(f) as fh:
                                     first_rows = [json.loads(x) for x in fh]
                     if not walls:
                         if i == 0:
@@ -1482,10 +1516,11 @@ def time_breakdown():
     # orders) replace the first pass (base-, some of whose GPUs also ran evaluations); with several clean passes each
     # request's times are averaged over them (the replayed answers are the same in every pass).
     files = {}
-    extra = sorted(E2E.glob("clnB*-*.jsonl")) if USE_SET2 else []
-    for f in sorted(E2E.glob("base-*.jsonl")) + sorted(E2E.glob("thinkb-*.jsonl")) + sorted(E2E.glob("clean*-*.jsonl")) + extra:
-        model = "Ouro-2.6B-Thinking" if f.stem.startswith("thinkb-") else "Ouro-2.6B"
-        src, rest = f.stem.split("-", 1)
+    extra = _e2e_glob("clnB*-*") if USE_SET2 else []
+    for f in _e2e_glob("base-*") + _e2e_glob("thinkb-*") + _e2e_glob("clean*-*") + extra:
+        st = _e2e_stem(f)
+        model = "Ouro-2.6B-Thinking" if st.startswith("thinkb-") else "Ouro-2.6B"
+        src, rest = st.split("-", 1)
         cond, task = rest.rsplit("-", 1)
         if task in TIME_TASKS and len(_read_e2e_jsonl(f)) >= 100:
             files.setdefault((model, cond, task), {})[src] = f
@@ -1512,18 +1547,18 @@ def time_breakdown():
                     total_p90=pct([r["total_s"] for r in rows], 90),
                     share_median=pct([100 * r["prefill_s"] / r["total_s"] for r in rows], 50),
                     share_p90=pct([100 * r["prefill_s"] / r["total_s"] for r in rows], 90))
-        out.append(dict(model=model, task=TIME_TASKS[task], cond=cond, n=len(rows), source="+".join(g.stem.split("-", 1)[0] for g in use), quality=round(100 * float(np.mean(sc)), 2),
+        out.append(dict(model=model, task=TIME_TASKS[task], cond=cond, n=len(rows), source="+".join(_e2e_stem(g).split("-", 1)[0] for g in use), quality=round(100 * float(np.mean(sc)), 2),
                         prefill_s=round(pre / len(rows), 4), decode_s=round(sum(r["decode_s"] for r in rows) / len(rows), 3),
                         total_s=round(tot / len(rows), 3), prefill_share=round(100 * pre / tot, 3),
                         in_tokens=round(float(np.mean([r["prompt_tokens"] for r in rows])), 1),
                         out_tokens=round(float(np.mean([r["new_tokens"] for r in rows])), 1), **dist))
-    for f in sorted(E2E.glob("think-*-helmet.jsonl")):
-        with open(f) as fh:
+    for f in _e2e_glob("think-*-helmet"):
+        with _open_text(f) as fh:
             rows = [json.loads(l) for l in fh][1:]   # the first record is the warm-up
         if len(rows) < 1107:   # unfinished: all 1,108 HELMET prompts minus the warm-up
             continue
         pre, tot = sum(r["ttft_s"] for r in rows), sum(r["total_s"] for r in rows)
-        out.append(dict(model="Ouro-2.6B-Thinking", task="HELMET", cond=f.stem[len("think-"):-len("-helmet")], n=len(rows),
+        out.append(dict(model="Ouro-2.6B-Thinking", task="HELMET", cond=_e2e_stem(f)[len("think-"):-len("-helmet")], n=len(rows),
                         quality=round(agg({r["id"]: float(r["correct"]) for r in rows}, [r["id"] for r in rows]), 2),   # HELMET aggregation
                         prefill_s=round(pre / len(rows), 4),
                         decode_s=round(sum(r["gen_s"] for r in rows) / len(rows), 3), total_s=round(tot / len(rows), 3),
@@ -1583,7 +1618,7 @@ def time_breakdown():
     cap, tot = {}, {}
     for c in ("a4x1pm", "f4x1pm", "D1st", "native1st"):
         for block in TIME_BLOCKS:   # the first pass of each request block (the answers are the same in every pass)
-            f = E2E / f"{block[0]}-{c}-mmlupro.jsonl"
+            f = _e2e_file(f"{block[0]}-{c}-mmlupro")
             if f.exists():
                 rows = _read_e2e_jsonl(f)
                 cap[c] = cap.get(c, 0) + sum(r["stop"] == "length" for r in rows)
@@ -2175,17 +2210,18 @@ def timing_repeat():
     configuration and task, the relative difference between the two passes in mean time per request and in decode time
     per generated token, on the same 100 requests."""
     out = []
-    for f in sorted(E2E.glob("rep-*.jsonl")) + sorted(E2E.glob("clean-*.jsonl")) + sorted(E2E.glob("clean3-*.jsonl")):
-        cond, task = f.stem.split("-", 1)[1].rsplit("-", 1)
+    for f in _e2e_glob("rep-*") + _e2e_glob("clean-*") + _e2e_glob("clean3-*"):
+        st = _e2e_stem(f)
+        cond, task = st.split("-", 1)[1].rsplit("-", 1)
         if task not in TIME_TASKS:
             continue
-        g = E2E / f"{'clean' if f.stem.startswith('clean3-') else 'base'}-{cond}-{task}.jsonl"   # pass 3 against pass 2
+        g = _e2e_file(f"{'clean' if st.startswith('clean3-') else 'base'}-{cond}-{task}")   # pass 3 against pass 2
         a, b = _read_e2e_jsonl(g) if g.exists() else [], _read_e2e_jsonl(f)
         if len(a) < 100 or len(b) < 100:
             continue
         mean = lambda v: float(np.mean([r["total_s"] for r in v]))
         tok = lambda v: sum(r["decode_s"] for r in v) / sum(r["new_tokens"] for r in v)
-        row = dict(pass_=f.stem.split("-", 1)[0], cond=cond, task=TIME_TASKS[task], total_diff=round(100 * (mean(b) / mean(a) - 1), 2),
+        row = dict(pass_=st.split("-", 1)[0], cond=cond, task=TIME_TASKS[task], total_diff=round(100 * (mean(b) / mean(a) - 1), 2),
                    per_token_diff=round(100 * (tok(b) / tok(a) - 1), 2),
                    same_text=round(float(np.mean([x["text"] == y["text"] for x, y in zip(a, b)])), 3))
         out.append(row)
