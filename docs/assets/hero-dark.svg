@@ -62,7 +62,7 @@
 
     <!-- Center LoopBridge map block -->
     <rect x="678" y="57" width="96" height="54" rx="10" fill="#EB6834"/>
-    <text x="726" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">cₖ ⊙ K, WₖV</text>
+    <text x="726" y="79" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">Linear KV map</text>
     <text x="726" y="98" text-anchor="middle" font-size="10" font-weight="500" fill="#FFEDD5">folded once</text>
 
     <!-- Connectors out of LoopBridge to Decode -->
@@ -70,16 +70,16 @@
     <path d="M 774 96 C 790 96, 792 115, 809 115" fill="none" stroke="#F27A49" stroke-width="1.8" marker-end="url(#arr-d)"/>
 
     <!-- Decode stack (2 loops) -->
-    <rect x="814" y="61" width="108" height="28" rx="6" fill="#161D27" stroke="#F27A49" stroke-width="1.4"/>
-    <text x="868" y="79" text-anchor="middle" font-size="11" font-weight="600" fill="#F8FAFC">decode 2 + LoRA</text>
+    <rect x="812" y="61" width="120" height="28" rx="6" fill="#161D27" stroke="#F27A49" stroke-width="1.4"/>
+    <text x="872" y="79" text-anchor="middle" font-size="10" font-weight="600" fill="#F8FAFC">decode 2 (+ opt. LoRA)</text>
 
-    <rect x="814" y="101" width="108" height="28" rx="6" fill="#161D27" stroke="#F27A49" stroke-width="1.4"/>
-    <text x="868" y="119" text-anchor="middle" font-size="11" font-weight="600" fill="#F8FAFC">decode 1 + LoRA</text>
+    <rect x="812" y="101" width="120" height="28" rx="6" fill="#161D27" stroke="#F27A49" stroke-width="1.4"/>
+    <text x="872" y="119" text-anchor="middle" font-size="10" font-weight="600" fill="#F8FAFC">decode 1 (+ opt. LoRA)</text>
 
     <!-- Bottom timing tags -->
     <text x="582" y="191" text-anchor="middle" font-size="10.5" font-weight="600" fill="#94A3B8">parallel · &lt;3% time</text>
-    <text x="868" y="151" text-anchor="middle" font-size="10.5" font-weight="600" fill="#94A3B8">sequential · &gt;97% time</text>
-    <rect x="814" y="164" width="108" height="24" rx="12" fill="#2A1812" stroke="#9A3412" stroke-width="1"/>
-    <text x="868" y="180" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FDBA74">1.7–4.1× faster</text>
+    <text x="872" y="151" text-anchor="middle" font-size="10.5" font-weight="600" fill="#94A3B8">sequential · &gt;97% time</text>
+    <rect x="812" y="164" width="120" height="24" rx="12" fill="#2A1812" stroke="#9A3412" stroke-width="1"/>
+    <text x="872" y="180" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FDBA74">1.3–4.1× faster</text>
   </g>
 </svg>

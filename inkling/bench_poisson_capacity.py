@@ -1,6 +1,6 @@
 """Benchmark real-world staggered Poisson arrivals (P50/P95 TTFT & P50/P95/P99 ITL)
 and exact KV-cache memory utilization / max concurrent capacity at 64K and 256K
-on an isolated Day-0 vLLM Blackwell server (`inkling.vllm_loopbridge serve`).
+on an isolated vLLM server (`inkling.vllm_loopbridge serve`).
 """
 
 from __future__ import annotations

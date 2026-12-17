@@ -105,6 +105,53 @@ run_tau2_arm() {
   cleanup_agents
 }
 
+run_tau2_thinkfast_arm() {
+  local label="$1" n="$2" ckpt="$3" pairing="$4"
+  cleanup_agents
+  # GPUs 0-2: shallow Think-Fast LoopBridge 4/n; GPUs 3-5: deep Act-Deep Original 4/4
+  for g in 0 1 2; do
+    CUDA_VISIBLE_DEVICES=$g "${VLLM_PY}" -m inkling.vllm_loopbridge serve \
+      --model "${MODEL_VL}" --mode loopbridge --m 4 --n "${n}" \
+      --checkpoint "${ckpt}" --pass-pairing "${pairing}" \
+      --multi-turn-policy inc_exact --enable-prefix-caching \
+      --port $((8000+g)) --max-model-len 131072 --gpu-memory-utilization 0.88 \
+      >"${OUT_ROOT}/logs/vllm_tau2_${label}_fast_${g}.log" 2>&1 &
+    AGENT_PIDS+=($!)
+  done
+  for g in 3 4 5; do
+    CUDA_VISIBLE_DEVICES=$g "${VLLM_BIN}" serve "${MODEL_VL}" \
+      --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 131072 --gpu-memory-utilization 0.88 \
+      --hf-overrides '{"text_config":{"loop_config":{"num_passes":3,"core_start":6,"core_end":18,"gate_rank":64,"is_varloop":true},"loop_num_passes":4}}' \
+      --enable-prefix-caching --max-num-batched-tokens 16384 >"${OUT_ROOT}/logs/vllm_tau2_${label}_act_${g}.log" 2>&1 &
+    AGENT_PIDS+=($!)
+  done
+  local agent_deadline=$((SECONDS + 600))
+  for g in 0 1 2 3 4 5; do
+    until curl -sf "http://127.0.0.1:$((8000+g))/health" >/dev/null 2>&1; do
+      if ! kill -0 "${AGENT_PIDS[$g]}" 2>/dev/null; then
+        echo "ERROR: Think-Fast vLLM on GPU ${g} exited prematurely; inspect ${OUT_ROOT}/logs/" >&2
+        exit 1
+      fi
+      if (( SECONDS >= agent_deadline )); then
+        echo "ERROR: timed out waiting for http://127.0.0.1:$((8000+g))/health" >&2
+        exit 1
+      fi
+      sleep 2
+    done
+  done
+  for s in 300 301 302 303; do
+    "${VLLM_PY}" -m inkling.eval_tau2_bench \
+      --agent-urls http://127.0.0.1:8000 http://127.0.0.1:8001 http://127.0.0.1:8002 \
+      --act-urls   http://127.0.0.1:8003 http://127.0.0.1:8004 http://127.0.0.1:8005 \
+      --agent-model "${MODEL_VL}" \
+      --user-backend openai --user-url "${USER_URL}" --user-model "${MODEL_USER_235B}" \
+      --domains airline retail telecom --split base --max-steps 200 \
+      --concurrency 18 --seed "${s}" --temperature 1.0 --top-p 1.0 --reasoning-effort high \
+      --output "${OUT_ROOT}/${label}_s${s}"
+  done
+  cleanup_agents
+}
+
 run_tau2_arm vl_orig_4_4_apc          orig       4 4 "" ""
 run_tau2_arm vl_orig_3_3_apc          orig       3 3 "" ""
 run_tau2_arm vl_orig_2_2_apc          orig       2 2 "" ""
@@ -116,3 +163,5 @@ run_tau2_arm vl_lb_4_1_v8_policy_iex  loopbridge 4 1 "${CKPT_DIR}/loopbridge-4x1
 run_tau2_arm vl_lb_4_1_policy_iex     loopbridge 4 1 "${CKPT_DIR}/loopbridge-4x1-24m/checkpoint-24m.pt"           tail
 run_tau2_arm vl_lb_3_1_policy_iex     loopbridge 3 1 "${CKPT_DIR}/loopbridge-3x1-24m/checkpoint-24m.pt"           tail
 run_tau2_arm vl_lb_5_3_kv_policy_iex  loopbridge 5 3 "${CKPT_DIR}/loopbridge-5x3-kvonly-12m/checkpoint-12m.pt"    anchored
+run_tau2_thinkfast_arm vl_tf_4_2_act_4_4 2 "${CKPT_DIR}/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt"    anchored
+run_tau2_thinkfast_arm vl_tf_4_1_act_4_4 1 "${CKPT_DIR}/loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt" tail

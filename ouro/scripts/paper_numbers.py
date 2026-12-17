@@ -1435,7 +1435,7 @@ def budget_pairs(reps=5000):
 
 def time_breakdown():
     """Section 3 / Figures 1-3: per-request prefill (to the first token), decode and total time with input / output
-    tokens (batch 1, one idle B300) for every timed condition and task, and the quality of the same replayed answers
+    tokens (batch 1, one idle GPU) for every timed condition and task, and the quality of the same replayed answers
     (replay_score; checked against the evaluation's scores by check_replay_scorer.py). Prefill share = summed prefill
     time / summed total time."""
     out = []

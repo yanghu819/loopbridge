@@ -6,10 +6,12 @@
 #   for f in ./data_ms/*.tar.gz; do tar -xzf "$f" -C ./data_ms; done
 # Usage:
 #   MODEL_VL=/path/to/tml-d24-varloop DATA_DIR=./data_ms OUT_DIR=./runs bash inkling/scripts/train_flagship_arms.sh [arm]
-#   arm in: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 4_1_v8 | 4_2_v7_vonly | 4_3_v8_vonly | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1
+#   arm in: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 4_1_v8 | 4_1_agent_v10 | distilled_1_1_35m | 4_2_v7_vonly | 4_3_v8_vonly | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1
 #
 # Output dir -> HF (`yanghu819/LoopBridge/tml-d24-varloop/`) / ModelScope (`torushy/LoopBridge/tml-d24-varloop/`) directory mapping:
-#   vl_lb_4_1_v8_hybrid_jsd03        -> loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt  (Table 3 flagship LB 4/1)
+#   vl_lb_4_1_v8_hybrid_jsd03        -> loopbridge-4x1-v8-hybrid-24m/checkpoint-24m.pt  (Table 3 / Stage-1 SWE LB 4/1)
+#   vl_lb_4_1_agent_v10              -> queued HF upload (Table 1 Stage-2 SWE LB 4/1; warm-started from 4_1_v8 on mix_agentic_v10_onpolicy.jsonl)
+#   vl_distilled_1_1_35m             -> queued HF upload (Table 1 token-matched 35M Distilled 1/1; Stage-1 24M + Stage-2 11M)
 #   vl_lb_4_1_24m                    -> loopbridge-4x1-24m/checkpoint-24m.pt            (controlled v3 LB 4/1)
 #   vl_lb_4_2_kvonly_12m             -> loopbridge-4x2-kvonly-12m/checkpoint-12m.pt     (Table 3 LB 4/2 r=0)
 #   vl_lb_4_2_onpolicy_24m           -> loopbridge-4x2-onpolicy-24m/checkpoint-24m.pt   (Table 3 LB 4/2 +LoRA)
@@ -33,10 +35,10 @@ OUT_DIR="${OUT_DIR:-${REPO_ROOT}/runs}"
 NPROC="${NPROC:-8}"
 ARM="${1:-all}"
 case "$ARM" in
-  all|4_3_kv|4_2_kv|4_2_onpolicy|4_1|4_1_v8|4_2_v7_vonly|4_3_v8_vonly|5_3_kv|4_3_onpolicy|univ_nosynth|3_1) ;;
+  all|4_3_kv|4_2_kv|4_2_onpolicy|4_1|4_1_v8|4_1_agent_v10|distilled_1_1_35m|4_2_v7_vonly|4_3_v8_vonly|5_3_kv|4_3_onpolicy|univ_nosynth|3_1) ;;
   *)
     echo "Unknown arm: $ARM" >&2
-    echo "Valid arms: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 4_1_v8 | 4_2_v7_vonly | 4_3_v8_vonly | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1" >&2
+    echo "Valid arms: all | 4_3_kv | 4_2_kv | 4_2_onpolicy | 4_1 | 4_1_v8 | 4_1_agent_v10 | distilled_1_1_35m | 4_2_v7_vonly | 4_3_v8_vonly | 5_3_kv | 4_3_onpolicy | univ_nosynth | 3_1" >&2
     exit 2
     ;;
 esac
@@ -157,4 +159,31 @@ if [[ "$ARM" == "all" || "$ARM" == "4_3_v8_vonly" ]]; then
     --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,16,24 \
     --lora-rank 128 --kv-map-layers global --freeze-key-maps --freeze-sink --jsd-beta 0.0 \
     --peak-lr 1.5e-4 --min-lr 1.5e-5
+fi
+
+# Stage-2 SWE-bench Verified arms (Table 1 / Appendix P.1; explicit opt-in because mix_agentic_v10_onpolicy.jsonl is queued for HF release)
+if [[ "$ARM" == "4_1_agent_v10" ]]; then
+  DATA_AGENT_V10="${DATA_AGENT_V10:-${DATA_DIR}/mix_agentic_v10_onpolicy.jsonl}"
+  INIT_V8="${INIT_V8:-${OUT_DIR}/vl_lb_4_1_v8_hybrid_jsd03/checkpoint-24m.pt}"
+  run_train vl_lb_4_1_agent_v10 \
+    --mode loopbridge --cells 4x1 --teacher-passes 4 --pass-pairing tail \
+    --data "${DATA_AGENT_V10}" --init-ckpt "${INIT_V8}" \
+    --planned-tokens 11000000 --stop-tokens 11000000 --save-every-m 6,11 \
+    --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.30 \
+    --peak-lr 5e-5 --min-lr 5e-6
+fi
+
+if [[ "$ARM" == "distilled_1_1_35m" ]]; then
+  DATA_AGENT_V10="${DATA_AGENT_V10:-${DATA_DIR}/mix_agentic_v10_onpolicy.jsonl}"
+  run_train vl_distilled_1_1_s1_24m \
+    --mode distilled --cells 1x1 --teacher-passes 4 --gradient-checkpointing \
+    --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,24 \
+    --lora-rank 128 --freeze-sink --jsd-beta 0.30 \
+    --peak-lr 1.5e-4 --min-lr 1.5e-5
+  run_train vl_distilled_1_1_35m \
+    --mode distilled --cells 1x1 --teacher-passes 4 --gradient-checkpointing \
+    --data "${DATA_AGENT_V10}" --init-ckpt "${OUT_DIR}/vl_distilled_1_1_s1_24m/checkpoint-24m.pt" \
+    --planned-tokens 11000000 --stop-tokens 11000000 --save-every-m 6,11 \
+    --lora-rank 128 --freeze-sink --jsd-beta 0.30 \
+    --peak-lr 5e-5 --min-lr 5e-6
 fi

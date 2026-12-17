@@ -6,7 +6,7 @@ collects paired prompt KV states (m-pass prefill -> n-pass prefill) on unlabeled
 prompts at the three looped/post-loop global NoPE layers (L11, L17, L23), fits a closed-form
 head-wise orthogonal rotation + global scale (s * R, via thin SVD Procrustes) or rescaled
 cross-pass ridge map, and saves a native LoopBridge KV-Only checkpoint (`lora_rank=0`)
-directly loadable by Day-0 vLLM (`inkling.vllm_loopbridge serve`) with zero decode overhead.
+directly loadable by vLLM (`inkling.vllm_loopbridge serve`) with zero decode overhead.
 
 Usage:
   python3 -m inkling.fit_procrustes_kv \

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Controlled 1x B300 live vLLM systems speedup & VRAM audit for LoopBridge.
+"""Controlled single-GPU live vLLM systems speedup & VRAM audit for LoopBridge.
 
 Runs all 8 isolated single-GPU vLLM servers (GPUs 0..7, ports 8000..8007) in
-parallel — one arm per dedicated B300 GPU — measuring real-hardware:
+parallel — one arm per dedicated GPU — measuring real-hardware:
   1. Exact physical VRAM (vLLM Available KV GiB, Policy I-exact Shadow GiB,
      live nvidia-smi memory.used MiB).
   2. Matrix A (Cold Single-Turn Serving): L in {8K, 32K, 128K, 245K} x B in {1, 8, 32}
@@ -537,7 +537,7 @@ async def main_async(args: argparse.Namespace) -> None:
     out = {
         "benchmark": "b300_1gpu_live_vllm_systems_hero",
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "hardware": "1x NVIDIA B300 (288GB HBM3e) per arm, 8 arms isolated on GPUs 0..7",
+        "hardware": "1x GPU per arm, 8 arms isolated on GPUs 0..7",
         "total_wall_s": round(time.perf_counter() - t0, 2),
         "arms": {r["name"]: r for r in results},
     }

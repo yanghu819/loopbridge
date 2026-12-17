@@ -4,7 +4,7 @@ Design goals:
   1. ZERO fallback to truncated v1_train, ZERO 30% mid-CoT slicing, ZERO malformed special tokens.
   2. Crosses Inkling-2-Mini's LogScale global-attention boundary (`log_scaling_n_floor = 8192`):
      long-context & procedural retrieval/graph prompts span 4K-14K tokens (>55% >= 8,192 tok).
-  3. 100% on-policy Original 3/3 rollouts via official Day-0 vLLM (`rollout_vllm` mode), matching
+  3. 100% on-policy Original 3/3 rollouts via official vLLM (`rollout_vllm` mode), matching
      Inkling's exact native `<|content_thinking|>...<|content_text|>...` distribution at effort=high/medium.
   4. Built-in 13-gram sliding-window decontamination assertion (`overlap == 0`) against ALL 5 official
      benchmarks (GPQA Diamond, LiveCodeBench v6, LongBench v2, MRCR v2 8n, GraphWalks BFS) + BFCL/Apex.
@@ -982,7 +982,7 @@ def build_train_v3(args, tok, forbidden: set[tuple[str, ...]]) -> None:
     manifest = {
         "rows": len(rows),
         "effective_tokens": sum(r["effective_tokens"] for r in rows),
-        "on_policy_teacher": "Original 3/3 (vLLM Day-0)",
+        "on_policy_teacher": "Original 3/3 (vLLM)",
         "pillar_tokens": dict(pillar_toks),
         "counts_by_subsource": dict(source_cnts),
         "tokens_by_subsource": dict(source_toks),

@@ -270,7 +270,7 @@ def cmd_prompts(args) -> None:
     for rows in by_pillar.values():
         rng.shuffle(rows)
 
-    # GKD/OPD hard subset: 2,000 STEM/coding 'reason' + 400 'long' = 2,400 prompts (~3-4 min on 8x B300)
+    # GKD/OPD hard subset: 2,000 STEM/coding 'reason' + 400 'long' = 2,400 prompts (~3-4 min on 8 GPUs)
     gkd_rows = by_pillar.get("reason", [])[: args.n_gkd_reason] + by_pillar.get("long", [])[: args.n_gkd_long]
     rng.shuffle(gkd_rows)
     gkd_out = []
@@ -288,7 +288,7 @@ def cmd_prompts(args) -> None:
     gkd_path.write_text("".join(json.dumps(r) + "\n" for r in gkd_out))
     print(f"[v4 prompts] Wrote {len(gkd_out)} GKD/OPD hard prompts -> {gkd_path}", flush=True)
 
-    # Native VarLoop teacher subset: 1,200 reason + 500 long + 450 procedural + 250 tool = 2,400 (~3 min on 8x B300)
+    # Native VarLoop teacher subset: 1,200 reason + 500 long + 450 procedural + 250 tool = 2,400 (~3 min on 8 GPUs)
     vl_rows = (
         by_pillar.get("reason", [])[: args.n_vl_reason]
         + by_pillar.get("long", [])[: args.n_vl_long]

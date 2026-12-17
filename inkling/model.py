@@ -486,6 +486,8 @@ class InklingKVMapAdapter(nn.Module):
         if idx is None:
             return keys_all[base_pass], values_all[base_pass]
         m_cur = len(keys_all)
+        if m_cur > self.max_prefill_passes:
+            raise ValueError(f"Cross-pass KV bridge supports m <= {self.max_prefill_passes}, got m={m_cur}")
         dtype = keys_all[base_pass].dtype
         k_out = keys_all[base_pass].float()
         v_out = values_all[base_pass].float()

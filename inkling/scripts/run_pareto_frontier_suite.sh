@@ -91,7 +91,7 @@ launch_arm() {
 
 # =============================================================================
 # STEP 1 (~6 min, 1 GPU strictly sequential!): Unconfounded single-GPU sequential timing
-# Measures LB 3/1 240K B=1 (Table 3 / Table 25) AND eliminates cross-GPU host jitter between
+# Measures LB 3/1 240K B=1 (Table 3 / Table 25 / Fig. 17) AND eliminates cross-GPU host jitter between
 # Orig 1/1, LB 4/1, LB 3/1 at 4K B=16, 16K B=8, 128K B=1, 240K B=1!
 # =============================================================================
 if [ ! -f "$OUT/lb31_240k/vl_lb_4_1_seq.json" ]; then

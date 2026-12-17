@@ -1,7 +1,7 @@
 """Automated, zero-tolerance paper-to-repo provenance & numeric verifier for LoopBridge.
 
 Parses `paper/latex/main.tex` directly and asserts EVERY SINGLE printed cell across all
-26.4B Inkling-2 tables (Tables 1, 2, 3, 5, 14, 23, 24, 25, 26, 27, 28, 29), Ouro Table 20,
+26.4B Inkling-2 tables (Tables 1, 2, 3, 5, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31), Ouro Table 19,
 key SWE-bench prose claims, provenance manifest (`inkling/results/provenance.json`), LaTeX
 figure/table citations, and file provenance against committed JSON records. Run with `--with-ouro`
 to also invoke `ouro/scripts/paper_numbers.py compute --check-only` for complete single-command
@@ -38,6 +38,8 @@ RES_DIR = REPO_ROOT / "inkling" / "results"
 
 def _strip_tex(s: str) -> str:
     s = re.sub(r"\\rowcolor\{[^}]*\}", "", s)
+    s = re.sub(r"\\textcolor\{[^}]*\}\{([^}]*)\}", r"\1", s)
+    s = re.sub(r"\\color\{[^}]*\}", "", s)
     s = re.sub(r"\\texttt\{([^}]*)\}", r"\1", s)
     s = re.sub(r"\\(?:textbf|texttt|emph|mbox)\{([^}]*)\}", r"\1", s)
     s = re.sub(r"\$\^\\(?:ast|star|dagger|ddagger|S)\$", "", s)
@@ -55,8 +57,18 @@ def _extract_table_block(tex: str, label: str) -> str:
     raise RuntimeError(f"Could not find table with {target}")
 
 
+def _strip_latex_comments(tex: str) -> str:
+    """Strip LaTeX `%` comments (outside escaped `\\%`) before prose/provenance regex scans."""
+    out_lines = []
+    for line in tex.splitlines():
+        if re.match(r"^\s*%", line):
+            continue
+        out_lines.append(re.sub(r"\s+%.*$", "", line))
+    return "\n".join(out_lines)
+
+
 def _parse_rows(table_tex: str) -> list[list[str]]:
-    m = re.search(r"\\begin\{tabular\}.*?\\toprule(.*?)\\bottomrule", table_tex, re.S)
+    m = re.search(r"\\begin\{tabular\*?\}.*?\\toprule(.*?)\\bottomrule", table_tex, re.S)
     if not m:
         return []
     body = m.group(1)
@@ -65,12 +77,13 @@ def _parse_rows(table_tex: str) -> list[list[str]]:
         line = raw.strip()
         if not line or line.startswith("%"):
             continue
-        if any(line.startswith(cmd) for cmd in ("\\midrule", "\\cmidrule", "\\addlinespace", "\\rowcolor", "\\multicolumn")):
+        line = re.sub(r"^\\rowcolor\{[^}]*\}\s*", "", line)
+        if not line or any(line.startswith(cmd) for cmd in ("\\midrule", "\\cmidrule", "\\addlinespace", "\\multicolumn")):
             continue
         if "\\\\" not in line:
             continue
         line = line.split("\\\\")[0]
-        cells = [_strip_tex(c) for c in line.split("&")]
+        cells = [_strip_tex(c) for c in re.split(r"(?<!\\)&", line)]
         if len(cells) >= 3:
             rows.append(cells)
     return rows
@@ -103,16 +116,19 @@ class Verifier:
 
 
 def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
-    # 1. No draft/placeholder markers or disallowed hardware SKU names in published LaTeX source
+    # 1. No draft/placeholder markers or disallowed hardware SKU names in published LaTeX source & inlined tables
+    scan_tex = _strip_latex_comments(tex)
+    for tab_p in sorted((REPO_ROOT / "paper" / "figs").glob("tab_*.tex")):
+        scan_tex += "\n" + _strip_latex_comments(tab_p.read_text())
     for bad in ("TODO:", "FIXME:", "TBD"):
-        v.check_true(f"clean_text:{bad}", bad not in tex, f"Found draft marker {bad!r} in main.tex")
+        v.check_true(f"clean_text:{bad}", bad not in scan_tex, f"Found draft marker {bad!r} in main.tex")
     for sku in ("B300", "Blackwell", "H100", "H200", "A100", "B200", "NVFP4", "MXFP8", "datacenter", "rebuttal"):
         v.check_true(
             f"hw_scrub:{sku}",
-            re.search(rf"\b{re.escape(sku)}\b", tex, re.I) is None,
+            re.search(rf"\b{re.escape(sku)}\b", scan_tex, re.I) is None,
             f"Found disallowed hardware/internal term {sku!r} in main.tex",
         )
-    nvidia_prose = re.findall(r"(?<!-)\bNVIDIA\b(?!-smi)", tex, re.I)
+    nvidia_prose = re.findall(r"(?<!-)\bNVIDIA\b(?!-smi)", scan_tex, re.I)
     v.eq("hw_single_nvidia_mention", len(nvidia_prose), 1)
 
     # 2. All \label{fig:*} and \label{tab:*} must be referenced; zero broken \ref
@@ -240,11 +256,19 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
         avg3 = (gpqa + gw + mrcr) / 3.0
         spd_dec = sse_128k_b4(k_sse) / sse_base_44
         bc_src = bcs[k_bc] if is_s100 else bc2[k_bc]
-        bc_acc = bc_src["judge_acc_pct"] if is_s100 else bc_src["avg2_judge_acc_pct"]
+        if (not is_s100) and "per_task_mean_judge" in bc_src:
+            pts = bc_src["per_task_mean_judge"]
+            bc_acc = 100.0 * sum(pts.values()) / len(pts)
+        else:
+            bc_acc = bc_src["judge_acc_pct"] if is_s100 else bc_src["avg2_judge_acc_pct"]
         bc_lat = bc_src["mean_llm_s"]
         bc_spd = bc_lat_44 / bc_lat
-        t2_acc = t2[k_t2]["avg4_pass_all_pct"]
-        t2_lat = t2[k_t2]["mean_llm_s"]
+        t2_src = t2[k_t2]
+        if "per_task_mean" in t2_src:
+            t2_acc = 100.0 * sum(t2_src["per_task_mean"].values()) / len(t2_src["per_task_mean"])
+        else:
+            t2_acc = t2_src["avg4_pass_all_pct"]
+        t2_lat = t2_src["mean_llm_s"]
         t2_spd = t2_lat_44 / t2_lat
 
         v.eq(f"tab1:{tag}:gpqa", _floats(row[1])[0], r_hu(gpqa, 1))
@@ -260,7 +284,7 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
         v.eq(f"tab1:{tag}:t2_acc", t2_cell[0], r_hu(t2_acc, 1))
         v.eq(f"tab1:{tag}:t2_spd", t2_cell[1], r_hu(t2_spd, 2))
 
-    # --- Table 11 ---
+    # --- Table 22 (tab:official_align) ---
     t11_rows = _parse_rows(_extract_table_block(tex, "tab:official_align"))
     t11_data = [r for r in t11_rows if r[0].startswith(("Inkling-2-Mini", "TML-d24-varloop", "LoopBridge", "Training-free"))]
     native_keys = [
@@ -585,14 +609,21 @@ def verify_tables_23_24_25(tex: str, v: Verifier) -> None:
             v.eq(f"tab24:{ak}:apc", _floats(row[1])[0], round(a["apc_hit_rate_pct"], 1))
         v.eq(f"tab24:{ak}:avg4", _floats(row[2])[0], round(a["avg4_pass_all_pct"], 2))
         v.eq(f"tab24:{ak}:det", _floats(row[3])[0], round(a["avg4_pass_det_pct"], 2))
-        v.eq(f"tab24:{ak}:air", _floats(row[4])[0], round(a["by_domain"]["airline"], 1))
-        v.eq(f"tab24:{ak}:ret", _floats(row[5])[0], round(a["by_domain"]["retail"], 1))
-        v.eq(f"tab24:{ak}:tel", _floats(row[6])[0], round(a["by_domain"]["telecom"], 1))
+        def _dom_exact(dom: str) -> float:
+            if "per_task_mean" in a:
+                vals = [val for k, val in a["per_task_mean"].items() if k.startswith(f"{dom}::")]
+                if vals:
+                    return 100.0 * sum(vals) / len(vals)
+            return a["by_domain"][dom]
+
+        v.eq(f"tab24:{ak}:air", _floats(row[4])[0], r_hu(_dom_exact("airline"), 1))
+        v.eq(f"tab24:{ak}:ret", _floats(row[5])[0], r_hu(_dom_exact("retail"), 1))
+        v.eq(f"tab24:{ak}:tel", _floats(row[6])[0], r_hu(_dom_exact("telecom"), 1))
         lat_cell = _floats(row[7])
         v.eq(f"tab24:{ak}:lat", lat_cell[0], round(a["mean_llm_s"], 2))
         v.eq(f"tab24:{ak}:spd", lat_cell[1], round(t2_lat44 / a["mean_llm_s"], 2))
 
-    # --- Table 25 (B300 Systems Hero Matrix) ---
+    # --- Table 28 (Single-GPU Systems Hero Matrix, tab:mt_systems) ---
     hero = json.loads((RES_DIR / "eval_b300_systems_hero.json").read_text())["arms"]
     t25_rows = _parse_rows(_extract_table_block(tex, "tab:mt_systems"))
     t25_data = [r for r in t25_rows if any(r[0].startswith(p) for p in ("Original ", "LB "))]
@@ -759,7 +790,7 @@ def verify_mrcr_decay_and_hw_pareto(tex: str, v: Verifier) -> None:
     ]:
         v.check_true(f"fig14_mrcr:{tag}", token in fig14, f"Expected {token!r} in fig:mrcr_decay")
 
-    # 2. Hardware serving Pareto & <=80 GiB H100 check (Fig. 4c & Fig. 15)
+    # 2. Hardware serving Pareto & <=80 GiB VRAM check (Fig. 6c & Fig. 17)
     hw = json.loads((RES_DIR / "eval_hardware_pareto_b300.json").read_text())
     s2a = hw["step2a_hw_pareto"]
     va = hw["step2b_h100_80g"]["vram_audit"]
@@ -854,11 +885,11 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
     v.eq("multiturn_iex_apc_43", round(mt_i["vl_lb_4_3_policy_iex"]["apc"]["hit_rate_pct"], 2), 83.74)
     v.check_true("multiturn_iex_apc_in_tex", "83.74\\% APC" in tex, "Expected 83.74% APC in main.tex")
 
-    # 5. Table 23(b) N=200 rows (eval_browsecomp_plus_v2.json & eval_browsecomp_agent_tts.json)
+    # 5. Table 26(b) N=200 rows (eval_browsecomp_plus_v2.json & eval_browsecomp_agent_tts.json)
     bc_v2 = json.loads((RES_DIR / "eval_browsecomp_plus_v2.json").read_text())["arms"]
     t23_rows = _parse_rows(_extract_table_block(tex, "tab:browsecomp"))
     t23_n200 = [r for r in t23_rows if r[1] == "200"]
-    v.eq("tab23_n200_row_count", len(t23_n200), 5)
+    v.eq("tab23_n200_row_count", len(t23_n200), 7)
     d22 = bc_v2["vl_distilled_2_2_apc"]
     v.eq("tab23_n200:d22:apc", _floats(t23_n200[0][2])[0], r_hu(d22["apc_hit_rate_pct"], 1))
     v.eq("tab23_n200:d22:acc", _floats(t23_n200[0][3])[0], round(d22["graded_summary"]["judge_acc_pct"], 2))
@@ -880,9 +911,10 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
         v.eq(f"tab23_n200:{pak}:lat", _floats(prow[7])[0], round(pa["summary"]["mean_llm_s"], 2))
     sc200 = json.loads((RES_DIR / "eval_browsecomp_agent_tts.json").read_text())["prefill_scout_n200"]
     for si, sak in enumerate(("bc200_tf_4_3_anchored", "bc200_tf_5_3_anchored", "bc200_tf_6_3_anchored")):
-        v.eq(f"tab23_n200:{sak}:acc", _floats(t23_n200[4][3])[si], round(sc200[sak]["judge_acc_pct"], 1))
-        v.eq(f"tab23_n200:{sak}:em", _floats(t23_n200[4][4])[si], round(sc200[sak]["exact_match_pct"], 1))
-        v.eq(f"tab23_n200:{sak}:lat", _floats(t23_n200[4][7])[si], round(sc200[sak]["mean_llm_s"]))
+        srow = t23_n200[4 + si]
+        v.eq(f"tab23_n200:{sak}:acc", _floats(srow[3])[0], round(sc200[sak]["judge_acc_pct"], 1))
+        v.eq(f"tab23_n200:{sak}:em", _floats(srow[4])[0], round(sc200[sak]["exact_match_pct"], 1))
+        v.eq(f"tab23_n200:{sak}:lat", _floats(srow[7])[0], round(sc200[sak]["mean_llm_s"], 2))
 
     # 6. Table 22 extra speed claims: TF 4/3 & 4/2 (<=0.8% at L>=64K) and LB 3/2 v2 (<=2.2% all cells)
     def load_sse_map(stem: str) -> dict[tuple[int, int], float]:
@@ -1159,14 +1191,18 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
     v.eq("swe_bkt_compact_row_count", len(bkt_c_rows), 7)
     b_arms = swe["exogenous_buckets"]["arms"]
     c_arms = swe["common_239"]["arms"]
+    n_lt128 = swe["exogenous_buckets"]["n_by_bucket"]["lt128k"]
+    n_ge128 = swe["exogenous_buckets"]["n_by_bucket"]["ge128k"]
     for row, ak in zip(bkt_c_rows, main_7_order):
         eb = b_arms[ak]
         lt_nums = _floats(row[1])
-        v.eq(f"swe_bkt_c:{ak}:lt128k", lt_nums[0], r_hu(eb["lt128k"], 1))
+        lt_exact = eb["lt128k"] if "lt128k_sd" in eb else 100.0 * round(eb["lt128k"] / 100.0 * n_lt128) / n_lt128
+        v.eq(f"swe_bkt_c:{ak}:lt128k", lt_nums[0], r_hu(lt_exact, 1))
         if "lt128k_sd" in eb:
             v.eq(f"swe_bkt_c:{ak}:lt128k_sd", lt_nums[1], r_hu(eb["lt128k_sd"], 1))
         ge_nums = _floats(row[2])
-        v.eq(f"swe_bkt_c:{ak}:ge128k", ge_nums[0], r_hu(eb["ge128k"], 1))
+        ge_exact = eb["ge128k"] if "ge128k_sd" in eb else 100.0 * round(eb["ge128k"] / 100.0 * n_ge128) / n_ge128
+        v.eq(f"swe_bkt_c:{ak}:ge128k", ge_nums[0], r_hu(ge_exact, 1))
         if "ge128k_sd" in eb:
             v.eq(f"swe_bkt_c:{ak}:ge128k_sd", ge_nums[1], r_hu(eb["ge128k_sd"], 1))
         c_key = "lb_4_1_agent_v10_s42" if ak == "lb_4_1_agent_v10_3seed" else ak

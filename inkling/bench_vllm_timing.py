@@ -1,4 +1,4 @@
-"""Rigorous, unconfounded Official Day-0 vLLM Blackwell serving benchmark for Inkling-2-Mini.
+"""Rigorous, unconfounded official vLLM serving benchmark for Inkling-2-Mini and VarLoop.
 
 Measures TTFT (including prefill + LoopBridge KV-map fold), pure decode throughput (tok/s/user
 and aggregate tok/s), and end-to-end wall latency across (L, B, gen_len) regimes using streaming

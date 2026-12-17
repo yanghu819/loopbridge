@@ -1,11 +1,11 @@
-"""Native LoopBridge & Distilled Serving Plugin for Thinking Machines' Official Day-0 vLLM Engine.
+"""Native LoopBridge & Distilled Serving Plugin for Thinking Machines' Official vLLM Engine.
 
-Adapted from vLLM / Thinking Machines Day-0 Inkling-2 vLLM engine (`vllm.models.inkling2`, Apache-2.0).
+Adapted from vLLM / Thinking Machines Inkling-2 vLLM engine (`vllm.models.inkling2`, Apache-2.0).
 
 Serves Inkling-2-Mini and VarLoop 26.4B LoopBridge (m/n, e.g. 4/3, 4/2, 4/1, 3/2, 3/1), Training-Free
-(m/n), and param-matched Distilled (n/n) directly inside official Blackwell vLLM (`vllm.models.inkling2`),
-keeping 100% of the NVFP4/MXFP8 MoE experts shared zero-copy in VRAM and running full Blackwell CUDA
-Graphs (`Inkling2FA4RelAttentionKernel` + `fused_moe_trtllm_sm100` + `INKLING_SCONV_SWA`).
+(m/n), and param-matched Distilled (n/n) directly inside official vLLM (`vllm.models.inkling2`),
+keeping 100% of the quantized MoE experts shared zero-copy in VRAM and running full CUDA
+Graphs (`Inkling2FA4RelAttentionKernel` + fused MoE + `INKLING_SCONV_SWA`).
 
 Architecture:
   - Distilled (n/n): folds trained non-expert deltas directly into loaded vLLM weights at startup
@@ -13,7 +13,7 @@ Architecture:
   - LoopBridge (m/n) & Training-Free (m/n):
       * Keeps frozen base non-expert weights for m-pass prefill (bit-exact Original m/m prefill).
       * Keeps static merged decode-side non-expert weight buffers (~0.95 GiB total across layers 6..23)
-        sharing 100% of the 25B NVFP4/MXFP8 MoE experts zero-copy.
+        sharing 100% of the 25B quantized MoE experts zero-copy.
       * Pure Prefill (`num_prefill_tokens > 0, num_decode_tokens == 0`): runs all m passes with frozen
         base weights, then folds Global-3 Cross-Pass KV Fusion maps (L11, L17, L23) ONCE into the
         prefilled PagedAttention KV cache slots (`slot_mapping`) of aligned decode pass(es).
@@ -328,6 +328,8 @@ def _fold_request_kv_maps(
             c_end = min(prompt_len, c_start + chunk_sz)
             cb, co = blk[c_start:c_end], off[c_start:c_end]
             if cross_pass:
+                if m > max_m:
+                    raise ValueError(f"Cross-pass KV bridge supports m <= {max_m}, got m={m}")
                 k_src = [k_caches[p][cb, co].float() for p in range(m)]
                 v_src = [v_caches[p][cb, co].float() for p in range(m)]
                 slot_offset = max_m - m
@@ -898,8 +900,16 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
 
     def _patched_schedule(self, throttle_prefills: bool = False):
         _state["scheduler_active"] = True
-        dec_reqs = [r for r in self.running if not r.is_prefill_chunk]
-        pre_reqs = [r for r in self.running if r.is_prefill_chunk]
+
+        def _is_prefill_req(r) -> bool:
+            if getattr(r, "is_prefill_chunk", False):
+                return True
+            num_comp = getattr(r, "num_computed_tokens", None)
+            num_prompt = getattr(r, "num_prompt_tokens", None)
+            return num_comp is not None and num_prompt is not None and num_comp < num_prompt
+
+        dec_reqs = [r for r in self.running if not _is_prefill_req(r)]
+        pre_reqs = [r for r in self.running if _is_prefill_req(r)]
         has_waiting = bool(self.waiting)
         free_slots = self.max_num_running_reqs - len(dec_reqs)
 
@@ -1257,6 +1267,8 @@ def main() -> None:
     p_srv.add_argument("--port", type=int, default=8000)
     p_srv.add_argument("--max-model-len", type=int, default=196608)
     p_srv.add_argument("--gpu-memory-utilization", type=float, default=0.90)
+    p_srv.add_argument("--no-auto-cap-gpu-util", action="store_true",
+                       help="Disable automatic gpu_memory_utilization reduction for Policy I-exact shadow KV buffers")
     p_srv.add_argument("--extra-args", nargs=argparse.REMAINDER, default=[])
 
     args = parser.parse_args()
@@ -1291,8 +1303,17 @@ def main() -> None:
             use_apc = args.multi_turn_policy in ("d0", "suffix_fold", "inc_clean", "inc_exact")
         # Policy I-exact disables extensible-kv-cache virtual over-reservation and sizes gpu_util for
         # exact physical shadow allocation: (2n+1) Global shadow buffers out of ~(2m+2) KV pool units.
-        if args.multi_turn_policy == "inc_exact":
-            safe_util = round(0.08 + 0.74 / (1.0 + (2 * args.n + 1) / (2 * args.m + 2)), 2)
+        if args.multi_turn_policy == "inc_exact" and args.checkpoint is not None and not args.no_auto_cap_gpu_util:
+            total_gib = 288.0
+            if torch.cuda.is_available():
+                try:
+                    total_gib = torch.cuda.get_device_properties(0).total_memory / (1024**3)
+                except Exception:
+                    pass
+            weight_frac = min(0.60, 23.0 / max(total_gib, 32.0))
+            target_frac = 0.82 if total_gib >= 160.0 else 0.88
+            ratio = (2 * args.n + 1) / (2 * args.m + 2)
+            safe_util = round(weight_frac + (target_frac - weight_frac) / (1.0 + ratio), 2)
             gpu_util = min(args.gpu_memory_utilization, safe_util)
         else:
             gpu_util = args.gpu_memory_utilization
@@ -1328,21 +1349,37 @@ def main() -> None:
         "--gpu-memory-utilization",
         str(gpu_util),
     ]
-    if args.mode == "distilled" or args.m != 3:
-        passes = args.n if args.mode == "distilled" else args.m
-        tc_override: dict = {"loop_num_passes": passes}
+    extra = list(args.extra_args or [])
+    if "--hf-overrides" not in extra:
+        raw_cfg = None
         cfg_json_p = Path(args.model) / "config.json"
         if cfg_json_p.exists():
             try:
                 raw_cfg = json.loads(cfg_json_p.read_text())
-                tc = raw_cfg.get("text_config", raw_cfg)
-                if isinstance(tc.get("loop_config"), dict):
-                    tc_override["loop_config"] = dict(tc["loop_config"])
             except Exception:
-                pass
-        overrides = json.dumps({"text_config": tc_override})
-        cmd += ["--hf-overrides", overrides]
-    extra = list(args.extra_args or [])
+                raw_cfg = None
+        else:
+            try:
+                from huggingface_hub import hf_hub_download
+
+                cfg_dl = hf_hub_download(repo_id=args.model, filename="config.json")
+                raw_cfg = json.loads(Path(cfg_dl).read_text())
+            except Exception:
+                raw_cfg = None
+        tc = raw_cfg.get("text_config", raw_cfg) if isinstance(raw_cfg, dict) else {}
+        loop_cfg = tc.get("loop_config") if isinstance(tc, dict) else None
+        native_passes = (
+            tc.get("loop_num_passes")
+            if isinstance(tc, dict) and tc.get("loop_num_passes") is not None
+            else (loop_cfg.get("num_passes", 3) if isinstance(loop_cfg, dict) else 3)
+        )
+        passes = args.n if args.mode == "distilled" else args.m
+        if args.mode == "distilled" or passes != native_passes:
+            tc_override: dict = {"loop_num_passes": passes}
+            if isinstance(loop_cfg, dict):
+                tc_override["loop_config"] = dict(loop_cfg)
+            overrides = json.dumps({"text_config": tc_override})
+            cmd += ["--hf-overrides", overrides]
     cmd += ["--enable-prefix-caching" if use_apc else "--no-enable-prefix-caching"]
     if "--max-num-batched-tokens" not in extra:
         cmd += ["--max-num-batched-tokens", "16384"]

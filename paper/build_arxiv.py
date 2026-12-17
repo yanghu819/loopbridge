@@ -45,7 +45,7 @@ def main():
     for line in tex.splitlines():
         if re.match(r"^\s*%", line):
             continue
-        clean_lines.append(re.sub(r"(?<!\\)\s+%.*$", "", line))
+        clean_lines.append(re.sub(r"\s+%.*$", "", line))
     tex = "\n".join(clean_lines) + "\n"
     OUT.mkdir(exist_ok=True)
     shutil.rmtree(OUT / "figs", ignore_errors=True)

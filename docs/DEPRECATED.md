@@ -14,8 +14,8 @@ tested training/evaluation codepaths that produced the paper's checkpoints):
 | arms `A`, `B`, `C` (per-cell adapters), `U`, `W` (earlier universal adapters), `T`/`Q` (two-source map), `J`/`K` (shallower prefill models) | superseded by LoopBridge (`arm a`, aligned caches) and its one-cache variant (`arm S`) | `ouro/adapter_model.py`, `ouro/batched.py`, `ouro/train_batched.py` |
 
 **Active paper arms:** `a` (LoopBridge with aligned caches, the main method), `S` (one-cache LoopBridge, the
-memory-saving variant in Table 21a / Appendix L and the 8K microbenchmark in Appendix K), `V` (unrestricted pre-RoPE key-map control, Appendix L via
-`ouro/runs_scripts/launch_v.sh`), `a`/`S` with `--freeze-maps` (maps fixed at identity, Table 21a & Appendix L fixed-depth
+memory-saving variant in Table 20a / Appendix L and the 8K microbenchmark in Appendix K), `V` (unrestricted pre-RoPE key-map control, Appendix L via
+`ouro/runs_scripts/launch_v.sh`), `a`/`S` with `--freeze-maps` (maps fixed at identity, Table 20a & Appendix L fixed-depth
 `m=4` LoRA), and `D`/`E`/`H` (tied-loop LoRA distillation baselines at `2/2`, `1/1`, `3/3`). Optional code branches for
 shared answer KV (`O`/`P`) and a gated first-loop branch (`M`) also remain in `ouro/adapter_model.py`.
 
@@ -32,14 +32,14 @@ shared answer KV (`O`/`P`) and a gated first-loop branch (`M`) also remain in `o
   (`eval_inkling.py`, `bench_timing.py`, `run_eval_node.sh`, `sample_onpolicy.py`, `summarize.py`), early v1/v2 data and
   sub-64K eval builders (`prepare_data.py`, `prepare_data_v2.py`, `prepare_frontier_eval.py`, `prepare_official_sec5.py`),
   and pre-isolation/orphaned timing logs (early non-isolated `vllm_sse_*_v3.json`, `vllm_sse_isolated_*.json`) — all superseded by the
-  official-exact Day-0 vLLM pipeline (`prepare_data_v3.py`, `prepare_data_v4_gkd.py`, `prepare_official_exact.py`,
+  official-exact vLLM pipeline (`prepare_data_v3.py`, `prepare_data_v4_gkd.py`, `prepare_official_exact.py`,
   `vllm_loopbridge.py`, `eval_vllm.py`, `bench_vllm_timing.py`, `bench_poisson_capacity.py`, `make_figs.py`).
 - **Superseded early 26.4B agentic prototypes:** early prototype SWE-bench scripts (`eval_swebench_verified.py`,
   `swe_gold_verify.py`, pre-v10 draft JSONs) and BFCL (`eval_bfcl_multiturn.py`, `eval_bfcl_*.json`, `bfcl_score`),
   plus legacy local-simulator `tau2-bench` & cluster queue scripts (`inkling/run_tau2_bench.sh`, `inkling/run_a1_*.sh`,
   `inkling/run_browsecomp_plus.sh`, `inkling/run_official_align_a2.sh`, `inkling/run_tau2_policy_i.sh`,
-  `eval_tau2_bench_v2.json`) — cleanly superseded by the final Full-500 / Blind-450 SWE-bench Verified results
-  (`inkling/results/eval_swebench_verified.json`, Tables 1–2 & Table 29, Section 5.2 & Appendix P), full-scale
+  `eval_tau2_bench_v2.json`) — superseded by the final Full-500 / Blind-450 SWE-bench Verified results
+  (`inkling/results/eval_swebench_verified.json`, Tables 1–2 & Tables 29–31, Section 5.2 & Appendix P), full-scale
   BrowseComp-Plus avg@2 (`N=830×2`), external `Qwen3-235B` `tau2-bench avg@4`, and portable launchers under
   `inkling/scripts/`.
 - **Internal operational files:** cluster backup scripts (`backup_*.py`), internal handoff/scratch logs, and orphaned

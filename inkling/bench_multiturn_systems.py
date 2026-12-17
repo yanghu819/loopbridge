@@ -1,4 +1,4 @@
-"""Isolated 1x B300 Multi-Turn Agentic Serving Benchmark (Real Day-0 vLLM + Prefix Caching).
+"""Isolated single-GPU Multi-Turn Agentic Serving Benchmark (Real vLLM + Prefix Caching).
 
 Measures exact end-to-end multi-turn wall-clock latency, TTFT per turn, decode time per turn,
 and KV-fold overhead across real multi-turn agentic regimes:
