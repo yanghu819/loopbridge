@@ -452,9 +452,11 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
         _INSTALLED = True
         return
 
-    # --- 2. For LoopBridge / Training-Free: patch Attention, MoE, Blend, LoopModel.forward, and ModelRunner ---
+    # --- 2. For LoopBridge / Training-Free: patch Attention, MoE, Blend, LoopModel.forward, CudaGraphManager, and ModelRunner ---
     # `_state["step_is_decode"]` is set by GPUModelRunner.execute_model BEFORE forward/CUDA-graph capture.
+    # `_EXTRA` guards PIECEWISE capture/replay and shared-pool twin G_full (m-pass) graphs for 1-token APC prefills.
     _state = {"decode_mode": False, "step_is_decode": False, "scheduler_active": False}
+    _EXTRA = {"force_m_pass": False, "capture_phase": None}
 
     orig_attn_project = ink_attn_mod.Inkling2Attention._project
     orig_attn_forward = ink_attn_mod.Inkling2Attention.forward
@@ -684,7 +686,155 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
         finally:
             _state["decode_mode"] = False
 
-    ink_loop_mod.Inkling2LoopModel.forward = _patched_loop_forward
+    def _guarded_loop_forward(
+        self, positions: torch.Tensor, inputs_embeds: torch.Tensor
+    ) -> torch.Tensor | tuple[torch.Tensor, list[torch.Tensor]]:
+        cap = _EXTRA["capture_phase"]
+        if _EXTRA["force_m_pass"]:
+            if cap == "g_fast":
+                raise RuntimeError("[LoopBridge-vLLM] force_m_pass leaked True during G_fast capture!")
+            prev_dm = _state["decode_mode"]
+            _state["decode_mode"] = False
+            try:
+                return orig_loop_forward(self, positions, inputs_embeds)
+            finally:
+                _state["decode_mode"] = prev_dm
+        if cap in ("piecewise", "g_full"):
+            raise RuntimeError(f"[LoopBridge-vLLM] {cap} graph attempted n-pass LoopBridge path!")
+        return _patched_loop_forward(self, positions, inputs_embeds)
+
+    ink_loop_mod.Inkling2LoopModel.forward = _guarded_loop_forward
+
+    # --- 2b. Patch vLLM V1 CudaGraphManager: pin PIECEWISE prefill graphs (<=512 tok) to frozen m-pass
+    #         and capture shared-pool twin G_full (m-pass) FULL graphs for 1-token APC-hit prefill suffixes. ---
+    try:
+        from contextlib import ExitStack
+        from vllm.compilation.cudagraph_pool import capture_pool
+        from vllm.config.compilation import CUDAGraphMode
+        from vllm.distributed.parallel_state import graph_capture
+        from vllm.model_executor.offloader.base import get_offloader
+        from vllm.v1.worker.gpu import cudagraph_utils as cg_mod
+
+        orig_cg_capture = cg_mod.CudaGraphManager.capture
+        orig_cg_run_full = cg_mod.CudaGraphManager.run_fullgraph
+        orig_cg_run_pw = cg_mod.CudaGraphManager.run_pw_graph
+        orig_cg_release = cg_mod.CudaGraphManager.release_graphs
+
+        def _lb_cg_capture(self, create_forward_fn, progress_bar_desc="Capturing CUDA graphs", stream=None):
+            def _wrapped_create(desc, warmup: bool):
+                inner_fn = create_forward_fn(desc, warmup=warmup)
+                if desc.cg_mode == CUDAGraphMode.PIECEWISE:
+                    def _pw_fn(cg_mode):
+                        saved = (
+                            _EXTRA["force_m_pass"],
+                            _EXTRA["capture_phase"],
+                            _state["decode_mode"],
+                            _state["step_is_decode"],
+                        )
+                        _EXTRA.update(force_m_pass=True, capture_phase="piecewise")
+                        _state.update(decode_mode=False, step_is_decode=False)
+                        try:
+                            return inner_fn(cg_mode)
+                        finally:
+                            (
+                                _EXTRA["force_m_pass"],
+                                _EXTRA["capture_phase"],
+                                _state["decode_mode"],
+                                _state["step_is_decode"],
+                            ) = saved
+                    return _pw_fn
+                if desc.cg_mode == CUDAGraphMode.FULL:
+                    def _fast_fn(cg_mode):
+                        saved = (_EXTRA["force_m_pass"], _EXTRA["capture_phase"], _state["step_is_decode"])
+                        _EXTRA.update(force_m_pass=False, capture_phase="g_fast")
+                        _state["step_is_decode"] = True
+                        try:
+                            return inner_fn(cg_mode)
+                        finally:
+                            _EXTRA["force_m_pass"], _EXTRA["capture_phase"], _state["step_is_decode"] = saved
+                    return _fast_fn
+                return inner_fn
+
+            orig_cg_capture(self, _wrapped_create, progress_bar_desc=progress_bar_desc, stream=stream)
+            self._lb_full_m_graphs = {}
+            descs = list(self._capture_descs.get(CUDAGraphMode.FULL) or [])
+            if self._max_full_descs_to_capture is not None:
+                descs = descs[: self._max_full_descs_to_capture]
+            if not descs:
+                return
+            saved = (
+                _EXTRA["force_m_pass"],
+                _EXTRA["capture_phase"],
+                _state["decode_mode"],
+                _state["step_is_decode"],
+            )
+            _EXTRA.update(force_m_pass=True, capture_phase="g_full")
+            _state.update(decode_mode=False, step_is_decode=False)
+            try:
+                with graph_capture(self.device, stream) as ctx, ExitStack() as stack:
+                    self.capture_stream = ctx.stream
+                    if self.ubatch_runner is not None:
+                        stack.callback(self.ubatch_runner.abort_pending_run)
+                    for desc in descs:
+                        fwd = create_forward_fn(desc, warmup=True)
+                        fwd(CUDAGraphMode.NONE)
+                        fwd = create_forward_fn(desc, warmup=False)
+                        graph = torch.cuda.CUDAGraph()
+                        get_offloader().sync_prev_onload()
+                        with (
+                            capture_pool(self.pool, self.vllm_config) as pool,
+                            torch.cuda.graph(graph, pool, stream=self._capture_stream(desc)),
+                        ):
+                            fwd(CUDAGraphMode.FULL)
+                            get_offloader().join_after_forward()
+                        self._lb_full_m_graphs[desc] = graph
+            finally:
+                (
+                    _EXTRA["force_m_pass"],
+                    _EXTRA["capture_phase"],
+                    _state["decode_mode"],
+                    _state["step_is_decode"],
+                ) = saved
+
+        def _lb_cg_run_full(self, desc):
+            if _EXTRA["force_m_pass"]:
+                assert _state["decode_mode"] is False
+                if desc not in self._lb_full_m_graphs:
+                    raise RuntimeError(
+                        f"[LoopBridge-vLLM] Missing twin m-pass G_full graph for descriptor {desc!r}!"
+                    )
+                get_offloader().sync_prev_onload()
+                self._lb_full_m_graphs[desc].replay()
+                return
+            return orig_cg_run_full(self, desc)
+
+        def _lb_cg_run_pw(self, model, model_inputs):
+            if _state["scheduler_active"]:
+                assert _EXTRA["force_m_pass"] and not _state["decode_mode"]
+            prev_dm = _state["decode_mode"]
+            _state["decode_mode"] = False
+            try:
+                return orig_cg_run_pw(self, model, model_inputs)
+            finally:
+                _state["decode_mode"] = prev_dm
+
+        def _lb_cg_release(self):
+            if hasattr(self, "_lb_full_m_graphs"):
+                self._lb_full_m_graphs.clear()
+            return orig_cg_release(self)
+
+        cg_mod.CudaGraphManager.capture = _lb_cg_capture
+        cg_mod.CudaGraphManager.run_fullgraph = _lb_cg_run_full
+        cg_mod.CudaGraphManager.run_pw_graph = _lb_cg_run_pw
+        cg_mod.CudaGraphManager.release_graphs = _lb_cg_release
+    except Exception as exc:
+        if os.environ.get("LOOPBRIDGE_ALLOW_UNPATCHED_CG") == "1":
+            print(f"[LoopBridge-vLLM] WARNING: CudaGraphManager PIECEWISE/G_full patch skipped ({exc})", flush=True)
+        else:
+            raise RuntimeError(
+                "[LoopBridge-vLLM] Failed to install mandatory CudaGraphManager PIECEWISE/G_full prefill guard "
+                "(set LOOPBRIDGE_ALLOW_UNPATCHED_CG=1 only when running with --enforce-eager)."
+            ) from exc
 
     # --- 3. Patch vLLM V1 Scheduler & KVCacheCoordinator for strict phase separation ---
     # Guarantees decode tokens NEVER co-batch with prefill tokens (eliminating stale pass-0/1 KV holes
@@ -871,10 +1021,17 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                 self._lb_shadows_init = True
 
         completed_prefills: list[tuple[str, int, int]] = []
+        step_force_m = False
         if dummy_run:
-            max_q = max(scheduler_output.num_scheduled_tokens.values(), default=0)
-            # Decode CUDA graph capture runs dummy_run with uniform 1 token/req and prepared attn metadata
-            step_is_decode = (not is_profile) and (not skip_attn_for_dummy_run) and (max_q == 1)
+            # Preserve PIECEWISE / G_full capture pins (vLLM builds 1-tok/req dummy batches for PIECEWISE!)
+            if _EXTRA["capture_phase"] in ("piecewise", "g_full"):
+                step_is_decode = False
+                step_force_m = True
+            else:
+                max_q = max(scheduler_output.num_scheduled_tokens.values(), default=0)
+                # Decode CUDA graph capture runs dummy_run with uniform 1 token/req and prepared attn metadata
+                step_is_decode = (not is_profile) and (not skip_attn_for_dummy_run) and (max_q == 1)
+                step_force_m = _EXTRA["force_m_pass"]
         else:
             for rid in scheduler_output.finished_req_ids:
                 self._lb_req_prompt_len.pop(rid, None)
@@ -958,8 +1115,14 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                     any_decode = True
                     if rid in self._lb_req_computed:
                         self._lb_req_computed[rid] = prev_c + n_s
-            # Every prefill chunk runs m passes (identical under CUDA graphs and --enforce-eager); decode runs n
+            if any_prefill and any_decode and _state["scheduler_active"]:
+                raise RuntimeError(
+                    "[LoopBridge-vLLM] Unexpected mixed prefill+decode batch in execute_model! "
+                    "Pure-phase scheduler separation must be active."
+                )
+            # Every prefill chunk (incl. <=512 PIECEWISE & 1-tok APC-hit FULL) runs frozen m passes; decode runs n
             step_is_decode = any_decode and (not any_prefill)
+            step_force_m = any_prefill
 
             if pre_step_folds and not dummy_run:
                 inner = getattr(self.model, "model", self.model)
@@ -989,7 +1152,12 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
                             )
 
         prev_flag = _state["step_is_decode"]
+        prev_force = _EXTRA["force_m_pass"]
+        prev_dm = _state["decode_mode"]
         _state["step_is_decode"] = step_is_decode
+        _EXTRA["force_m_pass"] = step_force_m
+        if step_force_m:
+            _state["decode_mode"] = False
         try:
             ret = orig_execute_model(
                 self,
@@ -1004,6 +1172,8 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
             )
         finally:
             _state["step_is_decode"] = prev_flag
+            _EXTRA["force_m_pass"] = prev_force
+            _state["decode_mode"] = prev_dm
 
         if completed_prefills and not dummy_run:
             # Unwrap Inkling2LoopModel from Inkling2LoopForConditionalGeneration
@@ -1124,25 +1294,30 @@ def main() -> None:
         return
 
     assert args.m >= args.n, f"LoopBridge requires m >= n (got m={args.m}, n={args.n})"
-    if args.multi_turn_policy == "reprefill" and args.enable_prefix_caching:
-        print(
-            "[LoopBridge-vLLM] WARNING: --enable-prefix-caching is incompatible with --multi-turn-policy reprefill "
-            "(in-place folding would mutate shared APC blocks); disabling APC. Use --multi-turn-policy inc_exact for APC.",
-            flush=True,
-        )
-    if args.multi_turn_policy == "reprefill":
-        use_apc = False
-    elif args.enable_prefix_caching is not None:
-        use_apc = bool(args.enable_prefix_caching)
-    else:
-        use_apc = args.multi_turn_policy in ("d0", "suffix_fold", "inc_clean", "inc_exact")
-    # Policy I-exact disables extensible-kv-cache virtual over-reservation and sizes gpu_util for
-    # exact physical shadow allocation: (2n+1) Global shadow buffers out of ~(2m+2) KV pool units.
-    if args.multi_turn_policy == "inc_exact":
-        safe_util = round(0.08 + 0.74 / (1.0 + (2 * args.n + 1) / (2 * args.m + 2)), 2)
-        gpu_util = min(args.gpu_memory_utilization, safe_util)
-    else:
+    if args.mode == "distilled":
+        # Distilled folds weights in-place (zero shadow KV buffers; safe with APC and full gpu_memory_utilization)
+        use_apc = True if args.enable_prefix_caching is None else bool(args.enable_prefix_caching)
         gpu_util = args.gpu_memory_utilization
+    else:
+        if args.multi_turn_policy == "reprefill" and args.enable_prefix_caching:
+            print(
+                "[LoopBridge-vLLM] WARNING: --enable-prefix-caching is incompatible with --multi-turn-policy reprefill "
+                "(in-place folding would mutate shared APC blocks); disabling APC. Use --multi-turn-policy inc_exact for APC.",
+                flush=True,
+            )
+        if args.multi_turn_policy == "reprefill":
+            use_apc = False
+        elif args.enable_prefix_caching is not None:
+            use_apc = bool(args.enable_prefix_caching)
+        else:
+            use_apc = args.multi_turn_policy in ("d0", "suffix_fold", "inc_clean", "inc_exact")
+        # Policy I-exact disables extensible-kv-cache virtual over-reservation and sizes gpu_util for
+        # exact physical shadow allocation: (2n+1) Global shadow buffers out of ~(2m+2) KV pool units.
+        if args.multi_turn_policy == "inc_exact":
+            safe_util = round(0.08 + 0.74 / (1.0 + (2 * args.n + 1) / (2 * args.m + 2)), 2)
+            gpu_util = min(args.gpu_memory_utilization, safe_util)
+        else:
+            gpu_util = args.gpu_memory_utilization
     cfg = {
         "mode": args.mode,
         "m": args.m,
@@ -1206,7 +1381,7 @@ def main() -> None:
     cmd += ["--enable-prefix-caching" if use_apc else "--no-enable-prefix-caching"]
     if "--max-num-batched-tokens" not in extra:
         cmd += ["--max-num-batched-tokens", "16384"]
-    if args.multi_turn_policy == "inc_exact" and "--no-enable-extensible-kv-cache" not in extra:
+    if args.mode != "distilled" and args.multi_turn_policy == "inc_exact" and "--no-enable-extensible-kv-cache" not in extra:
         cmd += ["--no-enable-extensible-kv-cache"]
     if extra:
         cmd += extra

@@ -1051,6 +1051,106 @@ def verify_table3_mechanism(tex: str, v: Verifier) -> None:
         v.eq(f"tab3:{ak}:longctx", _floats(row[6])[0], r_hu(avg_b(src, ak, k_long), 1))
 
 
+def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
+    """Verify every numeric cell across SWE-bench Verified Tables (tab:swe_main, tab:swe_buckets_common, tab:swe_ablations)."""
+    swe = json.loads((RES_DIR / "eval_swebench_verified.json").read_text())
+
+    # 1. Table tab:swe_main (8 Full-500 rows + 8 Blind-450 rows = 16 data rows)
+    t_main = _parse_rows(_extract_table_block(tex, "tab:swe_main"))
+    data_rows = [r for r in t_main if not r[0].startswith("Arm")]
+    arm_order = [
+        "orig_4_4", "orig_3_3", "orig_2_2", "orig_1_1",
+        "distilled_1_1_35m", "lb_4_1_v8", "lb_4_1_agent_v10_s42", "lb_4_1_agent_v10_3seed",
+    ]
+    v.eq("swe_main_row_count", len(data_rows), 16)
+    for panel_idx, (panel_key, offset) in enumerate((("full500", 0), ("blind450", 8))):
+        arms = swe[panel_key]["arms"]
+        for i, ak in enumerate(arm_order):
+            row = data_rows[offset + i]
+            exp = arms[ak]
+            tag = f"swe_main:{panel_key}:{ak}"
+            res_nums = _floats(row[1])
+            v.eq(f"{tag}:resolved", res_nums[0], exp["resolved_pct"])
+            if "resolved_sd" in exp:
+                v.eq(f"{tag}:resolved_sd", res_nums[1], exp["resolved_sd"])
+            else:
+                v.eq(f"{tag}:resolved_count", res_nums[1], exp["resolved_count"])
+            if panel_key == "full500" and "tml_card_pct" in exp:
+                v.eq(f"{tag}:tml_card", _floats(row[2])[0], exp["tml_card_pct"])
+            if "delta_vs_dist11_pp" in exp:
+                dnums = _floats(row[3])
+                v.eq(f"{tag}:delta", dnums[0], exp["delta_vs_dist11_pp"])
+                v.eq(f"{tag}:ci_lo", dnums[1], exp["delta_vs_dist11_ci"][0])
+                v.eq(f"{tag}:ci_hi", dnums[2], exp["delta_vs_dist11_ci"][1])
+            lat_nums = _floats(row[5])
+            v.eq(f"{tag}:llm_s", lat_nums[0], exp["mean_llm_s"])
+            if "mean_llm_sd" in exp:
+                v.eq(f"{tag}:llm_sd", lat_nums[1], exp["mean_llm_sd"])
+            spd_nums = _floats(row[6])
+            v.eq(f"{tag}:spd44", spd_nums[0], exp["spd_vs_44"])
+            v.eq(f"{tag}:spd33", spd_nums[1], exp["spd_vs_33"])
+            cps_nums = _floats(row[7])
+            v.eq(f"{tag}:cps", cps_nums[0], exp["cost_per_solved_s"])
+            if "cost_per_solved_sd" in exp:
+                v.eq(f"{tag}:cps_sd", cps_nums[1], exp["cost_per_solved_sd"])
+                v.eq(f"{tag}:dcps44", cps_nums[2], exp["delta_cost_vs_44_pct"])
+            else:
+                v.eq(f"{tag}:dcps44", cps_nums[1], exp["delta_cost_vs_44_pct"])
+            if panel_key == "full500":
+                v.eq(f"{tag}:apc", _floats(row[8])[0], exp["apc_pct"])
+            else:
+                v.check_true(f"{tag}:apc_blank", row[8] in ("--", "---"), f"Blind-450 APC must be blank, got {row[8]!r}")
+            st_nums = _floats(row[9])
+            v.eq(f"{tag}:steps", st_nums[0], exp["mean_steps"])
+            v.eq(f"{tag}:empty", st_nums[1], exp["empty_pct"])
+
+    # 2. Table tab:swe_buckets_common (8 rows)
+    t_bkt = _parse_rows(_extract_table_block(tex, "tab:swe_buckets_common"))
+    bkt_rows = [r for r in t_bkt if not r[0].startswith("Arm") and not r[0].startswith("(") and r[0] != ""]
+    v.eq("swe_bkt_row_count", len(bkt_rows), 8)
+    b_arms = swe["exogenous_buckets"]["arms"]
+    c_arms = swe["common_239"]["arms"]
+    b_keys = ("lt32k", "32_64k", "64_128k", "lt128k", "ge128k")
+    for i, ak in enumerate(arm_order):
+        row = bkt_rows[i]
+        eb = b_arms[ak]
+        for bi, bk in enumerate(b_keys):
+            nums = _floats(row[1 + bi])
+            v.eq(f"swe_bkt:{ak}:{bk}", nums[0], eb[bk])
+            if f"{bk}_sd" in eb:
+                v.eq(f"swe_bkt:{ak}:{bk}_sd", nums[1], eb[f"{bk}_sd"])
+        if ak in c_arms:
+            ec = c_arms[ak]
+            v.eq(f"swe_c239:{ak}:gen_tok", float(row[6].replace(",", "")), ec["gen_tok"])
+            v.eq(f"swe_c239:{ak}:steps", _floats(row[7])[0], ec["steps"])
+            v.eq(f"swe_c239:{ak}:tps", _floats(row[8])[0], ec["tps"])
+            v.eq(f"swe_c239:{ak}:llm_s", _floats(row[9])[0], ec["llm_s"])
+
+    # 3. Table tab:swe_ablations (12 pilot50 rows + 1 short-budget row = 13 rows)
+    t_abl = _parse_rows(_extract_table_block(tex, "tab:swe_ablations"))
+    abl_rows = [r for r in t_abl if not r[0].startswith("Ablation")]
+    p50 = swe["ablations_pilot50_and_short"]["pilot50"]
+    p50_order = [
+        "orig_4_4_minimal", "orig_2_2_minimal", "orig_1_1_minimal",
+        "lb_4_2_r0", "lb_4_2_vonly_lora_32m", "lb_4_1_v8_unfixed", "lb_4_1_v8_fixed",
+        "lb_4_1_offpolicy_v9_20m", "lb_4_1_agent_v10", "lb_4_1_adapt_64k",
+        "orig_4_4_miniswe", "orig_2_2_miniswe",
+    ]
+    v.eq("swe_abl_row_count", len(abl_rows), len(p50_order) + 1)
+    for i, ak in enumerate(p50_order):
+        row = abl_rows[i]
+        ep = p50[ak]
+        if ep["resolved_pct"] is not None:
+            v.eq(f"swe_abl:{ak}:res", _floats(row[2])[0], ep["resolved_pct"])
+            v.eq(f"swe_abl:{ak}:cnt", _floats(row[2])[1], ep["count"])
+        v.eq(f"swe_abl:{ak}:llm_s", _floats(row[3])[0], ep["mean_llm_s"])
+    s60 = swe["ablations_pilot50_and_short"]["short_budget_s60_full500"]
+    s60_nums = _floats(abl_rows[-1][2])
+    v.eq("swe_abl:s60:44", s60_nums[0], s60["orig_4_4"])
+    v.eq("swe_abl:s60:22", s60_nums[1], s60["orig_2_2"])
+    v.eq("swe_abl:s60:11", s60_nums[2], s60["orig_1_1"])
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-ouro", action="store_true", help="Also invoke ouro/scripts/paper_numbers.py compute")
@@ -1068,6 +1168,7 @@ def main() -> None:
     verify_browsecomp_agent_tts(tex, v)
     verify_mrcr_decay_and_hw_pareto(tex, v)
     verify_mini_sse_parity_and_mt_logs(tex, v)
+    verify_swebench_tables_and_claims(tex, v)
 
     print(f"[verify_paper_numbers] Checked {v.checked} paper assertions across main.tex -> {len(v.errors)} discrepancies.")
     if v.errors:

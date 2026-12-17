@@ -17,7 +17,13 @@ import torch
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel
 
-from inkling.model import InklingLoopBridgeSystem, SystemConfig, load_inkling_model
+from inkling.model import (
+    InklingLoopBridgeSystem,
+    SystemConfig,
+    install_lazy_relative_distance,
+    install_tiled_eager_attention,
+    load_inkling_model,
+)
 
 
 def pad_batch(samples: list[dict], pad_id: int, device: torch.device):
@@ -105,6 +111,8 @@ def main():
     parser.add_argument("--seed", type=int, default=31847)
     parser.add_argument("--log-every", type=int, default=10)
     parser.add_argument("--resume", type=Path, default=None)
+    parser.add_argument("--init-ckpt", type=Path, default=None,
+                        help="Warm-start trainable weights ONLY (fresh AdamW & cosine LR schedule; ignored if --resume is set)")
     parser.add_argument("--gradient-checkpointing", action="store_true",
                         help="Enable gradient checkpointing on backbone (saves >150GB VRAM for full-seq Distilled runs)")
     args = parser.parse_args()
@@ -166,6 +174,9 @@ def main():
         jsd_beta=args.jsd_beta,
         pass_pairing=args.pass_pairing,
     )
+    # Install long-context tiled eager attention & lazy relative distance BEFORE InklingLoopBridgeSystem init
+    install_tiled_eager_attention()
+    install_lazy_relative_distance()
     system = InklingLoopBridgeSystem(base, sys_cfg)
     if args.gradient_checkpointing:
         base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -186,6 +197,12 @@ def main():
         consumed = ckpt["kl_tokens"]
         update = ckpt["optimizer_steps"]
         saved_milestones = {m for m in milestones if m <= consumed}
+    elif args.init_ckpt is not None:
+        ckpt = torch.load(args.init_ckpt, map_location="cpu", weights_only=False)
+        state = ckpt["trainable_state"] if isinstance(ckpt, dict) and "trainable_state" in ckpt else ckpt
+        system.load_trainable_state(state)
+        if rank == 0:
+            print(f"[rank 0] Warm-started trainable weights from {args.init_ckpt} (fresh AdamW + LR schedule)", flush=True)
 
     wrapper = DDPWrapper(system, pad_id=pad_id)
     find_unused = len(decode_depths) > 1
@@ -219,6 +236,8 @@ def main():
             "milestones": milestones,
             "data_rows": len(rows),
             "seed": args.seed,
+            "init_ckpt": str(args.init_ckpt) if args.init_ckpt is not None else None,
+            "resume": str(args.resume) if args.resume is not None else None,
         }
         (args.output / "setup.json").write_text(json.dumps(setup, indent=2) + "\n")
         print(json.dumps(setup), flush=True)

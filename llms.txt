@@ -23,6 +23,25 @@ Main findings (95% paired bootstrap intervals in the paper):
 - Transfers to Ouro-1.4B (44.5 at 4/1, 44.2 +- 0.2 over three seeds, vs 40.5 distilled and 34.7 original),
   Ouro-2.6B-Thinking (4/2 within 0.8 points of 4/4 on average and +3.1 above Distilled 2/2; served in batches, matches
   Original 4/4 on all 1,319 GSM8K problems at 2.0x throughput and 0.47-0.57x wall time), and Lev decision models.
+- Autonomous Software Engineering on SWE-bench Verified (eval_swebench_verified.json: Full 500 + disjoint Blind-450,
+  TML-d24-varloop-research, official bash-only max_steps=250, 262K ctx, Policy I-exact append-only integer token IDs
+  with PIECEWISE/twin-G_full CUDA-graph prefill guards sustaining 98.23-98.86% APC, untouched offline swebench==4.1.0):
+  * Token-Inflation Tax: symmetric Orig 1/1 decodes 2.53x faster/tok than 4/4 (280.6 vs 110.9 tok/s) yet thrashes for
+    130.0 steps / 52.7K tokens -> 187.7s (slower than Orig 2/2's 152.4s) at 58.8% resolved (319.2s/solved).
+  * Two-Point Pareto Frontier (all 7 arms): only LB 4/1 (Agent-v10, 3-seed: 73.67 +- 0.42% @ 110.03 +- 2.47s, Cost/Solved
+    149.38 +- 4.04s, -55.9% vs 4/4 and -42.5% vs 3/3) and Orig 3/3 (76.20% @ 197.93s) survive. LB 4/1 retains 96.7% of
+    peak native 3/3 accuracy (-2.53 pp [-4.73, -0.33]) at 1.80x speed (2.33x vs 4/4) and empirically dominates Orig 2/2
+    (72.00% @ 152.37s) in 2D space across all 3 seeds (non-inferior/higher accuracy: 3-seed +1.67 pp [-0.54, +4.00],
+    s42 p=0.154; 1.38x speed, -29.4% Cost/Solved); replicates cleanly on Blind-450 (73.19 +- 0.46%).
+  * Equal-Budget Causal Proof: Distilled 1/1 (35M token-for-token identical KL stream, identical optimizer/LR schedule
+    without a separate LR sweep, +28.2% more trainable params 78.2M vs 61.0M, same ~280 tok/s speed) stalls at 65.40% @
+    161.54s (+0.00 pp over Orig 1/1 at >=128K [128 KiB = 131,072 tokens, N=60: 35.0% vs 35.0%]). Isolating the joint
+    effect of (4-pass prefill + Global-3 KV folding) over (1-pass prefill + pre-loop LoRA), LB 4/1 beats Distilled 1/1
+    by +8.27* pp across 3 seeds (all p <= 1.09e-5; Holm-Bonferroni max p_adj = 4.65e-3 < 0.01) and 1.47x speed, reaching
+    52.78 +- 5.09% (+17.78 pp, statistically matching Orig 2/2 and 3/3 within sampling variance) at >=128K; even zero-SWE
+    LB 4/1 v8 beats 35M-SWE Distilled 1/1 by +6.20* pp (p=6.39e-4). On Common-239 (239 bugs solved by all 7 seed-42
+    arms), LB 4/1 cuts output from 37.4K (Orig 1/1) / 28.7K (Distilled 1/1) to 20.5K tokens (70.2s), matching Orig 4/4
+    (19.6K) at 2.56x throughput.
 - Scales 10x to 26.4B sparse-MoE looped models in Day-0 vLLM (TML-d24-varloop-research & Inkling-2-Mini) on five
   official reasoning and 256K-1M benchmarks (GPQA Diamond, LiveCodeBench v6, MRCR v2 8n 256K-512K, GraphWalks BFS 256K,
   LongBench v2 1M; 31 archived 5x avg@4 arms = 133,424 rollouts, with uncapped top_p=1.0 card alignment in
@@ -71,7 +90,7 @@ Main findings (95% paired bootstrap intervals in the paper):
     62.4%, trails 3/3 on 512K MRCR 84.6% vs 90.1% [-5.6*, p=0.0076]); freezing global-3 key maps (`--freeze-key-maps`, V-only
     +LoRA r=128 LB 4/3 v8) recovers 512K MRCR to 86.9% / GW 64.0% / 77.6% avg (and zero-parameter TF 4/3 Anchored hits 88.7% MRCR /
     78.4% avg matching 3/3); OOD m=5 degrades on both Orig 5/5 and LB 5/3 (m_opt = 4).
-  * Parallel Test-Time Scaling x LoopBridge (eval_gpqa_tts_pareto.json & eval_browsecomp_agent_tts.json, Fig 16, exact
+  * Parallel Test-Time Scaling x LoopBridge (eval_gpqa_tts_pareto.json & eval_browsecomp_agent_tts.json, Fig 18, exact
     unbiased C(S,k)): on GPQA Diamond (Maj@1..8, N=198, S=8), LB 4/2 (+LoRA) Maj@3 hits 82.0% in 37s (beating Orig 4/4 Maj@1
     81.9% in 38s) and Maj@8 hits 83.8% in 57s (+2.5* vs Orig 2/2's 81.3% ceiling); on BrowseComp-Plus (SymConf@1..4, N=830,
     zero external verifier), r=0 LB 4/2 @4 hits 58.4% in 74s (beating Orig 4/4 @2's 57.5% in 127s at 1.71x faster wall and
@@ -97,7 +116,11 @@ Main findings (95% paired bootstrap intervals in the paper):
     static shadow KV VRAM, and <=80 GiB VRAM verification (69.1 GiB single-turn / 73.6 GiB Policy I-exact LB 4/2).
 - Baselines: the Ouro distilled baselines move by at most 0.9 points over 0.3x-3x learning rates (0.7 at rank 16, 0.9 at rank 80).
 
-Limitations stated by the author: timing on one NVIDIA GPU family up to batch 32; under extreme cold prefill-dominated
+Limitations stated by the author: timings measured on single GPUs up to batch 32 (Ouro/single-turn/BC+/tau2 on one
+GPU class, SWE-bench Verified on a separate single-GPU server class; cross-arm speedups always compared within the same
+hardware and harness); on SWE-bench Verified, LB 4/1 retains 96.7% of peak native 3/3 accuracy (-2.53 pp, motivating
+execution-guided verification or self-speculative LoopBridge) and all runs use an unmodified offline swebench==4.1.0
+grader (~2.0 pp uniform offline/parser shift); under extreme cold prefill-dominated
 batching (L=240K, B=32, out=64; 3,840:1 prompt-to-output), chunked-prefill queueing yields 0.98-1.01x batch wall time vs Orig
 4/4 (0.56-0.57x vs 2/2; 0.68-0.70x prefill-interleaved decode TPOT), whereas realistic reasoning and APC multi-turn workloads achieve
 1.20-2.17x E2E (up to 2.66x live BrowseComp-Plus and 2.87x 240K TPOT); at n=3, r=0 LB 4/3 matches Orig 4/4 on tau2-bench and recovers 98.5% on BrowseComp-Plus, but trails Orig 3/3 on
@@ -109,11 +132,11 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 ## Docs
 - README.md: findings, unified official top_p=1.0 single-turn & full-scale agentic results, quick start, repository map
 - REPRODUCE.md: every table and figure -> script -> result file; Ouro and 26.4B vLLM commands
-- paper/loopbridge.pdf: the compiled 45-page arXiv paper (<=8-page ACL main body + Limitations & Appendices A-P; 17 figures, 26 tables)
+- paper/loopbridge.pdf: the compiled arXiv paper (with SWE-bench Verified featured in Fig. 1a & Sec. 5.2 + Appendices A-Q; 19 figures, 29 tables)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (1,453 checks, 0 discrepancies across all tables, captions, dark-memory CV, citations, SHA256s, and Ouro stats)
+- inkling/verify_paper_numbers.py: single-command automated verifier (1,778 checks, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit
-- inkling/results/: eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto_b300.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_b300_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs (eval_official_exact_avg4.json [31 arms], eval_official_exact.json, vllm_sse_*.json, poisson_saturated_rebuttal.json, systems_rebuttal/, multiturn_systems_iex_b300.json, multiturn_systems_b300.json, eval_tau2_bench_v2_avg4.json)
+- inkling/results/: eval_swebench_verified.json (Full 500, Blind-450, 3-seed, exogenous 128 KiB buckets, Common-239, pilot50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto_b300.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_b300_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs (eval_official_exact_avg4.json [31 arms], eval_official_exact.json, vllm_sse_*.json, poisson_saturated_rebuttal.json, systems_rebuttal/, multiturn_systems_iex_b300.json, multiturn_systems_b300.json, eval_tau2_bench_v2_avg4.json)
 - ouro/results/provenance/: Ouro run manifests, logs, configs, and checkpoint hashes
 - docs/ARCHIVE.md: public Hugging Face & ModelScope checkpoints/data (`yanghu819/LoopBridge` / `torushy/LoopBridge`, `yanghu819/LoopBridge-Data` / `torushy/LoopBridge-Data`) and cold-archive notes
 - Checkpoints (24 SHA256-verified adapters: 8 Ouro + 16 26.4B MoE): https://huggingface.co/yanghu819/LoopBridge (ModelScope mirror: https://modelscope.cn/models/torushy/LoopBridge)

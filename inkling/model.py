@@ -26,12 +26,209 @@ import types
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils import checkpoint as ckpt_mod
 from transformers import Inkling2LoopForCausalLM
 from transformers.cache_utils import (
     DynamicCache,
     LinearAttentionAndFullAttentionLayer,
     LinearAttentionAndSlidingWindowAttentionLayer,
 )
+
+DEFAULT_LOSS_CHUNK_SIZE = 256
+
+
+def compute_chunked_jsd_kl(
+    lm_head_fn,
+    s_hidden_keep: torch.Tensor,
+    t_hidden_keep: torch.Tensor,
+    target_keep: torch.Tensor,
+    *,
+    jsd_beta: float,
+    chunk_size: int = DEFAULT_LOSS_CHUNK_SIZE,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Exact chunked Forward-KL / Generalized-JSD over compacted [N_keep, H] hidden states.
+
+    `lm_head_fn` MUST apply `self.base.logit_softcap` (pass `self._lm_head_logits`),
+    never raw `self.base.lm_head`. Even when optimizing Generalized JSD (`jsd_beta > 0`),
+    the first element of the returned metric vector always logs Forward-KL for consistent monitoring.
+    """
+    n_keep = int(target_keep.shape[0])
+    device = s_hidden_keep.device
+    if n_keep == 0:
+        return s_hidden_keep.sum().float() * 0.0, torch.zeros(4, device=device, dtype=torch.float32)
+
+    assert 0.0 <= jsd_beta < 1.0, f"jsd_beta must be in [0, 1), got {jsd_beta}"
+    log_b = math.log(jsd_beta) if jsd_beta > 0.0 else 0.0
+    log_1m = math.log(1.0 - jsd_beta) if jsd_beta > 0.0 else 0.0
+    denom = jsd_beta * (1.0 - jsd_beta) if jsd_beta > 0.0 else 1.0
+
+    def _chunk_fn(sh_c, th_c, tgt_c):
+        with torch.no_grad():
+            t_lp = lm_head_fn(th_c).log_softmax(dim=-1)
+        s_lp = lm_head_fn(sh_c).log_softmax(dim=-1)
+        if jsd_beta > 0.0:
+            log_m = torch.logaddexp(t_lp + log_b, s_lp + log_1m)
+            loss_c = (
+                jsd_beta * F.kl_div(log_m, t_lp, reduction="sum", log_target=True)
+                + (1.0 - jsd_beta) * F.kl_div(log_m, s_lp, reduction="sum", log_target=True)
+            ) / denom
+            with torch.no_grad():
+                kl_c = F.kl_div(s_lp.detach(), t_lp, reduction="sum", log_target=True)
+        else:
+            loss_c = F.kl_div(s_lp, t_lp, reduction="sum", log_target=True)
+            kl_c = loss_c.detach()
+        with torch.no_grad():
+            idx = tgt_c.unsqueeze(-1)
+            ce_c = -s_lp.detach().gather(-1, idx).sum()
+            tce_c = -t_lp.gather(-1, idx).sum()
+        return loss_c, kl_c, ce_c, tce_c
+
+    use_ckpt = torch.is_grad_enabled() and s_hidden_keep.requires_grad
+    loss_chunks = []
+    kl_tot = torch.zeros((), device=device, dtype=torch.float32)
+    ce_tot = torch.zeros((), device=device, dtype=torch.float32)
+    tce_tot = torch.zeros((), device=device, dtype=torch.float32)
+
+    step = max(1, int(chunk_size))
+    for start in range(0, n_keep, step):
+        end = min(start + step, n_keep)
+        args = (s_hidden_keep[start:end], t_hidden_keep[start:end], target_keep[start:end])
+        loss_c, kl_c, ce_c, tce_c = (
+            ckpt_mod.checkpoint(_chunk_fn, *args, use_reentrant=False) if use_ckpt else _chunk_fn(*args)
+        )
+        loss_chunks.append(loss_c)
+        kl_tot = kl_tot + kl_c.detach().float()
+        ce_tot = ce_tot + ce_c.detach().float()
+        tce_tot = tce_tot + tce_c.detach().float()
+
+    n_tok = torch.tensor(float(n_keep), device=device, dtype=torch.float32)
+    return torch.stack(loss_chunks).sum(), torch.stack((kl_tot, ce_tot, tce_tot, n_tok))
+
+
+class _LazyRelativeDistance:
+    """Zero-VRAM lazy slicer replacing dense [L, L] int64 relative-distance matrices (>4096 tokens)."""
+
+    def __init__(self, q_len: int, kv_len: int, q_off: int, kv_off: int, device: torch.device):
+        self.q_len = int(q_len)
+        self.kv_len = int(kv_len)
+        self.q_off = int(q_off)
+        self.kv_off = int(kv_off)
+        self.device = device
+        self.shape = (self.q_len, self.kv_len)
+
+    def __getitem__(self, idx):
+        q_sl, k_sl = idx
+        qs, qe, qst = q_sl.indices(self.q_len)
+        ks, ke, kst = k_sl.indices(self.kv_len)
+        qp = torch.arange(qs, qe, qst, device=self.device, dtype=torch.long) + self.q_off
+        kp = torch.arange(ks, ke, kst, device=self.device, dtype=torch.long) + self.kv_off
+        return qp[:, None] - kp[None, :]
+
+
+def _tiled_eager_attention_impl(
+    repeat_kv_fn,
+    module,
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    attention_mask: torch.Tensor | None,
+    scaling: float,
+    dropout: float = 0.0,
+    position_bias: torch.Tensor | None = None,
+    sinks: torch.Tensor | None = None,
+    q_tile: int = 256,
+):
+    """Bit-exact query-tiled eager attention avoiding O(Q*K) peak activation allocations at 49K-128K."""
+    k_s = repeat_kv_fn(key, module.num_key_value_groups)
+    v_s = repeat_kv_fn(value, module.num_key_value_groups)
+    q_len = int(query.shape[2])
+    use_ckpt = torch.is_grad_enabled()
+
+    def _tile_fn(q_c, ks, vs, pb_c, am_c, sk_c):
+        w = torch.matmul(q_c, ks.transpose(2, 3)) * scaling
+        if pb_c is not None:
+            w = w + pb_c
+        if am_c is not None:
+            w = w + am_c
+        if sk_c is not None:
+            w = F.softmax(torch.cat([w, sk_c], dim=-1).float(), dim=-1)[..., :-1].to(q_c.dtype)
+        else:
+            w = F.softmax(w, dim=-1, dtype=torch.float32).to(q_c.dtype)
+        return torch.matmul(F.dropout(w, p=dropout, training=module.training), vs)
+
+    outs = []
+    k_len = int(k_s.shape[2])
+    for q0 in range(0, q_len, q_tile):
+        q1 = min(q0 + q_tile, q_len)
+        pb_c = position_bias[:, :, q0:q1, :k_len] if (position_bias is not None and position_bias.shape[-2] == q_len) else position_bias
+        am_c = attention_mask[:, :, q0:q1, :k_len] if (attention_mask is not None and attention_mask.shape[-2] == q_len) else (
+            attention_mask[..., :k_len] if attention_mask is not None else None
+        )
+        sk_c = sinks[:, :, q0:q1, :] if (sinks is not None and sinks.shape[-2] == q_len) else sinks
+        args = (query[:, :, q0:q1, :], k_s, v_s, pb_c, am_c, sk_c)
+        outs.append(ckpt_mod.checkpoint(_tile_fn, *args, use_reentrant=False) if use_ckpt else _tile_fn(*args))
+    return torch.cat(outs, dim=2).transpose(1, 2).contiguous(), None
+
+
+def install_tiled_eager_attention(q_tile: int = 256, min_qk: int = 16_000_000) -> bool:
+    """Install query-tiled eager attention into transformers Inkling2Loop BEFORE InklingLoopBridgeSystem init."""
+    try:
+        from transformers.models.inkling2_loop import modeling_inkling2_loop as m_ink
+    except Exception:
+        return False
+    if getattr(m_ink, "_lb_tiled_eager_installed", False):
+        return True
+    orig_eager = m_ink.eager_attention_forward
+    repeat_kv_fn = m_ink.repeat_kv
+
+    def _wrapped_eager(module, query, key, value, attention_mask, scaling, dropout=0.0, **kwargs):
+        q_len = int(query.shape[2])
+        k_len = int(key.shape[2])
+        if q_len * k_len > min_qk:
+            return _tiled_eager_attention_impl(
+                repeat_kv_fn,
+                module,
+                query,
+                key,
+                value,
+                attention_mask,
+                scaling,
+                dropout=dropout,
+                position_bias=kwargs.get("position_bias"),
+                sinks=kwargs.get("sinks"),
+                q_tile=q_tile,
+            )
+        return orig_eager(module, query, key, value, attention_mask, scaling, dropout=dropout, **kwargs)
+
+    m_ink.eager_attention_forward = _wrapped_eager
+    m_ink._lb_tiled_eager_installed = True
+    return True
+
+
+_LAZY_REL_ACTIVE = False
+
+
+def install_lazy_relative_distance(threshold: int = 4096) -> bool:
+    """Install zero-VRAM lazy relative-distance slicer for long chunked-rel passes (>4096 tokens)."""
+    try:
+        from transformers.models.inkling2_loop import modeling_inkling2_loop as m_ink
+    except Exception:
+        return False
+    if getattr(m_ink, "_lb_lazy_rel_installed", False):
+        return True
+    if not hasattr(m_ink, "compute_relative_distance"):
+        return False
+    orig_fn = m_ink.compute_relative_distance
+
+    def _lazy_rel(query_length: int, key_length: int, device: torch.device, q_offset: int = 0, kv_offset: int = 0):
+        # Only return _LazyRelativeDistance when chunked-rel attention is installed (prevents crashing native/orig_forward)
+        if _LAZY_REL_ACTIVE and int(query_length) > threshold and int(key_length) > threshold:
+            return _LazyRelativeDistance(query_length, key_length, q_offset, kv_offset, device)
+        return orig_fn(query_length, key_length, device, q_offset=q_offset, kv_offset=kv_offset)
+
+    m_ink.compute_relative_distance = _lazy_rel
+    m_ink._lb_lazy_rel_installed = True
+    return True
 
 
 def load_inkling_model(
@@ -560,7 +757,11 @@ def _enable_chunked_rel_attention(base: Inkling2LoopForCausalLM, q_chunk: int = 
             **kwargs,
         ):
             # Fast path: no-grad cached prefill (already chunked at 2048) or short query blocks
-            if (not torch.is_grad_enabled() and cache is not None) or hidden_states.shape[1] <= q_chunk:
+            # NEVER forward an unsliced _LazyRelativeDistance into HF orig_forward!
+            if (
+                ((not torch.is_grad_enabled() and cache is not None) or hidden_states.shape[1] <= q_chunk)
+                and not isinstance(relative_distance, _LazyRelativeDistance)
+            ):
                 if self.__class__.__name__ == "Inkling2LoopFullAttention":
                     return orig_forward(
                         hidden_states=hidden_states,
@@ -658,11 +859,13 @@ def _enable_chunked_rel_attention(base: Inkling2LoopForCausalLM, q_chunk: int = 
 
         return _chunked_forward
 
+    global _LAZY_REL_ACTIVE
     for layer in base.model.layers:
         attn = layer.self_attn
         if not getattr(attn, "_lb_chunked_rel", False):
             attn.forward = types.MethodType(_make_forward(attn.forward), attn)
             attn._lb_chunked_rel = True
+    _LAZY_REL_ACTIVE = True
 
 
 class InklingLoopBridgeSystem(nn.Module):
@@ -736,8 +939,10 @@ class InklingLoopBridgeSystem(nn.Module):
                 for p in list(self.kv_maps.k_loop.parameters()) + list(self.kv_maps.k_post.parameters()):
                     p.requires_grad_(False)
 
-        # 6. Query-chunked checkpointed relative-position attention for 52K+2560 LoopBridge & Distilled training
+        # 6. Install long-context tiled attention & lazy relative distance BEFORE _enable_chunked_rel_attention
         if cfg.mode in ("loopbridge", "distilled"):
+            install_tiled_eager_attention()
+            install_lazy_relative_distance()
             _enable_chunked_rel_attention(self.base, q_chunk=512)
 
     def trainable_parameters(self) -> list[nn.Parameter]:
@@ -862,7 +1067,7 @@ class InklingLoopBridgeSystem(nn.Module):
         m: int,
         n: int,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Forward-KL distillation step from frozen native 3/3 teacher to student (m/n or distilled n/n).
+        """Forward-KL / Generalized-JSD distillation step from frozen teacher (`teacher_passes`) to student.
 
         Supervises EVERY target token suffix[:, 0..S-1] (including the first answer token predicted at
         the last prompt position prefix[:, -1]), matching LoopBridge and Distilled n/n identically.
@@ -889,17 +1094,17 @@ class InklingLoopBridgeSystem(nn.Module):
 
             set_loop_passes(self.base, t_passes)
             self.adapter_state["on"] = False
-            t_out = self.base(
+            t_out = self.base.model(
                 input_ids=dec_in,
                 attention_mask=full_mask,
                 position_ids=dec_pos,
                 cache=t_dec_cache,
                 use_cache=True,
             )
-            teacher_logp = t_out.logits.float().log_softmax(dim=-1)
+            teacher_hidden = t_out.last_hidden_state
             del t_out, t_dec_cache
 
-        # 2. Student forward
+        # 2. Student forward (hidden states only; chunked lm_head + JSD/KL avoids [B, L, 200K] OOM)
         if self.cfg.mode == "loopbridge":
             if student_pre_cache is None:
                 with torch.no_grad():
@@ -918,18 +1123,18 @@ class InklingLoopBridgeSystem(nn.Module):
             del student_pre_cache
             set_loop_passes(self.base, n)
             self.adapter_state["on"] = True
-            s_out = self.base(
+            s_out = self.base.model(
                 input_ids=dec_in,
                 attention_mask=full_mask,
                 position_ids=dec_pos,
                 cache=s_dec_cache,
                 use_cache=True,
             )
-            student_logp = s_out.logits.float().log_softmax(dim=-1)
+            student_hidden = s_out.last_hidden_state
             del s_out, s_dec_cache
             # Keep adapter_state['on']=True through caller's loss.backward() for gradient checkpointing recomputation.
         elif self.cfg.mode == "distilled":
-            # Tied-loop Distilled n/n: adapter active on BOTH prefill and decode (same frozen 3/3 teacher)
+            # Tied-loop Distilled n/n: adapter active on BOTH prefill and decode (same frozen teacher)
             assert m == n, f"Distilled mode requires m == n, got {m}/{n}"
             set_loop_passes(self.base, n)
             self.adapter_state["on"] = True
@@ -940,36 +1145,22 @@ class InklingLoopBridgeSystem(nn.Module):
                 position_ids=full_pos,
                 use_cache=False,
             )
-            student_logits = self._lm_head_logits(s_out.last_hidden_state[:, P - 1 :])
-            student_logp = student_logits.log_softmax(dim=-1)
-            del s_out, student_logits
+            student_hidden = s_out.last_hidden_state[:, P - 1 :]
+            del s_out
             # Keep adapter_state['on']=True through caller's loss.backward() for gradient checkpointing recomputation.
         else:
             raise ValueError(f"forward_kl unsupported for mode={self.cfg.mode}")
 
         keep = smask.bool()
         jsd_beta = float(getattr(self.cfg, "jsd_beta", 0.0))
-        if jsd_beta > 0.0:
-            assert 0.0 < jsd_beta < 1.0, f"jsd_beta must be in (0, 1), got {jsd_beta}"
-            t_lp = teacher_logp[keep]
-            s_lp = student_logp[keep]
-            log_m = torch.logaddexp(t_lp + math.log(jsd_beta), s_lp + math.log(1.0 - jsd_beta))
-            kl_tm = F.kl_div(log_m, t_lp, reduction="sum", log_target=True)
-            kl_sm = F.kl_div(log_m, s_lp, reduction="sum", log_target=True)
-            # Divide by beta*(1-beta) to match Forward-KL curvature near P_S ≈ P_T so LR stays identical
-            loss_sum = (jsd_beta * kl_tm + (1.0 - jsd_beta) * kl_sm) / (jsd_beta * (1.0 - jsd_beta))
-            with torch.no_grad():
-                kl_metric_sum = F.kl_div(s_lp, t_lp, reduction="sum", log_target=True)
-        else:
-            kl_tok = F.kl_div(student_logp, teacher_logp, reduction="none", log_target=True).sum(dim=-1)
-            loss_sum = kl_tok[keep].sum()
-            kl_metric_sum = loss_sum.detach()
-        with torch.no_grad():
-            target = suffix.unsqueeze(-1)
-            ce_sum = -student_logp.gather(-1, target).squeeze(-1)[keep].sum()
-            tce_sum = -teacher_logp.gather(-1, target).squeeze(-1)[keep].sum()
-            n_tok = keep.sum().to(ce_sum.dtype)
-        return loss_sum, torch.stack((kl_metric_sum, ce_sum, tce_sum, n_tok))
+        return compute_chunked_jsd_kl(
+            self._lm_head_logits,
+            student_hidden[keep],
+            teacher_hidden[keep],
+            suffix[keep],
+            jsd_beta=jsd_beta,
+            chunk_size=DEFAULT_LOSS_CHUNK_SIZE,
+        )
 
 
 class InklingRunner:

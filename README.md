@@ -23,23 +23,52 @@
 
 Looped language models run the same loop count for prompt prefill and token decode—even though at batch 1 prefill takes **<3%** of chain-of-thought wall time and decode takes **>97%**. **LoopBridge** unties prefill depth (*m*) from decode depth (*n* < *m*) using a tiny adapter (**0.017–0.25%** of parameters on 26.4B sparse-MoE; **2.4%** on Ouro-2.6B) that folds into the prompt KV cache once after prefill, preserving **Original *n*/*n*'s native decode speed (<1% overhead)** in both PyTorch and vLLM.
 
-> **Fully Open-Source in this Repo (MIT):** Every piece of LoopBridge is publicly released—full training & evaluation code ([`ouro/`](ouro/), [`inkling/`](inkling/)), live Day-0 vLLM **Policy I-exact** multi-turn serving ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), all raw per-item evaluation & timing logs, a one-command **0-diff** paper verifier (`1,453` assertions), plus all **24 SHA256-verified checkpoints** and **9 datasets** on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
+> **Fully Open-Source in this Repo (MIT):** Every piece of LoopBridge is publicly released—full training & evaluation code ([`ouro/`](ouro/), [`inkling/`](inkling/)), live Day-0 vLLM **Policy I-exact** multi-turn serving with `PIECEWISE` / twin-<i>G</i><sub>full</sub> prefill guards ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), all raw per-item evaluation & timing logs, a one-command **0-diff** paper verifier (`1,778` assertions), plus **24 SHA256-verified checkpoints** and **9 datasets** on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/teaser_horizontal_dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/teaser_horizontal.png">
-    <img src="docs/assets/teaser_horizontal.png" alt="LoopBridge shifts the accuracy-speed Pareto frontier across 26.4B sparse-MoE single-turn, 26.4B multi-turn agents, and 2.6B dense Ouro" width="98%">
+    <img src="docs/assets/teaser_horizontal.png" alt="LoopBridge shifts the accuracy-speed Pareto frontier across SWE-bench Verified, multi-turn search/tool agents, 26.4B single-turn, and 2.6B dense Ouro" width="98%">
   </picture>
   <br/>
-  <sub><b>Asymmetric looping (<i>m</i>/<i>n</i>, <i>m</i> &gt; <i>n</i>) shifts the accuracy–speed Pareto frontier across benchmark averages</b> (single GPU; up &amp; right = better). (a) <b>26.4B Single-Turn</b> (GPQA, GraphWalks 256K, MRCR 512K): <code>4/2</code> <b>+5.3*</b> at <b>1.73×</b>, <code>4/1</code> <b>+16.1*</b> at <b>2.72×</b>. (b) <b>26.4B Agents</b> (BrowseComp-Plus &amp; τ²-bench, 29,944 eps): <code>r=0 4/3</code> matches <code>4/4</code> at <b>1.32×</b>, <code>4/2</code> <b>+3.2</b> at <b>1.82×</b>, <code>4/1</code> <b>+11.3</b> at <b>2.09×</b>. (c) <b>2.6B Ouro</b> (11-Bench Avg): <code>4/2</code> <b>+5.4</b> at <b>2.12×</b>, <code>4/1</code> <b>+14.0</b> at <b>4.11×</b>.</sub>
+  <sub><b>Asymmetric looping (<i>m</i>/<i>n</i>, <i>m</i> &gt; <i>n</i>) raises accuracy at native <i>n</i>-loop speed across coding agents, search/tool agents, single-turn tasks, and dense models</b> (single GPU; up &amp; right = better). (a) <b>26.4B SWE-bench Verified</b> (Full 500, 3-seed): symmetric <code>1/1</code> bends backward from the token-inflation tax, whereas <code>LB 4/1</code> hits <b>73.7 ± 0.4%</b> (<b>1.80×</b> vs. <code>3/3</code>, <b>2.33×</b> vs. <code>4/4</code>), beating equal-budget <code>Distilled 1/1</code> by <b>+8.3*</b> (<b>1.47×</b>). (b) <b>26.4B Search &amp; Tool Agents</b> (29,944 eps): <code>r=0 4/3</code> matches <code>4/4</code> at <b>1.32×</b>, <code>4/2</code> <b>+3.2</b> at <b>1.82×</b>, <code>4/1</code> <b>+11.3</b> at <b>2.09×</b>. (c) <b>26.4B Single-Turn</b> (512K): <code>4/2</code> <b>+5.3*</b> at <b>1.73×</b>, <code>4/1</code> <b>+16.1*</b> at <b>2.72×</b>. (d) <b>2.6B Ouro</b> (11-Bench): <code>4/2</code> <b>+5.4</b> at <b>2.12×</b>, <code>4/1</code> <b>+14.0</b> at <b>4.11×</b>.</sub>
 </p>
 
 ---
 
 ## Core Results
 
-### 26.4B Sparse-MoE Looped Models (`TML-d24-varloop`, Day-0 vLLM)
+### Autonomous Software Engineering: SWE-bench Verified (Full 500 & Disjoint Blind-450)
+
+Evaluated on all **500 SWE-bench Verified** issues (`TML-d24-varloop-research`, official `bash-only` `max_steps=250`, `262K` context, `T=1.0, top_p=1.0, reasoning_effort="high"`, bit-exact append-only token IDs sustaining **98.2%–98.9% APC**, untouched offline `swebench==4.1.0` grader). Symmetric `Original 1/1` decodes `2.53×` faster per token than `4/4` yet suffers a severe **Token-Inflation Tax** (130.0 steps / 52.7K tokens → `187.7 s`, *slower* than `2/2` at `152.4 s`). **Only two points survive on the 7-arm empirical Pareto frontier: `LB 4/1 (Agent-v10)` and `Original 3/3`.**
+
+| Arm (`m/n`) | Full 500 | Blind-450 | Δ vs. Dist. 1/1 (McNemar `p`) | Mean LLM s (vs. 3/3) | Cost/Solved (Δ vs. 4/4) | ≥128K (`N=60`) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original `4/4` | 75.80% | 76.22% | +10.40\* (`2.08e-8`) | 256.9 s (`0.77×`) | 338.9 s (+0.0%) | 61.67% |
+| **Original `3/3` (Native Frontier)** | **76.20%** | **76.00%** | +10.80\* (`6.42e-10`) | **197.9 s (`1.00×`)** | **259.8 s (−23.4%)** | 55.00% |
+| Original `2/2` | 72.00% | 72.22% | +6.60\* (`8.10e-4`) | 152.4 s (`1.30×`) | 211.6 s (−37.6%) | 51.67% |
+| Original `1/1` | 58.80% | 58.00% | −6.60\* (`6.10e-4`) | 187.7 s (`1.05×`) | 319.2 s (−5.8%) | 35.00% |
+| Distilled `1/1` *(35M equal-budget, +28% params)* | 65.40% | 66.00% | — | 161.5 s (`1.23×`) | 247.0 s (−27.1%) | **35.00% (+0.0 pp)** |
+| LB `4/1` *(+LoRA v8, 24M, 0 SWE data)* | 71.60% | 71.56% | **+6.20\* (`6.39e-4`)** | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
+| **LB `4/1` (Agent-v10, 3-Seed Mean ± SD)** | **73.67 ± 0.42%** | **73.19 ± 0.46%** | **+8.27\* (all `p ≤ 1.09e-5`)** | **110.0 ± 2.5 s (`1.80×`)** | **149.4 ± 4.0 s (−55.9%)** | **52.78 ± 5.09%** |
+
+<sub><i>All 16 single-seed comparisons vs. <code>Distilled 1/1</code> across Full 500 and Blind-450 survive Holm–Bonferroni correction (<code>p_adj ≤ 4.65e-3 &lt; 0.01</code>). Relative to <code>Original 3/3</code>, 3-seed <code>LB 4/1</code> retains <b>96.7%</b> of peak native accuracy (<code>−2.53 pp</code>) at <b>1.80×</b> speed (<b>2.33×</b> vs. <code>4/4</code>) and <b>−42.5%</b> lower Cost/Solved (<b>−55.9%</b> vs. <code>4/4</code>), empirically dominating <code>Original 2/2</code> in 2D space across all three seeds (non-inferior/higher accuracy, 3-seed <code>+1.67 pp [−0.54, +4.00]</code>, <code>s42 p=0.154</code>, paired with <code>1.38×</code> speedup and <code>−29.4%</code> Cost/Solved). Exogenous long-context bucket <code>≥128K</code> uses binary <code>128 KiB = 131,072</code> tokens (<code>N=60</code>). On the exact 239 bugs solved by all 7 seed-42 arms (<code>Common-239</code>), <code>LB 4/1</code> cuts output from <code>37.4K</code> (<code>Orig 1/1</code>) / <code>28.7K</code> (<code>Distilled 1/1</code>) to <b>20.5K tokens (70.2 s)</b>, matching <code>Orig 4/4</code> (<code>19.6K</code>) at <code>2.56×</code> throughput. See <a href="docs/blog_swebench_v2.md">full blog write-up</a> and Section 5.2 / Appendix P of <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a>.</i></sub>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="paper/figs/fig_swe_pareto_causal.png" alt="SWE-bench Verified Pareto frontier and exogenous context scaling" width="99%"><br/>
+      <sub><b>Full 500 Pareto Frontier &amp; Exogenous Context Scaling</b> (<code>Distilled 1/1</code> gains <code>+0.0 pp</code> at <code>≥128K</code>; <code>LB 4/1</code> gains <code>+17.8 pp</code>)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="paper/figs/fig_swe_mechanism_decomp.png" alt="SWE-bench Verified Token-Inflation Tax and Cost per Solved Issue" width="99%"><br/>
+      <sub><b>Token-Inflation Tax &amp; Cost/Solved</b> (same <code>~281 tok/s</code> row, <code>−31%</code> tokens, <code>−55.9%</code> GPU-s/solved vs. <code>4/4</code>)</sub>
+    </td>
+  </tr>
+</table>
+
+### 26.4B Sparse-MoE Single-Turn & Search/Tool Agents (`TML-d24-varloop`, Day-0 vLLM)
 
 Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full **BrowseComp-Plus avg@2** (`16,600` episodes, `Qwen3-32B-FP8` judge), and external **`Qwen3-235B` τ²-bench avg@4** (`13,344` episodes) under live **Policy I-exact** APC serving:
 
@@ -100,7 +129,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
     </td>
   </tr>
 </table>
-<p><i>All 17 figures, 25 tables, and 31 controlled appendix arms are documented in <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a> and mapped 1-to-1 in <a href="REPRODUCE.md"><code>REPRODUCE.md</code></a>.</i></p>
+<p><i>All 19 figures, 29 tables, and 31 controlled appendix arms are documented in <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a> and mapped 1-to-1 in <a href="REPRODUCE.md"><code>REPRODUCE.md</code></a>.</i></p>
 </details>
 
 ---
@@ -113,7 +142,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
 
 1. **Foldable Prompt KV Bridge (`r=0`).** The frozen backbone runs *m* prefill loops; lightweight cross-loop KV projections map deep prompt caches into the *n*-loop decode space and **fold once after prefill**—zero decode compute overhead ([`ouro/adapter_model.py`](ouro/adapter_model.py), [`inkling/model.py`](inkling/model.py)).
 2. **Optional Merged Decode LoRA.** When decode weights also need adaptation (`n ≤ 2` single-turn or fixed-depth backbones), decode-only LoRA is **statically merged** before serving (`<0.3%` latency delta).
-3. **Policy I-exact Multi-Turn APC.** In Day-0 vLLM ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), raw *m*-loop prompt blocks stay cleanly cached in Automatic Prefix Caching (`94–96%` hit rate) while decode reads a parallel folded shadow view.
+3. **Policy I-exact Multi-Turn APC & `PIECEWISE` / Twin-<i>G</i><sub>full</sub> Guards.** In Day-0 vLLM ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), raw *m*-loop prompt blocks stay cleanly cached in Automatic Prefix Caching (`94–99%` live hit rate across 80–130 turn coding trajectories) while decode reads a parallel folded shadow view, and vLLM V1's `PIECEWISE` (`≤512`-token) and 1-token APC prefill CUDA graphs are pinned to frozen *m*-pass prefill (`0.0000` logprob parity).
 
 ---
 
