@@ -219,7 +219,7 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
     bc_lat_44 = bc2["vl_orig_4_4_apc"]["mean_llm_s"]
     t2_lat_44 = t2["vl_orig_4_4_apc"]["mean_llm_s"]
 
-    # --- Table 1 (0 footnotes, 0 missing cells: isolated 128K B=4 decode + full avg@2 BC+ + avg@4 tau2) ---
+    # --- Table 3 (tab:inkling_pareto): 7-column summary (8 rows: 4/4, 3/3, 4/3, 2/2, 4/2 r=0, 4/2 +LoRA, 1/1, 4/1 +LoRA) ---
     t1_map = [
         ("4/4", "vl_orig_4_4", "vl_orig_4_4_apc", False, "vl_orig_4_4_apc", "vl_orig_4_4"),
         ("3/3", "vl_orig_3_3", "vl_orig_3_3_apc", False, "vl_orig_3_3_apc", "vl_orig_3_3"),
@@ -229,10 +229,9 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
         ("4/2_lora", "vl_lb_4_2_onpolicy", "vl_lb_4_2_onpolicy_iex", False, "vl_lb_4_2_onpolicy_iex", "vl_lb_4_2_kvonly_12m"),
         ("1/1", "vl_orig_1_1", "vl_orig_1_1_apc", False, "vl_orig_1_1_apc", "vl_orig_1_1"),
         ("4/1", "vl_lb_4_1_v8_hybrid", "vl_lb_4_1_v8_policy_iex", False, "vl_lb_4_1_v8_policy_iex", "vl_lb_4_1_24m"),
-        ("3/1", "vl_lb_3_1", "vl_lb_3_1_policy_iex", False, "vl_lb_3_1_policy_iex", "vl_lb_3_1_24m"),
     ]
     rows = _parse_rows(_extract_table_block(tex, "tab:inkling_pareto"))
-    data_rows = [r for r in rows if r[1] in ("4/4", "3/3", "4/3", "2/2", "4/2", "1/1", "4/1", "3/1")]
+    data_rows = [r for r in rows if r[0].startswith(("Original", "LoopBridge"))]
     v.eq("tab1_row_count", len(data_rows), len(t1_map))
     for row, (tag, k_tp1, k_bc, is_s100, k_t2, k_sse) in zip(data_rows, t1_map):
         gpqa = pct(tp1[k_tp1]["gpqa_diamond_high"]["score"])
@@ -248,18 +247,17 @@ def verify_table1_and_11(tex: str, v: Verifier) -> None:
         t2_lat = t2[k_t2]["mean_llm_s"]
         t2_spd = t2_lat_44 / t2_lat
 
-        v.eq(f"tab1:{tag}:gpqa", _floats(row[2])[0], r_hu(gpqa, 1))
-        v.eq(f"tab1:{tag}:gw", _floats(row[3])[0], r_hu(gw, 1))
-        v.eq(f"tab1:{tag}:mrcr", _floats(row[4])[0], r_hu(mrcr, 1))
-        avg_cell = _floats(row[5])
+        v.eq(f"tab1:{tag}:gpqa", _floats(row[1])[0], r_hu(gpqa, 1))
+        v.eq(f"tab1:{tag}:gw", _floats(row[2])[0], r_hu(gw, 1))
+        v.eq(f"tab1:{tag}:mrcr", _floats(row[3])[0], r_hu(mrcr, 1))
+        avg_cell = _floats(row[4])
         v.eq(f"tab1:{tag}:avg3", avg_cell[0], r_hu(avg3, 1))
         v.eq(f"tab1:{tag}:dec_spd", avg_cell[1], r_hu(spd_dec, 2))
-        v.eq(f"tab1:{tag}:bc_acc", _floats(row[6])[0], r_hu(bc_acc, 1))
-        v.eq(f"tab1:{tag}:bc_lat", _floats(row[7])[0], r_hu(bc_lat, 1))
-        v.eq(f"tab1:{tag}:bc_spd", _floats(row[8])[0], r_hu(bc_spd, 2))
-        v.eq(f"tab1:{tag}:t2_acc", _floats(row[9])[0], r_hu(t2_acc, 1))
-        t2_cell = _floats(row[10])
-        v.eq(f"tab1:{tag}:t2_lat", t2_cell[0], r_hu(t2_lat, 1))
+        bc_cell = _floats(row[5])
+        v.eq(f"tab1:{tag}:bc_acc", bc_cell[0], r_hu(bc_acc, 1))
+        v.eq(f"tab1:{tag}:bc_spd", bc_cell[1], r_hu(bc_spd, 2))
+        t2_cell = _floats(row[6])
+        v.eq(f"tab1:{tag}:t2_acc", t2_cell[0], r_hu(t2_acc, 1))
         v.eq(f"tab1:{tag}:t2_spd", t2_cell[1], r_hu(t2_spd, 2))
 
     # --- Table 11 ---
@@ -1017,8 +1015,8 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
 
 
 def verify_table3_mechanism(tex: str, v: Verifier) -> None:
-    """Verify every numeric cell in Main-Body Table 3 (tab:mechanism_ablation) against live JSONs."""
-    t3_rows = [r for r in _parse_rows(_extract_table_block(tex, "tab:mechanism_ablation")) if not r[0].startswith("Backbone")]
+    """Verify every numeric cell in Main-Body Table 5 (tab:mechanism_ablation, 6 cols) against live JSONs."""
+    t3_rows = [r for r in _parse_rows(_extract_table_block(tex, "tab:mechanism_ablation")) if not r[0].startswith("Variant")]
     ouro_nums = json.loads((REPO_ROOT / "ouro" / "results" / "paper_numbers.json").read_text())["main_table"]
     ruler_row = next(r for r in ouro_nums if r["bench"] == "RULER-16K")
     ea4 = json.loads((RES_DIR / "eval_official_exact_avg4.json").read_text())
@@ -1030,55 +1028,86 @@ def verify_table3_mechanism(tex: str, v: Verifier) -> None:
     def avg_b(src: dict, arm: str, keys: list[str]) -> float:
         return sum(pct(src[arm][k]["score"]) for k in keys) / len(keys)
 
-    ouro_map = [
-        ("Ouro-2.6B (11-task", "native 1/1"),
-        ("Ouro-2.6B (Tied Distilled", "distilled r80 1/1"),
-        ("Ouro-2.6B (Training-free", "training-free 4/1"),
-        ("Ouro-2.6B (Multi-", "aligned LoRA-only 4/1"),
-        ("Ouro-2.6B (Fixed-", "fixed-4 LoRA 4/1"),
-        ("Ouro-2.6B (LoopBridge", "aligned adapter 4/1"),
+    # Row order matches the 3 panels in tab:mechanism_ablation: Ouro (6), Mini (3), VarLoop (5) = 14 rows
+    ouro_cols = [
+        "native 1/1",
+        "distilled r80 1/1",
+        "training-free 4/1",
+        "aligned LoRA-only 4/1",
+        "fixed-4 LoRA 4/1",
+        "aligned adapter 4/1",
     ]
-    ink_map = [
-        ("Inkling-2-Mini (TF Anchored", ex1, "mini_tf_3_2_anchored", b5, b3),
-        ("Inkling-2-Mini (Tied Distilled", ea4, "mini_distilled_2_2_v3", b5, b3),
-        ("Inkling-2-Mini (LoopBridge", ea4, "mini_lb_3_2_24m", b5, b3),
-        ("VarLoop Original", ea4, "vl_native_2_2", b5, ["mrcr_8n_256k_512k"]),
-        ("VarLoop Tied KV-Only", ea4, "vl_kvonly_2_2_t4_12m", b5, ["mrcr_8n_256k_512k"]),
-        ("VarLoop Training-free Anchored", ea4, "vl_tf_4_2_anchored", b5, ["mrcr_8n_256k_512k"]),
-        ("VarLoop Training-free Tail", ea4, "vl_tf_4_2_tail", b5, ["mrcr_8n_256k_512k"]),
-        ("VarLoop LoopBridge KV-Only", ea4, "vl_lb_4_2_kvonly_12m", b5, ["mrcr_8n_256k_512k"]),
+    ink_specs = [
+        (ex1, "mini_tf_3_2_anchored", b5, b3),
+        (ea4, "mini_distilled_2_2_v3", b5, b3),
+        (ea4, "mini_lb_3_2_24m", b5, b3),
+        (ea4, "vl_native_2_2", b5, ["mrcr_8n_256k_512k"]),
+        (ea4, "vl_kvonly_2_2_t4_12m", b5, ["mrcr_8n_256k_512k"]),
+        (ea4, "vl_tf_4_2_anchored", b5, ["mrcr_8n_256k_512k"]),
+        (ea4, "vl_tf_4_2_tail", b5, ["mrcr_8n_256k_512k"]),
+        (ea4, "vl_lb_4_2_kvonly_12m", b5, ["mrcr_8n_256k_512k"]),
     ]
-    v.eq("tab3_row_count", len(t3_rows), len(ouro_map) + len(ink_map))
-    for prefix, col in ouro_map:
-        row = next(r for r in t3_rows if r[0].startswith(prefix))
+    v.eq("tab3_row_count", len(t3_rows), len(ouro_cols) + len(ink_specs))
+    for row, col in zip(t3_rows[:len(ouro_cols)], ouro_cols):
         exp_avg = sum(r[col] for r in ouro_nums) / len(ouro_nums)
         exp_rlr = ruler_row[col]
-        v.eq(f"tab3:{col}:avg", _floats(row[5])[0], r_hu(exp_avg, 1))
-        v.eq(f"tab3:{col}:ruler", _floats(row[6])[0], r_hu(exp_rlr, 1))
-    for prefix, src, ak, k_all, k_long in ink_map:
-        row = next(r for r in t3_rows if r[0].startswith(prefix))
-        v.eq(f"tab3:{ak}:overall", _floats(row[5])[0], r_hu(avg_b(src, ak, k_all), 1))
-        v.eq(f"tab3:{ak}:longctx", _floats(row[6])[0], r_hu(avg_b(src, ak, k_long), 1))
+        v.eq(f"tab3:{col}:avg", _floats(row[4])[0], r_hu(exp_avg, 1))
+        v.eq(f"tab3:{col}:ruler", _floats(row[5])[0], r_hu(exp_rlr, 1))
+    for row, (src, ak, k_all, k_long) in zip(t3_rows[len(ouro_cols):], ink_specs):
+        v.eq(f"tab3:{ak}:overall", _floats(row[4])[0], r_hu(avg_b(src, ak, k_all), 1))
+        v.eq(f"tab3:{ak}:longctx", _floats(row[5])[0], r_hu(avg_b(src, ak, k_long), 1))
 
 
 def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
-    """Verify every numeric cell across SWE-bench Verified Tables (tab:swe_main, tab:swe_buckets_common, tab:swe_ablations)."""
+    """Verify every numeric cell across SWE-bench Verified Tables (tab:swe_main, tab:swe_buckets_common, tab:swe_full, tab:swe_buckets_full, tab:swe_ablations)."""
     swe = json.loads((RES_DIR / "eval_swebench_verified.json").read_text())
 
-    # 1. Table tab:swe_main (8 Full-500 rows + 8 Blind-450 rows = 16 data rows)
-    t_main = _parse_rows(_extract_table_block(tex, "tab:swe_main"))
-    data_rows = [r for r in t_main if not r[0].startswith("Arm")]
     arm_order = [
         "orig_4_4", "orig_3_3", "orig_2_2", "orig_1_1",
         "distilled_1_1_35m", "lb_4_1_v8", "lb_4_1_agent_v10_s42", "lb_4_1_agent_v10_3seed",
     ]
-    v.eq("swe_main_row_count", len(data_rows), 16)
+    main_7_order = [
+        "orig_4_4", "orig_3_3", "orig_2_2", "orig_1_1",
+        "distilled_1_1_35m", "lb_4_1_v8", "lb_4_1_agent_v10_3seed",
+    ]
+
+    # 1a. Main-Body Table 1 tab:swe_main (7 rows x 7 cols, 1-decimal summary)
+    t_main_compact = _parse_rows(_extract_table_block(tex, "tab:swe_main"))
+    mc_rows = [r for r in t_main_compact if not r[0].startswith("Method")]
+    v.eq("swe_main_compact_row_count", len(mc_rows), 7)
+    for row, ak in zip(mc_rows, main_7_order):
+        ef = swe["full500"]["arms"][ak]
+        eb = swe["blind450"]["arms"][ak]
+        tag = f"swe_main_compact:{ak}"
+        f_nums = _floats(row[1])
+        v.eq(f"{tag}:f500", f_nums[0], r_hu(ef["resolved_pct"], 1))
+        if "resolved_sd" in ef:
+            v.eq(f"{tag}:f500_sd", f_nums[1], r_hu(ef["resolved_sd"], 1))
+        b_nums = _floats(row[2])
+        v.eq(f"{tag}:b450", b_nums[0], r_hu(eb["resolved_pct"], 1))
+        if "resolved_sd" in eb:
+            v.eq(f"{tag}:b450_sd", b_nums[1], r_hu(eb["resolved_sd"], 1))
+        lat_nums = _floats(row[3])
+        v.eq(f"{tag}:lat", lat_nums[0], r_hu(ef["mean_llm_s"], 1))
+        if "mean_llm_sd" in ef:
+            v.eq(f"{tag}:lat_sd", lat_nums[1], r_hu(ef["mean_llm_sd"], 1))
+        v.eq(f"{tag}:spd44", _floats(row[4])[0], ef["spd_vs_44"])
+        cps_nums = _floats(row[5])
+        v.eq(f"{tag}:cps", cps_nums[0], r_hu(ef["cost_per_solved_s"], 1))
+        if len(cps_nums) > 1:
+            v.eq(f"{tag}:dcps44", cps_nums[1], round(ef["delta_cost_vs_44_pct"]))
+        v.eq(f"{tag}:steps", _floats(row[6])[0], ef["mean_steps"])
+
+    # 1b. Appendix P Table tab:swe_full (8 Full-500 rows + 8 Blind-450 rows = 16 data rows, full 2-decimal audit)
+    t_main = _parse_rows(_extract_table_block(tex, "tab:swe_full"))
+    data_rows = [r for r in t_main if not r[0].startswith("Arm")]
+    v.eq("swe_full_row_count", len(data_rows), 16)
     for panel_idx, (panel_key, offset) in enumerate((("full500", 0), ("blind450", 8))):
         arms = swe[panel_key]["arms"]
         for i, ak in enumerate(arm_order):
             row = data_rows[offset + i]
             exp = arms[ak]
-            tag = f"swe_main:{panel_key}:{ak}"
+            tag = f"swe_full:{panel_key}:{ak}"
             res_nums = _floats(row[1])
             v.eq(f"{tag}:resolved", res_nums[0], exp["resolved_pct"])
             if "resolved_sd" in exp:
@@ -1124,12 +1153,33 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
             v.eq(f"{tag}:steps", st_nums[0], exp["mean_steps"])
             v.eq(f"{tag}:empty", st_nums[1], exp["empty_pct"])
 
-    # 2. Table tab:swe_buckets_common (8 rows)
-    t_bkt = _parse_rows(_extract_table_block(tex, "tab:swe_buckets_common"))
-    bkt_rows = [r for r in t_bkt if not r[0].startswith("Arm") and not r[0].startswith("(") and r[0] != ""]
-    v.eq("swe_bkt_row_count", len(bkt_rows), 8)
+    # 2a. Main-Body Table 2 tab:swe_buckets_common (7 rows x 7 cols, 1-decimal summary)
+    t_bkt_c = _parse_rows(_extract_table_block(tex, "tab:swe_buckets_common"))
+    bkt_c_rows = [r for r in t_bkt_c if not r[0].startswith("Method") and r[0] != ""]
+    v.eq("swe_bkt_compact_row_count", len(bkt_c_rows), 7)
     b_arms = swe["exogenous_buckets"]["arms"]
     c_arms = swe["common_239"]["arms"]
+    for row, ak in zip(bkt_c_rows, main_7_order):
+        eb = b_arms[ak]
+        lt_nums = _floats(row[1])
+        v.eq(f"swe_bkt_c:{ak}:lt128k", lt_nums[0], r_hu(eb["lt128k"], 1))
+        if "lt128k_sd" in eb:
+            v.eq(f"swe_bkt_c:{ak}:lt128k_sd", lt_nums[1], r_hu(eb["lt128k_sd"], 1))
+        ge_nums = _floats(row[2])
+        v.eq(f"swe_bkt_c:{ak}:ge128k", ge_nums[0], r_hu(eb["ge128k"], 1))
+        if "ge128k_sd" in eb:
+            v.eq(f"swe_bkt_c:{ak}:ge128k_sd", ge_nums[1], r_hu(eb["ge128k_sd"], 1))
+        c_key = "lb_4_1_agent_v10_s42" if ak == "lb_4_1_agent_v10_3seed" else ak
+        ec = c_arms[c_key]
+        v.eq(f"swe_c239_c:{ak}:gen_tok", float(row[3].replace(",", "").replace("$^\\dagger$", "").replace("^\\dagger", "").strip()), ec["gen_tok"])
+        v.eq(f"swe_c239_c:{ak}:steps", _floats(row[4])[0], ec["steps"])
+        v.eq(f"swe_c239_c:{ak}:tps", _floats(row[5])[0], ec["tps"])
+        v.eq(f"swe_c239_c:{ak}:llm_s", _floats(row[6])[0], r_hu(ec["llm_s"], 1))
+
+    # 2b. Appendix P Table tab:swe_buckets_full (8 rows x 10 cols, full 2-decimal audit)
+    t_bkt = _parse_rows(_extract_table_block(tex, "tab:swe_buckets_full"))
+    bkt_rows = [r for r in t_bkt if not r[0].startswith("Arm") and not r[0].startswith("(") and r[0] != ""]
+    v.eq("swe_bkt_full_row_count", len(bkt_rows), 8)
     b_keys = ("lt32k", "32_64k", "64_128k", "lt128k", "ge128k")
     for i, ak in enumerate(arm_order):
         row = bkt_rows[i]
