@@ -35,7 +35,6 @@ if str(REPO / "paper") not in sys.path:
 from fig_style import (  # noqa: E402
     DIST,
     GRID,
-    HALO,
     HALO_TIGHT,
     INK,
     MUTED,
@@ -271,15 +270,10 @@ def load_vllm_vl_timing() -> dict[str, dict[tuple[int, int, int], dict]]:
         "orig_5_5",
         "orig_4_4",
         "orig_3_3",
-        "tf_4_3_anchored",
         "lb_4_3_kvonly_12m",
         "orig_2_2",
-        "tf_4_2_anchored",
-        "tf_5_2_anchored",
         "lb_4_2_kvonly_12m",
-        "lb_3_2_v2_48m",
         "orig_1_1",
-        "lb_3_1_24m",
         "lb_4_1_24m",
     ]
     out = {}
@@ -745,7 +739,7 @@ def make_multiturn_agentic_fig() -> None:
     ax2.plot([p[0][0] for p in tau_iex], [p[0][1] for p in tau_iex], "-", color=OURS, lw=1.85, zorder=4)
     ax2.scatter([p[0][0] for p in tau_iex], [p[0][1] for p in tau_iex], marker="s", s=34, color=OURS, edgecolor="white", lw=0.55, zorder=5)
 
-    (tx22, ty22, _), (tx42, ty42, _) = tau_pt("vl_orig_2_2_apc"), tau_pt("vl_lb_4_2_kv_policy_iex")
+    (_tx22, ty22, _), (tx42, ty42, _) = tau_pt("vl_orig_2_2_apc"), tau_pt("vl_lb_4_2_kv_policy_iex")
     (tx11, ty11, _), (tx41, ty41, _) = tau_pt("vl_orig_1_1_apc"), tau_pt("vl_lb_4_1_v8_policy_iex")
     (tx43, ty43, _) = tau_pt("vl_lb_4_3_kv_policy_iex")
     # Clean single arrow on the large 1/1 -> 4/1 jump (avoids cluttering the near-vertical 4/2 -> 4/1 drop)
@@ -1016,7 +1010,7 @@ def make_hardware_pareto_fig() -> None:
         return
     raw = _load_json(hw_path)
     hw_d = raw["step2a_hw_pareto"]
-    h100 = raw["step2b_h100_80g"]
+    cap80g = raw["step2b_h100_80g"]
     tau22_pct = _load_json(RES / "eval_tau2_bench_qwen235b_avg4.json")["arms"]["vl_orig_2_2_apc"]["avg4_pass_all_pct"]
     mrcr22_256k = _load_json(RES / "eval_mrcr_capacity_decay.json")["arms"]["vl_orig_2_2"]["mrcr_8n_128k_256k"]["score_pct"]
 
@@ -1118,7 +1112,7 @@ def make_hardware_pareto_fig() -> None:
     ax2.annotate("B=1", (ux41_64[0], gy41_64[0]), xytext=(6, 0), textcoords="offset points", fontsize=6.0, color=OURS_DARK, ha="left", va="center")
     ax2.annotate("B=1", (ux44_64[0], gy44_64[0]), xytext=(6, -2.5), textcoords="offset points", fontsize=6.0, color=MUTED, ha="left", va="center")
 
-    va = h100["vram_audit"]
+    va = cap80g["vram_audit"]
     badge = (
         f"≤80 GiB GPU VRAM:\n"
         f"• 1-turn 4/2: {va['lb_4_2_st_80g']['nvidia_smi_startup_gib']:.1f} GiB (128K)\n"
@@ -1330,7 +1324,7 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
     om24, lm24, hm24, *_, pm24 = paired_boot_clustered(evals_avg4, "vl_lb_4_2_onpolicy_24m", "vl_distilled_2_2_t4_12m", ["mrcr_8n_256k_512k"])
     print(f"  [MRCR] vl_lb_4_2_onpolicy_24m vs vl_dist_2_2    : {om24:+6.2f} 95%[{lm24:+6.2f},{hm24:+6.2f}] p={pm24:.4f}")
 
-    # Multi-turn, agentic & official alignment summaries (Appendices H & O)
+    # Multi-turn, agentic & official alignment summaries (Appendices N & O)
     for fn, title in [
         ("eval_official_align_topp1.json", "THINKING MACHINES UNCAPPED top_p=1.0 ALIGNMENT"),
         ("eval_browsecomp_plus_v2_avg2.json", "BROWSECOMP-PLUS v2 AVG@2"),

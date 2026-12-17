@@ -11,6 +11,7 @@ usage: batch_requests.py MODEL_DIR COND CKPT|- SAMPLES_DIR N B OUT.jsonl
 Output: one line per request as time_requests.py (prefill_s: its batch-1 prefill; decode_s: admission to finish minus
 prefill_s; total_s: admission to finish) and OUT with .summary.json: wall time of serving all N requests.
 """
+from collections import deque
 import glob
 import hashlib
 import json
@@ -19,6 +20,8 @@ from pathlib import Path
 import re
 import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import torch
 from transformers import AutoTokenizer
@@ -39,15 +42,20 @@ for f in glob.glob(os.path.join(samples_dir, "*", "samples_*.jsonl")):
     newest[task] = max(newest.get(task, (stamp, f)), (stamp, f))
 requests = {}
 for task, (_, f) in newest.items():
-    for r in map(json.loads, open(f)):
-        requests.setdefault(f"{task}/{r['doc_id']}", r)
+    with open(f) as fh:
+        for r in map(json.loads, fh):
+            requests.setdefault(f"{task}/{r['doc_id']}", r)
 key = lambda i: hashlib.md5(i.encode()).hexdigest()
 START = int(os.environ.get("OURO_TIME_START", 0))   # a further block of requests: the next n after the first START
 chosen = sorted(requests, key=key)[START:START + n]
 
 tok = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
 gen_cfg = Path(model_dir) / "generation_config.json"
-eos = json.load(open(gen_cfg)).get("eos_token_id") if gen_cfg.exists() else None
+if gen_cfg.exists():
+    with open(gen_cfg) as fh:
+        eos = json.load(fh).get("eos_token_id")
+else:
+    eos = None
 stop_ids = {e for e in (eos if isinstance(eos, list) else [eos]) + [tok.eos_token_id] if e is not None}
 if not (re.fullmatch(r"(?:native\d+st|[DEH]\d+st|a(?:\d+x\d+|\d\d)pm)", cond)):
     raise ValueError(f"batch_requests.py requires a static/folded condition (native<d>st, D/E/H<d>st, or a<m>x<n>pm), got {cond!r}")
@@ -149,7 +157,7 @@ def serve(order, slots, record, cap=None):
     states = [prompt(requests[i]) for i in order]
     size = max(len(ids) + max_new for ids, _, max_new in states) + 1
     CACHE = SlotCache(loops * cfg.num_hidden_layers, slots, size)
-    pending = list(zip(order, states))
+    pending = deque(zip(order, states))
     active = [None] * slots
 
     def advance(st, nxt):   # time_requests.answer's stop rules; True when the request is done
@@ -172,7 +180,7 @@ def serve(order, slots, record, cap=None):
     while pending or any(a is not None for a in active):
         for r in range(slots):
             while active[r] is None and pending:
-                i, (ids, until, max_new) = pending.pop(0)
+                i, (ids, until, max_new) = pending.popleft()
                 st = dict(id=i, ids=ids, until=until, max_new=min(max_new, cap or max_new), out=[], stop="length",
                           admit=time.perf_counter())
                 logits, c = runner.prefill(torch.tensor([ids], device="cuda"))
@@ -220,12 +228,13 @@ if __name__ == "__main__":
 
     torch.cuda.reset_peak_memory_stats()
     wall = serve(chosen, B, record)
+    rank = {cid: i for i, cid in enumerate(chosen)}
     with open(out, "w") as f:
-        for row in sorted(rows, key=lambda x: chosen.index(x["id"])):
+        for row in sorted(rows, key=lambda x: rank[x["id"]]):
             f.write(json.dumps(row) + "\n")
     summary = dict(cond=cond, batch=B, n=len(rows), wall_s=round(wall, 3),
                    prefill_s=round(sum(x["prefill_s"] for x in rows), 3),
                    new_tokens=sum(x["new_tokens"] for x in rows),
                    peak_gib=round(torch.cuda.max_memory_allocated() / 2**30, 1))
-    Path(str(out)[:-len(".jsonl")] + ".summary.json").write_text(json.dumps(summary) + "\n")
+    out.with_suffix(".summary.json").write_text(json.dumps(summary) + "\n")
     print(json.dumps(summary))

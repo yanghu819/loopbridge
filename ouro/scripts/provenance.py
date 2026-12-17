@@ -2,7 +2,7 @@
 configuration, software versions, times, checkpoint hash and training record, plus a cleaned log and the model's
 outputs. Run on each evaluation box (where the runs live); paper_numbers.py must sit next to this file.
 
-    python provenance.py RUNS_DIR OUT_DIR
+    python ouro/scripts/provenance.py RUNS_DIR OUT_DIR
 
 OUT_DIR/runs/<run>.json            command(s), config, versions, times, checkpoint sha256, item count, output sha256
 OUT_DIR/logs/<run>.log             evaluation log without progress bars
@@ -50,7 +50,8 @@ def sha256(path):
 def clean_log(src, dst):
     if not os.path.exists(src):
         return False
-    lines = [l for l in open(src, errors="replace") if not BAR.search(l)]
+    with open(src, errors="replace") as fh:
+        lines = [l for l in fh if not BAR.search(l)]
     dst.write_text(scrub("".join(lines[-400:])))
     return True
 
@@ -60,7 +61,8 @@ def commands(runs, run):
     pat = re.compile(rf"(?<![\w-]){re.escape(run)}(?![\w-])")
     out = []
     for f in sorted(set(glob.glob(f"{runs}/*_q.txt.log")) | set(glob.glob(f"{runs}/jobs*.log"))):
-        out += [f"{Path(f).name}: {l.strip()}" for l in open(f, errors="replace") if pat.search(l)]
+        with open(f, errors="replace") as fh:
+            out += [f"{Path(f).name}: {l.strip()}" for l in fh if pat.search(l)]
     return out
 
 
@@ -89,7 +91,8 @@ def lm_record(runs, run, out):
     rec = dict(run=run, kind="lm-evaluation-harness")
     res = sorted(glob.glob(f"{runs}/lmeval/out/{run}/*/results_*.json"))
     if res:
-        d = json.load(open(res[-1]))
+        with open(res[-1]) as fh:
+            d = json.load(fh)
         cfg = d.get("config", {})
         rec.update(model_args=cfg.get("model_args"), limit=cfg.get("limit"), n_shot=d.get("n-shot"),
                    n_samples=d.get("n-samples"), task_versions=d.get("versions"), task_hashes=d.get("task_hashes"),
@@ -97,7 +100,10 @@ def lm_record(runs, run, out):
                    start=datetime.fromtimestamp(d["date"], timezone.utc).isoformat() if d.get("date") else None,
                    seconds=d.get("total_evaluation_time_seconds"), results=d.get("results"))
     samples = sorted(glob.glob(f"{runs}/lmeval/out/{run}/*/samples_*.jsonl"))
-    rec["samples"] = [dict(file=Path(s).name, sha256=sha256(s), items=sum(1 for _ in open(s))) for s in samples]
+    rec["samples"] = []
+    for s in samples:
+        with open(s) as fh:
+            rec["samples"].append(dict(file=Path(s).name, sha256=sha256(s), items=sum(1 for _ in fh)))
     for side in glob.glob(f"{runs}/lmeval/out/{run}/evalplus_*.jsonl"):
         rec.setdefault("evalplus", []).append(dict(file=Path(side).name, sha256=sha256(side)))
     rec["log"] = clean_log(f"{runs}/lmeval/logs/{run}.log", out / "logs" / f"{run}.log")
@@ -106,34 +112,41 @@ def lm_record(runs, run, out):
         with gzip.open(out / "outputs" / f"{run}.jsonl.gz", "wt") as g:
             for s in gen:
                 task = Path(s).name.split("samples_")[1].rsplit("_", 1)[0]
-                for line in open(s):
-                    r = json.loads(line)
-                    arg = r.get("arguments", {}).get("gen_args_0", {}).get("arg_0", "")
-                    g.write(json.dumps(dict(task=task, doc_id=r["doc_id"], filter=r.get("filter"),
-                                            prompt_tail=arg[-300:] if isinstance(arg, str) else None,
-                                            output=r["resps"][0][0], target=r.get("target"),
-                                            **{k: v for k, v in r.items() if k in ("exact_match", "acc", "math_verify",
-                                                                                     "prompt_level_strict_acc")}))
-                            + "\n")
+                with open(s) as fh:
+                    for line in fh:
+                        r = json.loads(line)
+                        arg = r.get("arguments", {}).get("gen_args_0", {}).get("arg_0", "")
+                        g.write(json.dumps(dict(task=task, doc_id=r["doc_id"], filter=r.get("filter"),
+                                                prompt_tail=arg[-300:] if isinstance(arg, str) else None,
+                                                output=r["resps"][0][0], target=r.get("target"),
+                                                **{k: v for k, v in r.items() if k in ("exact_match", "acc", "math_verify",
+                                                                                         "prompt_level_strict_acc")}))
+                                + "\n")
     return rec
 
 
 def bench_record(runs, run, out):
     rec = dict(run=run, kind="evaluate_bench (RULER / HELMET / BBH / MMLU-Pro scripts)")
     files = sorted(glob.glob(f"{runs}/bench/{run}/s*/*.jsonl"))
-    rec["outputs"] = [dict(file=str(Path(f).relative_to(f"{runs}/bench")), sha256=sha256(f), items=sum(1 for _ in open(f)))
-                      for f in files]
+    rec["outputs"] = []
+    for f in files:
+        with open(f) as fh:
+            rec["outputs"].append(dict(file=str(Path(f).relative_to(f"{runs}/bench")), sha256=sha256(f),
+                                       items=sum(1 for _ in fh)))
     logs = sorted(glob.glob(f"{runs}/bench/{run}/s*.log"))
     if logs:
-        text = "".join(f"== {Path(l).name}\n" + "".join(x for x in open(l, errors="replace") if not BAR.search(x))[-20000:]
-                       for l in logs)
-        (out / "logs" / f"{run}.log").write_text(scrub(text))
+        parts = []
+        for l in logs:
+            with open(l, errors="replace") as fh:
+                parts.append(f"== {Path(l).name}\n" + "".join(x for x in fh if not BAR.search(x))[-20000:])
+        (out / "logs" / f"{run}.log").write_text(scrub("".join(parts)))
         rec["log"] = True
     if files:
         with gzip.open(out / "outputs" / f"{run}.jsonl.gz", "wt") as g:
             for f in files:
-                for line in open(f):
-                    g.write(line)
+                with open(f) as fh:
+                    for line in fh:
+                        g.write(line)
     return rec
 
 

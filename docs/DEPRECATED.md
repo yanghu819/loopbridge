@@ -11,7 +11,7 @@ tested training/evaluation codepaths that produced the paper's checkpoints):
 
 | What | Why it is deprecated | Where |
 |---|---|---|
-| arms `A`, `B`, `C` (per-cell adapters), `U`, `W` (earlier universal adapters), `T`/`Q` (two-source map), `J`/`K` (shallower prefill models) | superseded by LoopBridge (`arm a`, aligned caches) and its one-cache variant (`arm S`) | `ouro/adapter_model.py`, `ouro/batched.py`, `ouro/train_batched.py` |
+| arms `A`, `B`, `C` (per-cell adapters), `U`, `W` (earlier universal adapters), `T`/`Q` (two-source map), `J`/`K` (shallower prefill models), `F`/`G`/`I`/`L`/`X`/`N`/`Z`/`Y` (early diagnostic/auxiliary arms) | superseded by LoopBridge (`arm a`, aligned caches) and its one-cache variant (`arm S`) | `ouro/adapter_model.py`, `ouro/batched.py`, `ouro/train_batched.py` |
 
 **Active paper arms:** `a` (LoopBridge with aligned caches, the main method), `S` (one-cache LoopBridge, the
 memory-saving variant in Table 20a / Appendix L and the 8K microbenchmark in Appendix K), `V` (unrestricted pre-RoPE key-map control, Appendix L via
@@ -27,7 +27,7 @@ shared answer KV (`O`/`P`) and a gated first-loop branch (`M`) also remain in `o
 - **Stopped / superseded scripts:** refresh decoding (`refresh_model.py`, arm `R`), early standalone evaluators
   (`evaluate_gsm8k.py`, `evaluate_prefix_suffix.py`), speculative decoding check (`spec_agree.py`, `spec_agree.sh`, plus leftover empty `spec-*.log`),
   1.4B batched timing (`time_batch14.sh`), superseded Ouro launchers (`bench2.sh`, `launch_t26d.sh`, `eval_t26d.sh`, `mbpp3_q.sh`, `after_timing.sh`, `controls_first_chain.sh`, `distill_fullsets.sh`), `ouro/runs_scripts/deprecated/` (`a1_fill.sh`, `make_bib.py`),
-  `rescore_mbpp_plus.py`, dead `paper_figs.py` plotters (`fig2`, `fig_time`, `fig_sametime`), orphaned `ouro/results/lev/Lev-2.6B-read{0,2,4}/` & `throughput-long/native{2,4}sc-1024.json`, and 617 unreferenced per-item/timing files in `ouro/results/items/`.
+  `rescore_mbpp_plus.py`, dead `paper_figs.py` plotters (`fig2`, `fig_time`, `fig_sametime`), orphaned `ouro/lmeval_tasks/` templates (`mbpp_plus_3shot_local.yaml`, `gpqa_main_n_shot_local.yaml`), orphaned `ouro/results/lev/Lev-2.6B-read{0,2,4}/` & `throughput-long/native{2,4}sc-1024.json`, and 617 unreferenced per-item/timing files in `ouro/results/items/`.
 - **Stopped / superseded 26.4B MoE (`inkling/`) prototypes:** early PyTorch eager evaluator/timer/sampler
   (`eval_inkling.py`, `bench_timing.py`, `run_eval_node.sh`, `sample_onpolicy.py`, `summarize.py`), early v1/v2 data and
   sub-64K eval builders (`prepare_data.py`, `prepare_data_v2.py`, `prepare_frontier_eval.py`, `prepare_official_sec5.py`),

@@ -32,8 +32,8 @@ def main():
     parser.add_argument("--raw", type=Path, required=True)
     parser.add_argument("--base-data", type=Path, required=True, help="directory with fineweb_train.bin and manifest.json")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--tokens", type=int, default=40_000_000)
-    parser.add_argument("--fractions", type=float, nargs=4, default=[0.3, 0.3, 0.1, 0.3],
+    parser.add_argument("--tokens", type=int, default=48_000_000)
+    parser.add_argument("--fractions", type=float, nargs=4, default=[0.45, 0.4, 0.05, 0.1],
                         help="openthoughts tulu longalpaca fineweb, by KL tokens")
     parser.add_argument("--max-target", type=int, default=1024)
     parser.add_argument("--max-prompt", type=int, default=7680)

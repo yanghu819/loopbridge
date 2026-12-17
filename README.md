@@ -147,7 +147,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
 ## Quick Start
 
 ```bash
-# 1. Clone (full repo with per-item scores & logs; or sparse code-only clone < 6 MB below)
+# 1. Clone (full repo with per-item scores & logs; or sparse code-only clone ~8.5 MB below)
 git clone https://github.com/yanghu819/loopbridge && cd loopbridge
 
 # 2. Verify every printed table cell & provenance hash on CPU (~30s -> 0 discrepancies)
@@ -166,20 +166,20 @@ python -m inkling.vllm_loopbridge serve --model /path/to/TML-d24-varloop-researc
 ```
 
 <details>
-<summary><b>ModelScope mirror, lightweight clone (&lt; 6 MB) &amp; reproduction guides</b></summary>
+<summary><b>ModelScope mirror, lightweight clone (~8.5 MB) &amp; reproduction guides</b></summary>
 
 ```bash
 # ModelScope mirror (Mainland China):
 modelscope download --model torushy/LoopBridge --local_dir ./checkpoints
 modelscope download --dataset torushy/LoopBridge-Data --local_dir ./loopbridge-data
 
-# Code-only lightweight clone (< 6 MB):
+# Code-only lightweight clone (~8.5 MB):
 git clone --filter=blob:none --no-checkout https://github.com/yanghu819/loopbridge
 cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' '!inkling/results' && git checkout main
 ```
 
-- **[`REPRODUCE.md`](REPRODUCE.md)** — Exact script-to-table/figure map, GPU training launchers, and vLLM evaluation commands.
-- **[`docs/ARCHIVE.md`](docs/ARCHIVE.md)** — Full manifest of the 24 live checkpoints, 9 datasets (plus queued SWE Stage-2 artifacts), and SHA256 provenance records.
+- **[`REPRODUCE.md`](REPRODUCE.md)** — Exact script-to-table/figure map, full list of the 24 live checkpoint paths, GPU training launchers, and vLLM evaluation commands.
+- **[`docs/ARCHIVE.md`](docs/ARCHIVE.md)** — Cold-archive overview and download pointers (exact SHA256 hashes and manifests live in [`inkling/results/provenance.json`](inkling/results/provenance.json) and `SHA256SUMS.txt` on Hugging Face / ModelScope).
 
 </details>
 

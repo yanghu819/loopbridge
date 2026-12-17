@@ -1,6 +1,6 @@
 """Decode throughput vs batch size on one idle GPU, up to the largest batch that fits.
 
-Conditions: native1/2/4 (per-loop banks) or a checkpoint (E/F/D/G arms). Real RULER-16K prompt
+Conditions: native1..4, native<d>st/sc (per-loop banks), or a checkpoint (`D/E/H<d>st`, `a<p>x<d>pm`, `S/O/a<p><d>sb`, `<arm><p><d>`). Real RULER-16K prompt
 tokens truncated to each context; batch rows are copies of real prompts. Decode replays --steps
 greedy steps; reports prefill seconds, decode ms/step, decoded tokens/s, decode-phase KV GiB and peak
 memory. A batch that runs out of memory is recorded as "oom" and larger batches are skipped.
@@ -46,9 +46,9 @@ def make(condition, model_path, checkpoint, merge=False):
             runner.system.prefill_steps, runner.system.decode_steps = p, d
             return runner
         raise ValueError(f"Unsupported checkpoint timing condition: {condition!r}")
-    if condition.endswith("sc"):  # native<d>sc: preallocated contiguous per-loop cache, one SDPA call (strongest native)
+    if condition.startswith("native") and condition.endswith("sc"):  # native<d>sc: preallocated contiguous per-loop cache, one SDPA call (strongest native)
         return NativeContiguousRunner(load_model(model_path), int(condition[6:-2]))
-    if condition.endswith("st"):  # native<d>st: native model, static per-loop prompt banks + the fused decode attention
+    if condition.startswith("native") and condition.endswith("st"):  # native<d>st: native model, static per-loop prompt banks + the fused decode attention
         return NativeStaticRunner(load_model(model_path), int(condition[6:-2]))
     runner = OuroRunner(load_model(model_path), "p1-d1")
     loops = {"native1": 1, "native2": 2, "native3": 3, "native4": 4}[condition]
@@ -97,13 +97,19 @@ def main():
                             banks = [b for b in ("key_cache", "value_cache", "prompt_keys", "prompt_values", "hist_k", "hist_v") if hasattr(c, b)]
                             if merged is None:
                                 merged = c
+
+                                def _alloc_row0(t):
+                                    if t is None:
+                                        return None
+                                    out = t.new_empty((batch, *t.shape[1:]))
+                                    out[0:1].copy_(t)
+                                    return out
+
                                 for bank in banks:
-                                    setattr(merged, bank, [None if t is None else t.new_empty((batch, *t.shape[1:])).index_copy_(0, torch.tensor([0], device=t.device), t)
-                                                           for t in c.__dict__[bank]])
+                                    setattr(merged, bank, [_alloc_row0(t) for t in c.__dict__[bank]])
                                 if getattr(c, "shallow", None) is not None:
                                     merged.shallow = tuple(
-                                        [None if t is None else t.new_empty((batch, *t.shape[1:])).index_copy_(0, torch.tensor([0], device=t.device), t)
-                                         for t in side]
+                                        [_alloc_row0(t) for t in side]
                                         for side in c.shallow
                                     )
                             else:

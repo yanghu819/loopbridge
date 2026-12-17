@@ -1,11 +1,12 @@
 #!/bin/bash
-# time_math0.sh GPU...: re-time the MATH-500 requests with the zero-shot prompt that Table 1 uses (the earlier timing
+# time_math0.sh GPU...: re-time the MATH-500 requests with the zero-shot prompt that Table 4 uses (the earlier timing
 # replayed the 4-shot Minerva prompt). Same 100 problems (chosen by a hash of the item id), same conditions, same
 # protocol as time_sweep.sh / time_controls.sh (batch 1: two passes, the second in the opposite order) and
 # time_batch.sh (batch 8 and 32: three passes). Prompts: runs/e2e/prompts/X26-a41-math0shot (copy of the lm-eval run).
 # Output: runs/e2e/{clean,clean3}-<name>-math0shot.jsonl and {batch,batchb,batchc}<B>-<name>-math0shot.jsonl.
 # Run on an otherwise idle box, one job per GPU.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/tmath0_q.txt; mkdir -p $R/e2e; cd $R; P=$R/e2e/prompts/X26-a41-math0shot
 A=$R/X26-a-universal/checkpoint-48m.pt; F=$R/X26-a-fixed4-lora/checkpoint-48m.pt
 E=$R/X26-E48f-p1d1/checkpoint-48m.pt; D=$R/X26-D48f-p2d2/checkpoint-48m.pt
@@ -33,4 +34,4 @@ passb() {  # PASS B
 { pass1 clean; pass1 clean3 | tac
   for p in batch batchb batchc; do for b in 32 8; do passb $p $b; done; done
 } | flock $Q.lock sh -c "cat >> $Q"
-for g in "$@"; do env -u OURO_LORA_RANK setsid nohup ./grid_worker.sh $g $Q 1 > /dev/null 2>&1 < /dev/null & done
+for g in "$@"; do env -u OURO_LORA_RANK setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 1 > /dev/null 2>&1 < /dev/null & done

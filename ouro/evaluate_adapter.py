@@ -21,14 +21,13 @@ import torch
 from transformers import AutoTokenizer
 
 from ouro.evaluate import continuation, generate, rows, save
-from ouro.model import MODEL_ID, MODEL_REVISION, OuroRunner, Variant, cache_bytes, load_model
+from ouro.model import MODEL_REVISION, OuroRunner, Variant, cache_bytes, load_model
 
 
-DATASETS = ("pg19", "gsm8k", "ruler-4096", "ruler-8192", "qasper")
+DATASETS = ("pg19", "ruler-4096", "ruler-8192", "qasper")
 FULL_DATASETS = ("full-ruler-4096", "full-ruler-8192", "full-ruler-16384", "longbench-qasper", "longbench-hotpotqa", "longbench-2wikimqa")
 DATASETS += FULL_DATASETS
-CONDITIONS = ("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "native1", "native2", "native3", "native4", "zero41", "zero42", "zero43", "zero44")
-COUNTS = dict(pg19=32, gsm8k=1319, **{"ruler-4096": 128, "ruler-8192": 128}, qasper=64)
+COUNTS = dict(pg19=32, **{"ruler-4096": 128, "ruler-8192": 128}, qasper=64)
 
 COUNTS.update({name: 6500 if "ruler" in name else 200 for name in FULL_DATASETS})
 
@@ -206,8 +205,6 @@ def quality(args, runner, tokenizer, destination):
                 if dataset == "pg19":
                     result = continuation(runner, row)
                     result["source_id"] = row["source_id"]
-                elif dataset == "gsm8k":
-                    raise NotImplementedError("Use lm-evaluation-harness via ouro/run_lmeval.py for GSM8K.")
                 else:
                     result = generate(runner, tokenizer, row)
                 result["seconds"] = time.perf_counter() - started
@@ -288,18 +285,18 @@ def main():
     parser.add_argument("--model-path", required=True)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--full-data", type=Path)
-    parser.add_argument("--gsm-data", type=Path, default=Path(os.environ.get("OURO_DATA_DIR", "/dev/shm/big-small-ouro")) / "gsm8k")
+    parser.add_argument("--gsm-data", type=Path, default=Path(os.environ.get("OURO_DATA_DIR") or os.environ.get("M", "/dev/shm/big-small-ouro")) / "gsm8k")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--condition", required=True)
     parser.add_argument("--checkpoint", type=Path)
-    parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=[d for d in DATASETS[:5] if d != "gsm8k"])
+    parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS[:4]))
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--timing", action="store_true", help="Only controlled timing, after quality evaluation; use same physical GPU for all conditions")
     parser.add_argument("--resume", action="store_true", help="Reuse the shard directory and skip rows already written there")
     parser.add_argument("--skip-dirs", nargs="*", default=[], help="Shard directory globs whose finished rows this run skips")
     args = parser.parse_args()
-    if not args.condition.startswith(("native", "raw", "ali", "zero", "p")) and args.checkpoint is None:
+    if not args.condition.startswith(("native", "raw", "ali", "zero")) and args.checkpoint is None:
         parser.error(f"Adapter condition {args.condition!r} requires --checkpoint")
     if not 0 <= args.shard_index < args.num_shards:
         parser.error("Require 0 <= shard-index < num-shards")
@@ -312,7 +309,7 @@ def main():
     save(destination / "config.json", dict(
         condition=args.condition, checkpoint=str(args.checkpoint) if args.checkpoint else None,
         checkpoint_metadata=getattr(runner, "checkpoint_metadata", None),
-        started_at_utc=now(), model_id=MODEL_ID, model_revision=MODEL_REVISION,
+        started_at_utc=now(), model_id=Path(args.model_path).name, model_revision=MODEL_REVISION,
         model_path=args.model_path, seed=31847, training=False,
         prefill_loops=runner.variant.prefill_steps, decode_loops=runner.variant.decode_steps,
         cache_mode=runner.variant.cache_mode, batch_size=1 if not args.timing else [1, 16],
@@ -321,9 +318,9 @@ def main():
         dtype="bfloat16", attention="torch SDPA", graph=False,
         torch_version=torch.__version__, transformers_version=__import__("transformers").__version__,
         gpu=torch.cuda.get_device_name(), gpu_device_index=torch.cuda.current_device(),
-        gpu_visible_devices=__import__("os").environ.get("CUDA_VISIBLE_DEVICES"),
+        gpu_visible_devices=os.environ.get("CUDA_VISIBLE_DEVICES"),
         first_token="Final prefill-loop logits; A/B/C adapter affects remaining tokens, D LoRA also affects prefill.",
-        pg19="Original32 documents,1536 prefix+512 targets; report full512 and last511 separately.",
+        pg19="Original 32 documents, 2048 prefix + 256 targets.",
         data_scope="Original fixed subsets and/or explicitly selected full RULER13x500 at4K/8K/16K and LongBench200 per task; see datasets and data manifest.",
         full_data=str(args.full_data) if args.full_data else None,
         raw_data_policy="No source prompts, documents, answers or token arrays saved here; model text, IDs and scores only.",

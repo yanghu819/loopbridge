@@ -9,7 +9,7 @@ try:
 except ImportError:
     T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks/gpqa")
 O = Path(__file__).resolve().parents[1] / "lmeval_tasks"
-for kind, subset in (("cot_n_shot", "diamond"), ("n_shot", "main"), ("n_shot", "diamond")):
+for kind, subset in (("n_shot", "diamond"),):
     out = O / f"gpqa_{kind}_local"; out.mkdir(parents=True, exist_ok=True)
     shutil.copy(T / kind / "utils.py", out / "utils.py")
     base = (T / kind / f"_gpqa_{kind}_yaml").read_text()

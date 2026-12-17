@@ -18,8 +18,8 @@ Audit-v2 fixes applied after independent adversarial audit:
      (up to 2x) instead of appending unclosed `<|content_thinking|>` into `prompt_ids`.
   4. User simulator hardened (`max_tokens=4096`, retries truncated thinking instead of silent `###STOP###`,
      tracks `user_truncated_steps`, only appends EOS on `reason == "eos"`).
-  5. NL-assertion judge retries unparseable JSON and logs `nl_judge_parse_ok` (never silently
-     passes via empty `{"results": []}` -> `all([]) == True`).
+  5. NL-assertion judge retries unparseable JSON and fails closed with `met=False` / `judge_json_parse_error`
+     (never silently passes via empty `{"results": []}` -> `all([]) == True`).
   6. Untrusted tool/user payloads sanitized against literal Inkling special-token injection;
      compact auditable `trajectory` saved per episode.
   7. Supports both external frontier OpenAI-compatible user simulators & NL judges
@@ -257,7 +257,7 @@ def _install_local_nl_judge(
             content = (m.content or "") if hasattr(m, "content") else str(m)
             chat_msgs.append({"role": role, "content": _sanitize_special(content) if user_backend == "inkling" else content})
         if user_backend == "openai":
-            for attempt, (temp, sd) in enumerate(((0.0, 42), (0.3, 137))):
+            for _attempt, (temp, sd) in enumerate(((0.0, 42), (0.3, 137))):
                 vis, _, _, _ = _post_chat_completion(
                     base_url=user_url,
                     model=user_model,
@@ -279,7 +279,7 @@ def _install_local_nl_judge(
                 add_generation_prompt=True,
             )
             prompt_ids = user_tokenizer.encode(prompt_str, add_special_tokens=False)
-            for attempt, (temp, sd) in enumerate(((0.0, 42), (0.3, 137))):
+            for _attempt, (temp, sd) in enumerate(((0.0, 42), (0.3, 137))):
                 raw_txt, *_ = _post_completion(
                     base_url=user_url,
                     model=user_model,
@@ -461,7 +461,8 @@ def _make_agent_and_user_classes():
                         if not raw_th.endswith("<|end_message|>"):
                             raw_th = raw_th + "<|end_message|>"
                         th_ids = self.tokenizer.encode(raw_th, add_special_tokens=False)
-                        rem_max = max(256, eff_max - g_th)
+                        ctx_rem = max(1, self.max_context_tokens - len(self.prompt_ids) - len(th_ids) - 32)
+                        rem_max = min(max(256, eff_max - g_th), ctx_rem)
                         raw_act, _, g_act, r_act, w_act = _post_completion(
                             base_url=self.act_url,
                             model=self.model_name,

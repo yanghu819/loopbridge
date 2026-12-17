@@ -4,6 +4,7 @@
 # Queues one line per run (train, then read LevBench development rows) and starts one grid_worker.sh per GPU; a worker
 # only takes a job when its GPU is completely free (Lev training needs a dedicated high-VRAM GPU).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LEV_SCRIPTS="${LEV_SCRIPTS:-${REPO_ROOT}/ouro/lev}"
 LEV_WORK="${LEV_WORK:-/dev/shm/levwork}"
 M="${M:-/dev/shm/big-small-ouro}"
@@ -22,4 +23,4 @@ job() {  # model base revision name m seed
     job Lev-3B Nanbeige/Nanbeige4.2-3B-Base $R3 rd1-3B-s$s 1 $s
   done
 } | flock $Q.lock sh -c "cat >> $Q"
-for g in 0 1 2 3 4 5 6 7; do setsid nohup ./grid_worker.sh $g $Q 1 > /dev/null 2>&1 < /dev/null & done
+for g in 0 1 2 3 4 5 6 7; do setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 1 > /dev/null 2>&1 < /dev/null & done

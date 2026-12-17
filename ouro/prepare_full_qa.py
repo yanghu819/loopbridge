@@ -207,6 +207,8 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(args.model_path, trust_remote_code=True, local_files_only=True)
     args.output.mkdir(parents=True, exist_ok=True)
     archive = args.original_data / "raw/longbench-data.zip"
+    if not archive.exists():
+        download(f"https://huggingface.co/datasets/THUDM/LongBench/resolve/{LONGBENCH_DATA_REVISION}/data.zip", archive)
     marker = args.output / "longbench-manifest.json"
     if marker.exists():
         manifest = json.loads(marker.read_text())

@@ -18,19 +18,31 @@ import aiohttp
 from transformers import AutoTokenizer
 
 
+_PROMPT_POOL_CACHE: dict[Path, list[list[int]]] = {}
+
+
 def _build_distinct_prompts(tok, source_jsonl: Path | None, L: int, count: int, seed: int) -> list[list[int]]:
     """Build `count` distinct realistic prose token prompts of exact length `L` (no prefix overlap)."""
     rng = random.Random(seed + L * 31)
     pool: list[int] = []
+    target_len = L * (count + 4)
     if source_jsonl and source_jsonl.exists():
-        for line in source_jsonl.open(encoding="utf-8", errors="ignore"):
-            if not line.strip():
-                continue
-            r = json.loads(line)
-            ids = r.get("prompt_ids") or r.get("prefix_ids")
-            if isinstance(ids, list) and len(ids) > 256:
-                pool.extend(ids[64:-32])
-            if len(pool) >= L * (count + 4):
+        key = source_jsonl.resolve()
+        chunks = _PROMPT_POOL_CACHE.get(key)
+        if chunks is None:
+            chunks = []
+            with source_jsonl.open(encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if not line.strip():
+                        continue
+                    r = json.loads(line)
+                    ids = r.get("prompt_ids") or r.get("prefix_ids")
+                    if isinstance(ids, list) and len(ids) > 256:
+                        chunks.append(ids[64:-32])
+            _PROMPT_POOL_CACHE[key] = chunks
+        for chunk in chunks:
+            pool.extend(chunk)
+            if len(pool) >= target_len:
                 break
     if len(pool) < L * 2:
         # Fallback to diverse natural English prose chunks
@@ -189,7 +201,10 @@ async def main_async(args) -> None:
     # Parse regimes: list of "L:B:gen_len"
     regimes = []
     for spec in args.regimes.split(","):
-        L_s, B_s, G_s = spec.strip().split(":")
+        spec = spec.strip()
+        if not spec:
+            continue
+        L_s, B_s, G_s = spec.split(":")
         regimes.append((int(L_s), int(B_s), int(G_s)))
 
     out_rows = []

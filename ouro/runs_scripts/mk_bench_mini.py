@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 M = Path(os.environ.get("M", "/dev/shm/big-small-ouro"))
 src, dst = M / "bench", M / "bench-mini"
-dst.mkdir(exist_ok=True)
+dst.mkdir(parents=True, exist_ok=True)
 for name, step in (("ruler4k", 2), ("ruler8k", 2), ("ruler16k", 2), ("helmet", 6)):
     with open(src / f"{name}.jsonl") as fh:
         rows = fh.read().splitlines()

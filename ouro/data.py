@@ -11,7 +11,6 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
-import urllib.parse
 import urllib.request
 import zipfile
 

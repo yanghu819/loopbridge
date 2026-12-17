@@ -50,7 +50,6 @@ def _stream_completion(
     t0 = perf_counter()
     ttft = None
     chunks = 0
-    gen_text_parts = []
     with urllib.request.urlopen(req, timeout=600.0) as resp:
         for raw_line in resp:
             line = raw_line.decode("utf-8", errors="ignore").strip()
@@ -65,7 +64,6 @@ def _stream_completion(
                 if ttft is None:
                     ttft = perf_counter() - t0
                 chunks += 1
-                gen_text_parts.append(choices[0]["text"])
     total_s = perf_counter() - t0
     if ttft is None:
         ttft = total_s

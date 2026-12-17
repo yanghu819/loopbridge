@@ -34,9 +34,6 @@ import aiohttp
 
 def load_real_token_pool(data_path: str, model_path: str, target_len: int = 260_000) -> list[int]:
     """Build a realistic non-degenerate token pool from real evaluation text."""
-    from transformers import AutoTokenizer
-
-    tok = AutoTokenizer.from_pretrained(model_path, trust_remote_code=False)
     chunks: list[str] = []
     raw_ids: list[int] = []
     total_chars = 0
@@ -69,6 +66,9 @@ def load_real_token_pool(data_path: str, model_path: str, target_len: int = 260_
                 break
     ids: list[int] = raw_ids[:target_len]
     if len(ids) < target_len:
+        from transformers import AutoTokenizer
+
+        tok = AutoTokenizer.from_pretrained(model_path, trust_remote_code=False)
         if not chunks:
             # Deterministic prose fallback if data_path is unavailable
             chunks = [
@@ -217,6 +217,7 @@ async def stream_completion(
                     "completion_tokens": 0,
                 }
             buf = b""
+            done = False
             async for raw in resp.content.iter_any():
                 buf += raw
                 while b"\n" in buf:
@@ -226,6 +227,7 @@ async def stream_completion(
                         continue
                     data_str = line[5:].strip()
                     if data_str == "[DONE]":
+                        done = True
                         break
                     try:
                         obj = json.loads(data_str)
@@ -238,6 +240,8 @@ async def stream_completion(
                             if first_tok_t is None:
                                 first_tok_t = time.perf_counter()
                             chunks_with_text += 1
+                if done:
+                    break
                     usage = obj.get("usage")
                     if isinstance(usage, dict):
                         if usage.get("prompt_tokens"):
@@ -417,12 +421,13 @@ async def benchmark_one_arm(
     pool: list[int],
     deadline_t: float,
     arm_idx: int,
+    mem_start_map: dict[int, int] | None = None,
 ) -> dict[str, Any]:
     url = arm_cfg["url"]
     name = arm_cfg["name"]
     gpu = arm_cfg["gpu"]
     vram = parse_vllm_log_vram(arm_cfg.get("log", ""))
-    mem_start = query_nvidia_smi_mem().get(gpu)
+    mem_start = (mem_start_map if mem_start_map is not None else query_nvidia_smi_mem()).get(gpu)
     vram["nvidia_smi_startup_mib"] = mem_start
 
     conn = aiohttp.TCPConnector(limit=64)
@@ -508,7 +513,6 @@ async def benchmark_one_arm(
                 flush=True,
             )
 
-    vram["nvidia_smi_end_mib"] = query_nvidia_smi_mem().get(gpu)
     return {
         "name": name,
         "gpu": gpu,
@@ -530,10 +534,14 @@ async def main_async(args: argparse.Namespace) -> None:
     pool = load_real_token_pool(args.data, args.model, target_len=260_000)
     print(f"[bench_b300_hero] Token pool ready ({len(pool)} tokens) in {time.perf_counter() - t0:.1f}s", flush=True)
 
+    mem_start_map = query_nvidia_smi_mem()
     deadline_t = time.perf_counter() + args.max_wall_s
     results = await asyncio.gather(
-        *[benchmark_one_arm(arm, args.model, pool, deadline_t, idx) for idx, arm in enumerate(arms)]
+        *[benchmark_one_arm(arm, args.model, pool, deadline_t, idx, mem_start_map=mem_start_map) for idx, arm in enumerate(arms)]
     )
+    mem_end_map = query_nvidia_smi_mem()
+    for r in results:
+        r["vram"]["nvidia_smi_end_mib"] = mem_end_map.get(r["gpu"])
     out = {
         "benchmark": "b300_1gpu_live_vllm_systems_hero",
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),

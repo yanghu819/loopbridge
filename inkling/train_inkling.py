@@ -267,6 +267,9 @@ def main():
     last_stats = {}
     n_rows = len(rows)
 
+    def _fmt_m_tag(tokens: int) -> str:
+        return f"{tokens // 1_000_000}m" if tokens % 1_000_000 == 0 else f"{tokens / 1_000_000:g}m"
+
     while consumed < args.stop_tokens:
         end = next_sample + args.global_batch
         if end > n_rows:
@@ -371,16 +374,13 @@ def main():
                 fh.write(json.dumps(last_stats) + "\n")
             (args.output / "progress.json").write_text(json.dumps(last_stats, indent=2) + "\n")
 
-        def _fmt_m_tag(tokens: int) -> str:
-            return f"{tokens // 1_000_000}m" if tokens % 1_000_000 == 0 else f"{tokens / 1_000_000:g}m"
-
         for ms in milestones:
             if consumed >= ms and ms not in saved_milestones:
                 saved_milestones.add(ms)
                 save_checkpoint(_fmt_m_tag(ms), last_stats)
 
     if rank == 0:
-        final_tag = f"{args.stop_tokens // 1_000_000}m" if args.stop_tokens % 1_000_000 == 0 else f"{args.stop_tokens / 1_000_000:g}m"
+        final_tag = _fmt_m_tag(args.stop_tokens)
         if not (args.output / f"checkpoint-{final_tag}.pt").exists():
             save_checkpoint(final_tag, last_stats)
         result = {

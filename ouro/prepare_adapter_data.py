@@ -37,7 +37,8 @@ class AdapterDataset:
         self.manifest = json.loads((directory / "manifest.json").read_text())
         self.samples = np.load(directory / "samples.npy", mmap_mode="r")
         self.effective_tokens = self.samples[:, 2]
-        self.fineweb = np.memmap(directory / "fineweb_train.bin", dtype="<u4", mode="r")
+        fw_path = directory / "fineweb_train.bin"
+        self.fineweb = np.memmap(fw_path, dtype="<u4", mode="r") if fw_path.exists() else None
         self.gsm = [json.loads(line) for line in (directory / "gsm_train.jsonl").read_text().splitlines()]
         # Optional long-context variant: same suffix, longer prefix ending at the same place.
         self.prefix_tokens = int(self.manifest.get("prefix_tokens_override", PREFIX_TOKENS))

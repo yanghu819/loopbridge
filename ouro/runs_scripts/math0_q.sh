@@ -4,6 +4,7 @@
 # exemplars. Runs that already exist on this box are skipped. Two jobs per GPU.
 # env SIZE=14: the same for Ouro-1.4B (run names O14x-<cell>-math0shot). env SKIP="S11 S22": cells queued elsewhere.
 # env ARM=a: the aligned loop adapter (X26-a-universal) at prefill 1-4, decode 1-2 (run names X26-a<m><n>-math0shot).
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/math0_q.txt; cd $R
 if [ "${SIZE:-26}" = 14 ]; then MP=$M/model-1.4b; CK=$R/O14-S-universal/checkpoint-48m.pt; P=O14x
 else MP=$M/model-2.6b; CK=$R/X26-S-universal/checkpoint-48m.pt; P=o26x; fi
@@ -13,6 +14,6 @@ for c in $CELLS; do
   ls lmeval/out/$P-$c-math0shot/*/samples_*.jsonl > /dev/null 2>&1 && continue
   case " $SKIP " in *" $c "*) continue ;; esac
   MA="path=$MP,condition=$c,max_length=16384"; case ${c:0:1} in S|a) MA="$MA,checkpoint=$CK" ;; esac
-  echo "./lm1.sh \$GPU $P-$c-math0shot - \"$MA\" \"--tasks minerva_math500 --num_fewshot 0\""
+  echo "\"$SCRIPTS_DIR/lm1.sh\" \$GPU $P-$c-math0shot - \"$MA\" \"--tasks minerva_math500 --num_fewshot 0\""
 done | flock $Q.lock sh -c "cat >> $Q"
-for g in "$@"; do setsid nohup ./grid_worker.sh $g $Q 2 > /dev/null 2>&1 < /dev/null & done
+for g in "$@"; do setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 2 > /dev/null 2>&1 < /dev/null & done

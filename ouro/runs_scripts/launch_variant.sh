@@ -19,6 +19,7 @@
 #           aligned layout (red-team round 2); main-table benchmarks at 4/1 and 4/2 (X26lo-a4<n>-<task>). With RANK=80
 #           (X26-a-lora-r80, X26lor80-...) it has as many trainable parameters as LoopBridge (review 11-13).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 W=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; cd $R
 case $W in
   wide) N=X26-a-wide; P=X26w; FLAGS=""
@@ -38,14 +39,14 @@ esac
 EPRE=""; [ -n "$RANK" ] && { N=$N-r$RANK; P=${P}r$RANK; export OURO_LORA_RANK=$RANK; EPRE="OURO_LORA_RANK=$RANK "; }   # env RANK:
 # LoRA rank (lora variant at RANK=80: an all-(m,n) LoRA with as many parameters as LoopBridge, X26-a-lora-r80, X26lor80-...)
 [ -f $R/$N/TRAIN_DONE ] || [ -f $R/$N/checkpoint-48m.pt ] || \
-  DATA=$M/mix-data-48m ./run_mix2.sh $N a $GPUS $PORT 48000000 --micro 1 $FLAGS || exit 1
+  DATA=$M/mix-data-48m "$SCRIPTS_DIR/run_mix2.sh" $N a $GPUS $PORT 48000000 --micro 1 $FLAGS || exit 1
 unset OURO_CELLS
 CK=$R/$N/checkpoint-48m.pt
-if [ $W = wide ] || [ $W = prefill ] || [ $W = w8 ]; then exec env CK=$CK P=$P MS="1 2 3 4 5 6 8 12 16" ./sweep_depth.sh ${GPUS//,/ }; fi
+if [ $W = wide ] || [ $W = prefill ] || [ $W = w8 ]; then exec env CK=$CK P=$P MS="1 2 3 4 5 6 8 12 16" "$SCRIPTS_DIR/sweep_depth.sh" ${GPUS//,/ }; fi
 Q=$R/sweep_q.txt
 for c in a41 a42; do
   MA="path=$M/model-2.6b,condition=$c,checkpoint=$CK,max_length=16384"
-  lm() { ls lmeval/out/$P-$c-$1/*/samples_* > /dev/null 2>&1 || echo "$EPRE./lm1.sh \$GPU $P-$c-$1 - \"$MA\" \"$2\""; }
+  lm() { ls lmeval/out/$P-$c-$1/*/samples_* > /dev/null 2>&1 || echo "$EPRE\"$SCRIPTS_DIR/lm1.sh\" \$GPU $P-$c-$1 - \"$MA\" \"$2\""; }
   lm gsmfull "--tasks gsm8k_cot --num_fewshot 3"; lm mmlufull "--tasks mmlu --num_fewshot 5"
   lm math "--tasks minerva_math500 --num_fewshot 4"; lm bbh "--tasks bbh_cot_fewshot --limit 60"
   lm arc "--tasks arc_challenge --num_fewshot 25"; lm mmlupro "--tasks mmlu_pro --limit 30"
@@ -55,4 +56,4 @@ for c in a41 a42; do
 done | flock $Q.lock sh -c "cat >> $Q"
 # workers must not inherit OURO_LORA_RANK (exported above for training): they also run other runs' queue lines, which
 # carry their own prefix (11-13: rank-80 workers failed 24 seed-3 sweep jobs with a rank mismatch)
-for g in ${GPUS//,/ }; do env -u OURO_LORA_RANK setsid nohup ./grid_worker.sh $g $Q 2 > /dev/null 2>&1 < /dev/null & done
+for g in ${GPUS//,/ }; do env -u OURO_LORA_RANK setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 2 > /dev/null 2>&1 < /dev/null & done

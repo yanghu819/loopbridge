@@ -151,31 +151,34 @@ class LoopMapAdapter(nn.Module):
         """NativeCache with loops * L banks for the first n prompt positions (bank index = loop * L + layer)."""
         loops = loops or self.loops
         depth = len(prefix.raw_keys)
-        cos, sin = prefix.cos[:, :n].unsqueeze(1), prefix.sin[:, :n].unsqueeze(1)
         cache = IndexedCache(loops * depth)
-        for k in range(loops):
-            for layer, (raw_key, value) in enumerate(zip(prefix.raw_keys, prefix.values)):
-                if self.aligned:   # the scale commutes with RoPE: map the stored (rotated) key of the aligned loop
-                    m = len(prefix.all_keys) // depth
-                    src = min(max(m - loops + k, 0), m - 1) * depth + layer
+        if self.aligned:   # the scale commutes with RoPE: map the stored (rotated) key of the aligned loop
+            m = len(prefix.all_keys) // depth
+            for k in range(loops):
+                src_base = min(max(m - loops + k, 0), m - 1) * depth
+                for layer in range(depth):
+                    src = src_base + layer
                     key = self.map_key(prefix.all_keys[src][:, :, :n], k, layer)
                     value = prefix.all_values[src][:, :, :n]
                     value = value + torch.einsum("bhti,hoi->bhto", value.float(), self.v_delta[k, layer]).to(value.dtype)
                     cache.key_cache.append(key)
                     cache.value_cache.append(value)
-                    continue
-                raw_key, value = raw_key[:, :, :n], value[:, :, :n]
-                key = self.map_key(raw_key, k, layer)
-                key = key * cos + rotate_half(key) * sin
-                value = value + torch.einsum("bhti,hoi->bhto", value.float(), self.v_delta[k, layer]).to(value.dtype)
-                if self.two_source:
-                    fk, fv = prefix.first_keys[layer][:, :, :n].float(), prefix.first_values[layer][:, :, :n]
-                    a, b = self.g_rot[k, layer, :, 0, None], self.g_rot[k, layer, :, 1, None]
-                    x1, x2 = fk.chunk(2, dim=-1)
-                    key = key + torch.cat((x1 * a - x2 * b, x1 * b + x2 * a), dim=-1).to(key.dtype)
-                    value = value + torch.einsum("bhti,hoi->bhto", fv.float(), self.g_v[k, layer]).to(value.dtype)
-                cache.key_cache.append(key)
-                cache.value_cache.append(value)
+        else:
+            cos, sin = prefix.cos[:, :n].unsqueeze(1), prefix.sin[:, :n].unsqueeze(1)
+            for k in range(loops):
+                for layer, (raw_key, value) in enumerate(zip(prefix.raw_keys, prefix.values)):
+                    raw_key, value = raw_key[:, :, :n], value[:, :, :n]
+                    key = self.map_key(raw_key, k, layer)
+                    key = key * cos + rotate_half(key) * sin
+                    value = value + torch.einsum("bhti,hoi->bhto", value.float(), self.v_delta[k, layer]).to(value.dtype)
+                    if self.two_source:
+                        fk, fv = prefix.first_keys[layer][:, :, :n].float(), prefix.first_values[layer][:, :, :n]
+                        a, b = self.g_rot[k, layer, :, 0, None], self.g_rot[k, layer, :, 1, None]
+                        x1, x2 = fk.chunk(2, dim=-1)
+                        key = key + torch.cat((x1 * a - x2 * b, x1 * b + x2 * a), dim=-1).to(key.dtype)
+                        value = value + torch.einsum("bhti,hoi->bhto", fv.float(), self.g_v[k, layer]).to(value.dtype)
+                    cache.key_cache.append(key)
+                    cache.value_cache.append(value)
         cache._seen_tokens = n
         return cache
 
@@ -418,62 +421,6 @@ class AdapterSystem(nn.Module):
         hidden, cache = backbone(self.reader, ids, prefix_cache, self.decode_steps, attention_mask)
         return self.reader.lm_head(hidden), cache
 
-    def forward(self, prefix_ids, suffix_ids):
-        if self.arm in ("D", "E", "H"):
-            return self.native_lora_forward(prefix_ids, suffix_ids)
-        teacher_first, teacher_prefix, teacher_cache = self.writer_prefix(prefix_ids, 4, student=False)
-        if self.arm == "C":
-            student_first, student_prefix, _ = self.writer_prefix(prefix_ids, 1)
-        else:
-            student_first, student_prefix = teacher_first, teacher_prefix
-        student_cache = self.adapter(student_prefix)
-        # Input suffix[0:-1] predicts suffix[1:]; the untrainable first target
-        # is excluded equally from A, B, and C and never enters this KL sum.
-        suffix_input = suffix_ids[:, :-1]
-        with torch.no_grad():
-            teacher_hidden, _ = backbone(self.writer, suffix_input, teacher_cache, 4)
-            teacher_logits = self.writer.lm_head(teacher_hidden)
-            teacher_logp = teacher_logits.float().log_softmax(-1)
-            first_kl = F.kl_div(
-                student_first.float().log_softmax(-1),
-                teacher_first.float().log_softmax(-1),
-                reduction="sum",
-                log_target=True,
-            )
-        del teacher_cache, teacher_prefix, student_prefix, teacher_hidden, teacher_logits
-        student_logits, _ = self.reader_suffix(suffix_input, student_cache)
-        student_logp = student_logits.float().log_softmax(-1)
-        kl_sum = F.kl_div(student_logp, teacher_logp, reduction="sum", log_target=True)
-        with torch.no_grad():
-            target = suffix_ids[:, 1:, None]
-            ce_sum = -student_logp.gather(-1, target).sum()
-            teacher_ce_sum = -teacher_logp.gather(-1, target).sum()
-        return kl_sum, torch.stack((kl_sum.detach(), ce_sum, teacher_ce_sum, first_kl))
-
-    def native_lora_forward(self, prefix_ids, suffix_ids):
-        # Native two-loop student: both prompt and continuation use the same
-        # LoRA, with distinct cache banks for each loop. Teacher stays private.
-        depth = self.writer.config.num_hidden_layers
-        with torch.no_grad():
-            teacher_hidden, teacher_cache = backbone(self.writer, prefix_ids, NativeCache(4 * depth), 4)
-            teacher_first = self.writer.lm_head(teacher_hidden[:, -1:])
-            teacher_hidden, _ = backbone(self.writer, suffix_ids[:, :-1], teacher_cache, 4)
-            teacher_logp = self.writer.lm_head(teacher_hidden).float().log_softmax(-1)
-        del teacher_cache, teacher_hidden
-        steps = self.prefill_steps
-        hidden, cache = backbone(self.reader, prefix_ids, NativeCache(steps * depth), steps)
-        with torch.no_grad():
-            first_kl = F.kl_div(self.reader.lm_head(hidden[:, -1:]).float().log_softmax(-1),
-                               teacher_first.float().log_softmax(-1), reduction="sum", log_target=True)
-        logits, _ = self.reader_suffix(suffix_ids[:, :-1], cache)
-        logp = logits.float().log_softmax(-1)
-        kl = F.kl_div(logp, teacher_logp, reduction="sum", log_target=True)
-        with torch.no_grad():
-            target = suffix_ids[:, 1:, None]
-            ce = -logp.gather(-1, target).sum()
-            teacher_ce = -teacher_logp.gather(-1, target).sum()
-        return kl, torch.stack((kl.detach(), ce, teacher_ce, first_kl))
-
     def trainable_state(self):
         return {
             name: parameter.detach().cpu().clone()
@@ -530,7 +477,13 @@ class AdapterRunner:
             # last prompt token itself (d loops) so the first output token also comes from the decode model
             _, prefix, _ = self.system.writer_prefix(input_ids, self.system.prefill_steps, attention_mask)
             n = input_ids.shape[1] - 1
+            if self.time_adapter:
+                torch.cuda.synchronize(input_ids.device)
+                started = perf_counter()
             cache = self.system.loop_adapter.build(prefix, n, self.system.decode_steps)
+            if self.time_adapter:
+                torch.cuda.synchronize(input_ids.device)
+                self.last_adapter_seconds = perf_counter() - started
             if self.system.loop_adapter.shallow:
                 cache.shallow = first_loop_bank(prefix, n)
             if self.arm in ("O", "P") and self.system.decode_steps > 1:

@@ -1,7 +1,7 @@
 """Item-level comparison of the from-scratch re-runs (verify_q.sh, run names <run>-rv) with the original runs on this
 box: per run, the items both have, the share with the same score, and both means.
 
-    python verify_compare.py RUNS_DIR
+    python ouro/scripts/verify_compare.py RUNS_DIR
 """
 import glob
 import json
@@ -16,9 +16,10 @@ import paper_numbers as PN  # noqa: E402
 def bench_scores(runs, run, bench):
     out = {}
     for f in glob.glob(f"{runs}/bench/{run}/s*/{bench}.jsonl"):
-        for line in open(f):
-            r = json.loads(line)
-            out[r["id"]] = float(r["score"])
+        with open(f) as fh:
+            for line in fh:
+                r = json.loads(line)
+                out[r["id"]] = float(r["score"])
     return out
 
 

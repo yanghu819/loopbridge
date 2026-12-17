@@ -64,6 +64,38 @@ def main():
     print(f"[TEST 1] Chunked prefill (16) vs full: top1_eq={top1_chunk:.3f}, KL={kl_chunk:.6f}")
     assert top1_chunk == 1.0 and kl_chunk < 0.05
 
+    # Test 5 (run before Tests 2-4 so `base` can be freed, halving peak VRAM from ~106 GB to ~53 GB):
+    # Batched compaction (select_cache_rows)
+    p2 = tok.encode(
+        tok.apply_chat_template([{"role": "user", "content": "What is 2 + 2?"}], tokenize=False, add_generation_prompt=True, reasoning_effort="none"),
+        add_special_tokens=False,
+    )
+    pad = tok.pad_token_id
+    W = max(len(p_ids), len(p2))
+    b_ids = torch.full((2, W), pad, dtype=torch.long, device=device)
+    b_mask = torch.zeros((2, W), dtype=torch.long, device=device)
+    b_ids[0, W - len(p_ids) :] = torch.tensor(p_ids)
+    b_mask[0, W - len(p_ids) :] = 1
+    b_ids[1, W - len(p2) :] = torch.tensor(p2)
+    b_mask[1, W - len(p2) :] = 1
+
+    r_tf = InklingRunner(InklingLoopBridgeSystem(base, SystemConfig(mode="training_free")), m=3, n=1)
+    l_bat, c_bat = r_tf.prefill(b_ids, b_mask)
+    keep = torch.tensor([1], device=device)
+    select_cache_rows(c_bat, keep, 2)
+    tok1 = l_bat[1:2].argmax(-1, keepdim=True)
+    mask1 = torch.cat([b_mask[1:2], torch.ones((1, 1), dtype=torch.long, device=device)], dim=1)
+    l_next_bat, _ = r_tf.decode(tok1, c_bat, mask1)
+
+    l_solo, c_solo = r_tf.prefill(torch.tensor([p2], device=device))
+    tok1_s = l_solo.argmax(-1, keepdim=True)
+    l_next_solo, _ = r_tf.decode(tok1_s, c_solo)
+    eq5 = int(tok1.item() == tok1_s.item()) and int(l_next_bat.argmax(-1).item() == l_next_solo.argmax(-1).item())
+    print(f"[TEST 5] select_cache_rows exact match: {bool(eq5)}")
+    assert eq5
+    del r_full, r_chunk, r_tf, native_sys, base
+    torch.cuda.empty_cache()
+
     # Test 2: Non-zero random LoopBridge (3/1 and 3/2) parallel training vs step-by-step inference
     for n in (1, 2):
         base_copy = load_inkling_model(args.model_path, device=device)
@@ -141,35 +173,6 @@ def main():
     assert len(zero_d) == 0, f"Distilled zero grads: {zero_d[:5]}"
     del sys_d, base_d
     torch.cuda.empty_cache()
-
-    # Test 5: Batched compaction (select_cache_rows)
-    p2 = tok.encode(
-        tok.apply_chat_template([{"role": "user", "content": "What is 2 + 2?"}], tokenize=False, add_generation_prompt=True, reasoning_effort="none"),
-        add_special_tokens=False,
-    )
-    pad = tok.pad_token_id
-    W = max(len(p_ids), len(p2))
-    b_ids = torch.full((2, W), pad, dtype=torch.long, device=device)
-    b_mask = torch.zeros((2, W), dtype=torch.long, device=device)
-    b_ids[0, W - len(p_ids) :] = torch.tensor(p_ids)
-    b_mask[0, W - len(p_ids) :] = 1
-    b_ids[1, W - len(p2) :] = torch.tensor(p2)
-    b_mask[1, W - len(p2) :] = 1
-
-    r_tf = InklingRunner(InklingLoopBridgeSystem(base, SystemConfig(mode="training_free")), m=3, n=1)
-    l_bat, c_bat = r_tf.prefill(b_ids, b_mask)
-    keep = torch.tensor([1], device=device)
-    select_cache_rows(c_bat, keep, 2)
-    tok1 = l_bat[1:2].argmax(-1, keepdim=True)
-    mask1 = torch.cat([b_mask[1:2], torch.ones((1, 1), dtype=torch.long, device=device)], dim=1)
-    l_next_bat, _ = r_tf.decode(tok1, c_bat, mask1)
-
-    l_solo, c_solo = r_tf.prefill(torch.tensor([p2], device=device))
-    tok1_s = l_solo.argmax(-1, keepdim=True)
-    l_next_solo, _ = r_tf.decode(tok1_s, c_solo)
-    eq5 = int(tok1.item() == tok1_s.item()) and int(l_next_bat.argmax(-1).item() == l_next_solo.argmax(-1).item())
-    print(f"[TEST 5] select_cache_rows exact match: {bool(eq5)}")
-    assert eq5
 
     print("ALL_TESTS_PASSED!")
 

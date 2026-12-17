@@ -137,7 +137,7 @@ def cmd_kv_geometry(args: argparse.Namespace) -> None:
         if not (key_name.startswith("kv_maps.k_loop.") or key_name.startswith("kv_maps.v_loop.")):
             continue
         t = state[key_name].float().numpy()  # [n, n_loop, max_m, H, D, D]
-        n, n_loop, slots, h_dim, d, _ = t.shape
+        n, _n_loop, slots, _h_dim, d, _ = t.shape
         slot_offset = max_m - m
         if pairing == "anchored":
             paired = [0] + [m - n + k for k in range(1, n)] if n > 1 else [m - 1]

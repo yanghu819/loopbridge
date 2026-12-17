@@ -537,6 +537,7 @@ def _clone_cache_layer(
     keys: torch.Tensor | None = None,
     values: torch.Tensor | None = None,
     training: bool = False,
+    clone_states: bool = True,
 ):
     """Clone a Hybrid/Sliding/Full DynamicCache layer preserving KV, cumulative_length, and 4 conv states."""
     if isinstance(src, LinearAttentionAndSlidingWindowAttentionLayer):
@@ -563,14 +564,18 @@ def _clone_cache_layer(
     elif src.values is not None:
         dst.values = src.values.detach().clone()
 
-    dst.conv_states = {
-        idx: (t.detach().clone() if torch.is_tensor(t) else None)
-        for idx, t in src.conv_states.items()
-    }
-    dst.recurrent_states = {
-        idx: (t.detach().clone() if torch.is_tensor(t) else None)
-        for idx, t in src.recurrent_states.items()
-    }
+    if clone_states:
+        dst.conv_states = {
+            idx: (t.detach().clone() if torch.is_tensor(t) else None)
+            for idx, t in src.conv_states.items()
+        }
+        dst.recurrent_states = {
+            idx: (t.detach().clone() if torch.is_tensor(t) else None)
+            for idx, t in src.recurrent_states.items()
+        }
+    else:
+        dst.conv_states = {}
+        dst.recurrent_states = {}
     dst.is_conv_states_initialized = dict(src.is_conv_states_initialized)
     dst.is_recurrent_states_initialized = dict(src.is_recurrent_states_initialized)
     dst.has_previous_state = dict(src.has_previous_state)
@@ -698,7 +703,7 @@ def concat_caches(caches: list[DynamicCache]) -> DynamicCache:
         values = torch.cat([l.values for l in layers_i], dim=0) if src.values is not None else None
         for l in layers_i:
             l.values = None
-        dst = _clone_cache_layer(src, keys=keys, values=values, training=False)
+        dst = _clone_cache_layer(src, keys=keys, values=values, training=False, clone_states=False)
         dst.conv_states = {
             idx: (torch.cat([l.conv_states[idx] for l in layers_i], dim=0) if torch.is_tensor(t) else None)
             for idx, t in src.conv_states.items()
@@ -744,8 +749,6 @@ def _enable_chunked_rel_attention(base: Inkling2LoopForCausalLM, q_chunk: int = 
       `(relative_position_bias + sink_proj + attention_interface)` kernel, slashing peak VRAM from >267 GB to <105 GB
       while remaining mathematically bit-equivalent to unchunked attention.
     """
-    import types
-    import torch.utils.checkpoint as ckpt_mod
     from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
     from transformers.models.inkling2_loop.modeling_inkling2_loop import eager_attention_forward
 

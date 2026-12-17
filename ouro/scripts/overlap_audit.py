@@ -1,7 +1,7 @@
 """Overlap audit of the adaptation data against the evaluation questions (13-gram token matches, as in GPT-3's
 contamination analysis).
 
-usage: overlap_audit.py DATA_DIR MODEL_DIR RUNS_DIR OUT.json RUN...
+usage: python ouro/scripts/overlap_audit.py DATA_DIR MODEL_DIR RUNS_DIR OUT.json RUN...
   DATA_DIR  adaptation mixture (samples.npy, gsm_train.jsonl, fineweb_train.bin; every sample the training used)
   RUN       lm-eval output directories under RUNS_DIR/lmeval/out (one per benchmark; their docs give the questions)
 Writes, per run, the item keys (task/doc_id, as in paper_numbers.py) whose question shares any 13-token span with the
@@ -12,10 +12,12 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 import numpy as np
 from transformers import AutoTokenizer
 
-from ouro.prepare_adapter_data import AdapterDataset
+from ouro.prepare_adapter_data import AdapterDataset  # noqa: E402
 
 N = 13
 FIELDS = ("question", "Question", "problem", "input", "prompt", "instruction", "ctx", "sentence")   # question text per task
@@ -40,10 +42,11 @@ def main():
     for name in names:
         for f in glob.glob(f"{runs}/lmeval/out/{name}/*/samples_*.jsonl"):
             task = Path(f).name.split("samples_")[1].rsplit("_", 1)[0]
-            for line in open(f):
-                r = json.loads(line)
-                text = next((r["doc"][k] for k in FIELDS if isinstance(r["doc"].get(k), str)), "")
-                items[(name, f"{task}/{r['doc_id']}")] = ngram_hashes(tok.encode(text, add_special_tokens=False))
+            with open(f) as fh:
+                for line in fh:
+                    r = json.loads(line)
+                    text = next((r["doc"][k] for k in FIELDS if isinstance(r["doc"].get(k), str)), "")
+                    items[(name, f"{task}/{r['doc_id']}")] = ngram_hashes(tok.encode(text, add_special_tokens=False))
     probe = np.unique(np.concatenate([h for h in items.values() if len(h)]))
     seen = np.zeros(len(probe), dtype=bool)
     ds = AdapterDataset(data)

@@ -233,8 +233,8 @@ class OfflineBM25Corpus:
     def search(self, query: str, k: int = 5, snippet_chars: int = 2000) -> list[dict]:
         import bm25s
 
-        q_toks = bm25s.tokenize([query], stopwords="en", stemmer=self.stemmer, show_progress=False)
         with self._lock:
+            q_toks = bm25s.tokenize([query], stopwords="en", stemmer=self.stemmer, show_progress=False)
             results, scores = self.retriever.retrieve(q_toks, k=k, show_progress=False)
         out = []
         for idx, sc in zip(results[0], scores[0]):
@@ -706,15 +706,22 @@ def _grade_file(
     rows = list(rows_by_id.values())
     out_p = jsonl_path.parent / "browsecomp_plus_graded.jsonl"
     done: dict[str, dict] = {}
+    had_corrupt_or_dup = False
     if out_p.exists():
         with out_p.open() as fh:
             for lno, l in enumerate(fh, 1):
                 if l.strip():
                     try:
                         r = json.loads(l)
-                        done[str(r["query_id"])] = r
+                        qid = str(r["query_id"])
+                        if qid in done:
+                            had_corrupt_or_dup = True
+                        done[qid] = r
                     except (json.JSONDecodeError, KeyError):
+                        had_corrupt_or_dup = True
                         print(f"[warn] Skipping truncated JSONL line {lno} in {out_p}", flush=True)
+        if had_corrupt_or_dup:
+            out_p.write_text("".join(json.dumps(r) + "\n" for r in done.values()))
 
     todo = [(i, r) for i, r in enumerate(rows) if str(r["query_id"]) not in done]
 

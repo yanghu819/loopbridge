@@ -15,7 +15,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "paper"))
 sys.path.insert(0, str(ROOT / "ouro" / "scripts"))
+import fig_style as fs  # noqa: E402
 import paper_figs  # noqa: E402
 
 PN = paper_figs.PN
@@ -26,9 +28,9 @@ TIMED = ["GSM8K", "MATH-500", "BBH", "MMLU-Pro"]
 THEMES = {
     "light": dict(
         out="teaser_horizontal.png",
-        bg="#FFFFFF", ours="#EB6834", ours_text="#C24112", ours_edge="#C24112",
-        dist="#2A78D6", dist_text="#1D5BB0",
-        nat="#4A4A4A", nat_light="#9E9E9E", ink="#1F2933", spine="#4A4A4A", grid="#EAEAEA",
+        bg="#FFFFFF", ours=fs.OURS, ours_text=fs.OURS_DARK, ours_edge=fs.OURS_DARK,
+        dist=fs.DIST, dist_text=fs.DIST_DARK,
+        nat=fs.NAT, nat_light=fs.NAT_LIGHT, ink=fs.INK, spine=fs.SPINE, grid=fs.GRID,
     ),
     "dark": dict(
         out="teaser_horizontal_dark.png",

@@ -121,6 +121,7 @@ def make_pareto_causal(d: dict) -> None:
              fontsize=6.1, color=fs.NAT, ha="left", va="center", linespacing=1.08)
 
     # Place causal delta cleanly beside the Distilled -> LB 4/1 arrow (no detached box, clean scientific p-format)
+    assert float(v10["mcnemar_p_max_vs_dist11"]) < 1e-4, f"Unexpected McNemar p: {v10['mcnemar_p_max_vs_dist11']}"
     ax0.text(129.0, 62.6,
              f"+{v10['delta_vs_dist11_pp']:.1f} pp* ($p < 10^{{-4}}$)\n{v10['spd_vs_dist11']:.2f}× faster",
              fontsize=6.3, color=fs.OURS_DARK, fontweight="bold", ha="center", va="top", linespacing=1.12,
@@ -277,16 +278,16 @@ def make_mechanism_decomp(d: dict) -> None:
 
     # --- Panel (b): End-to-End GPU-Seconds per Solved Issue (clean borderless flat bars) ---
     bar_spec = [
-        ("LB 4/1 (3-seed)", v10["cost_per_solved_s"], v10["cost_per_solved_sd"], fs.OURS, True),
-        ("LB 4/1 Stage-1", v8["cost_per_solved_s"], 0.0, fs.OURS_LIGHT, False),
-        ("Orig 2/2", o22["cost_per_solved_s"], 0.0, "#9A9A9A", False),
-        ("Distilled 1/1", d11["cost_per_solved_s"], 0.0, fs.DIST, False),
-        ("Orig 3/3", o33["cost_per_solved_s"], 0.0, "#9A9A9A", False),
-        ("Orig 1/1", o11["cost_per_solved_s"], 0.0, "#9A9A9A", False),
-        ("Orig 4/4", o44["cost_per_solved_s"], 0.0, "#5C5C5C", False),
+        ("LB 4/1 (3-seed)", v10["cost_per_solved_s"], v10["cost_per_solved_sd"], fs.OURS),
+        ("LB 4/1 Stage-1", v8["cost_per_solved_s"], 0.0, fs.OURS_LIGHT),
+        ("Orig 2/2", o22["cost_per_solved_s"], 0.0, fs.NAT_LIGHT),
+        ("Distilled 1/1", d11["cost_per_solved_s"], 0.0, fs.DIST),
+        ("Orig 3/3", o33["cost_per_solved_s"], 0.0, fs.NAT_LIGHT),
+        ("Orig 1/1", o11["cost_per_solved_s"], 0.0, fs.NAT_LIGHT),
+        ("Orig 4/4", o44["cost_per_solved_s"], 0.0, fs.NAT),
     ]
     ys = np.arange(len(bar_spec))
-    for i, (lab, val, sd, fc, is_hero) in enumerate(bar_spec):
+    for i, (lab, val, sd, fc) in enumerate(bar_spec):
         ax1.barh(i, val, height=0.60, color=fc, edgecolor="none", zorder=3)
         if sd > 0:
             ax1.errorbar([val], [i], xerr=[[sd], [sd]], fmt="none", ecolor=fs.OURS_DARK, elinewidth=1.0, capsize=2.2, zorder=5)

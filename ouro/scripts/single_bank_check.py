@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 import torch
 
 from ouro.adapter_model import load_adapter_runner
@@ -11,7 +13,8 @@ from ouro.evaluate import rows
 from ouro.single_bank import SingleBankRunner
 
 model, ckpt, prompts = sys.argv[1:4]
-ctx, steps = (int(x) for x in (sys.argv[4:6] if len(sys.argv) > 5 else (4096, 32)))
+ctx = int(sys.argv[4]) if len(sys.argv) > 4 else 4096
+steps = int(sys.argv[5]) if len(sys.argv) > 5 else 32
 runner = load_adapter_runner(model, ckpt)
 single = SingleBankRunner(runner.system, 4, 1)
 ids = torch.tensor([r["prompt_ids"][:ctx] for r in rows(Path(prompts))[:4]], device="cuda")

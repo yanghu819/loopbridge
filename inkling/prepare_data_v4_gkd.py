@@ -13,9 +13,11 @@ Targets the exact 3 root causes of residual quality drop vs full 3/3:
      Generates native 100% on-policy TML-varloop 3/3 teacher rollouts on STEM/coding/long/tool prompts.
 
 Modes:
-  - `prompts`      : Build `prompts_ultralong_v4.jsonl`, `prompts_gkd_hard_v4.jsonl`, `prompts_vl_teacher_v4.jsonl`.
-  - `rollout_vllm` : High-concurrency least-loaded 8-replica vLLM rollout collector (teacher or student_gkd).
-  - `build`        : Merge teacher + student GKD + 16K-52K ultra-long rollouts, verify 0 eval leaks, emit train.jsonl.
+  - `prompts`             : Build `prompts_ultralong_v4.jsonl`, `prompts_gkd_hard_v4.jsonl`, `prompts_vl_teacher_v4.jsonl`.
+  - `sft_verified`        : Build EOS-complete, 13-gram-decontaminated native-template SFT trajectories.
+  - `targeted_v5_prompts` : Build targeted v5 long-context / reasoning prompts.
+  - `rollout_vllm`        : High-concurrency least-loaded 8-replica vLLM rollout collector (teacher or student_gkd).
+  - `build`               : Merge teacher + student GKD + 16K-52K ultra-long rollouts, verify 0 eval leaks, emit train.jsonl.
 """
 
 from __future__ import annotations
@@ -34,13 +36,22 @@ import urllib.request
 from transformers import AutoTokenizer
 
 
+def _load_all_eval_13grams(args, tok) -> set[tuple[str, ...]]:
+    from inkling.prepare_data_v3 import load_eval_13grams
+
+    forbidden = load_eval_13grams(args.eval_dir, args.eval_raw, args.sec5_raw, tok=tok)
+    if args.eval_exact_dir and args.eval_exact_dir.exists() and args.eval_exact_dir.resolve() != args.eval_dir.resolve():
+        forbidden |= load_eval_13grams(args.eval_exact_dir, None, None, tok=tok)
+    return forbidden
+
+
 def _make_ultralong_verbatim_recall(
     tok,
     paras: list[str],
     rng: random.Random,
     target_tokens: int,
     effort: str,
-) -> tuple[list[int], str] | None:
+) -> tuple[list[int], str, dict] | None:
     """Procedurally generate a 16K-52K multi-turn multi-needle verbatim-copy prompt (zero test overlap)."""
     from inkling.prepare_data_v3 import RECALL_FORMS, RECALL_TOPICS
 
@@ -191,9 +202,7 @@ def cmd_prompts(args) -> None:
 
     args.output.mkdir(parents=True, exist_ok=True)
     tok = AutoTokenizer.from_pretrained(str(args.model_path), local_files_only=True)
-    forbidden = load_eval_13grams(args.eval_dir, args.eval_raw, args.sec5_raw, tok=tok)
-    if args.eval_exact_dir and args.eval_exact_dir.exists():
-        forbidden |= load_eval_13grams(args.eval_exact_dir, args.eval_raw, args.sec5_raw, tok=tok)
+    forbidden = _load_all_eval_13grams(args, tok)
     print(f"[v4 prompts] Loaded {len(forbidden):,} forbidden eval 13-grams", flush=True)
 
     rng = random.Random(args.seed)
@@ -374,9 +383,7 @@ def cmd_sft_verified(args) -> None:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     tok = AutoTokenizer.from_pretrained(str(args.model_path), local_files_only=True)
-    forbidden = load_eval_13grams(args.eval_dir, args.eval_raw, args.sec5_raw, tok=tok)
-    if args.eval_exact_dir and args.eval_exact_dir.exists():
-        forbidden |= load_eval_13grams(args.eval_exact_dir, args.eval_raw, args.sec5_raw, tok=tok)
+    forbidden = _load_all_eval_13grams(args, tok)
     print(f"[v4 sft] Loaded {len(forbidden):,} forbidden eval 13-grams", flush=True)
 
     rng = random.Random(args.seed)
@@ -573,9 +580,7 @@ def cmd_targeted_v5_prompts(args) -> None:
 
     args.output.mkdir(parents=True, exist_ok=True)
     tok = AutoTokenizer.from_pretrained(str(args.model_path), local_files_only=True)
-    forbidden = load_eval_13grams(args.eval_dir, args.eval_raw, args.sec5_raw, tok=tok)
-    if args.eval_exact_dir and args.eval_exact_dir.exists():
-        forbidden |= load_eval_13grams(args.eval_exact_dir, args.eval_raw, args.sec5_raw, tok=tok)
+    forbidden = _load_all_eval_13grams(args, tok)
     print(f"[v5 prompts] Loaded {len(forbidden):,} forbidden eval 13-grams", flush=True)
 
     rng = random.Random(args.seed)
@@ -803,7 +808,7 @@ def _post_rollout(
     top_p: float,
     seed: int,
     timeout: float,
-) -> tuple[str, list[int], str]:
+) -> tuple[str, str]:
     payload = {
         "model": model,
         "prompt": prompt_ids,
@@ -824,7 +829,7 @@ def _post_rollout(
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         body = json.loads(resp.read().decode("utf-8"))
     choice = body["choices"][0]
-    return choice.get("text", ""), [], choice.get("finish_reason", "stop")
+    return choice.get("text", ""), choice.get("finish_reason", "stop")
 
 
 def cmd_rollout_vllm(args) -> None:
@@ -886,7 +891,7 @@ def cmd_rollout_vllm(args) -> None:
             max_tok = int(args.max_tokens_override or row.get("max_tokens", 2048))
             for att in range(3):
                 try:
-                    txt, _, fr = _post_rollout(
+                    txt, fr = _post_rollout(
                         u,
                         str(args.model_path),
                         row["prefix_ids"],
@@ -978,9 +983,7 @@ def cmd_build(args) -> None:
 
     args.output.mkdir(parents=True, exist_ok=True)
     tok = AutoTokenizer.from_pretrained(str(args.model_path), local_files_only=True)
-    forbidden = load_eval_13grams(args.eval_dir, args.eval_raw, args.sec5_raw, tok=tok)
-    if args.eval_exact_dir and args.eval_exact_dir.exists():
-        forbidden |= load_eval_13grams(args.eval_exact_dir, args.eval_raw, args.sec5_raw, tok=tok)
+    forbidden = _load_all_eval_13grams(args, tok)
 
     rows: list[dict] = []
     seen_ids: set[str] = set()

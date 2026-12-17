@@ -5,6 +5,7 @@
 # folded path; files f4x<n>pm), the rank-80 distilled 1/1 and 2/2 (merged; files D<n>r80st) and Original 3/3.
 # Output: runs/e2e/<OUT>-<name>-<task>.jsonl (env OUT, default clean).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; cd $R; O=${OUT:-clean}
 A=$R/X26-a-universal/checkpoint-48m.pt; F=$R/X26-a-fixed4-lora/checkpoint-48m.pt
 E80=$R/X26-E48fr80-p1d1/checkpoint-48m.pt; D80=$R/X26-D48fr80-p2d2/checkpoint-48m.pt; P=${PROMPTS:-$R/e2e/prompts}
@@ -19,4 +20,4 @@ job() {  # COND CKPT NAME [ENV]
   job D1st $E80 D1r80st "OURO_LORA_RANK=80"; job D2st $D80 D2r80st "OURO_LORA_RANK=80"
   job native3st - native3st
 } | { [ -n "$REVERSE" ] && tac || cat; } | flock $Q.lock sh -c "cat >> $Q"
-for g in "$@"; do setsid nohup ./grid_worker.sh $g $Q 1 > /dev/null 2>&1 < /dev/null & done
+for g in "$@"; do setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 1 > /dev/null 2>&1 < /dev/null & done

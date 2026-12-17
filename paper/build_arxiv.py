@@ -2,7 +2,8 @@
 
 Changes: preprint option, author, figure paths, code URL at the end of the abstract.
 Output: arxiv/main.tex, arxiv/main.pdf, arxiv/main.bbl, arxiv/arxiv.tar.gz (main.tex, main.bbl, acl.sty, acl_natbib.bst,
-figs/*.pdf) and arxiv/ARXIV_SUBMISSION.md (metadata with the abstract as plain text). Needs tectonic and pdfinfo.
+figs/*.pdf), arxiv/ARXIV_SUBMISSION.md (metadata with the abstract as plain text), plus synced copies at
+paper/loopbridge.pdf and paper/ARXIV_SUBMISSION.md. Needs tectonic and pdfinfo.
 
 usage: python paper/build_arxiv.py
 """

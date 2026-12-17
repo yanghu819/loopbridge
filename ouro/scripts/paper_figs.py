@@ -1,6 +1,6 @@
-"""Paper figures (PDF for LaTeX, PNG for README) and generated LaTeX tables, all from results/paper_numbers.json.
+"""Paper figures (PDF for LaTeX, PNG for README) and generated LaTeX tables, all from ouro/results/paper_numbers.json.
 
-usage: python scripts/paper_figs.py  ->  paper/figs/fig*.{pdf,png}, paper/figs/tab_*.tex
+usage: python ouro/scripts/paper_figs.py  ->  paper/figs/fig*.{pdf,png}, paper/figs/tab_*.tex
 One palette everywhere (see OURS / DIST / ... below); each main-text figure makes one point, the full data are in
 appendix figures and tables.
 """
@@ -693,14 +693,14 @@ def fig_lev():
     save(fig, "fig_lev")
 
 
-def tab_equal(model="1.4B-T"):
-    """Table 17: Figure 9 in numbers, with Distilled 2/2 and the average over the eight benchmarks (LaTeX rows from
-    paper_numbers.json)."""
+def tab_equal(model="2.6B-T"):
+    """Table 16 (Appendix J): Figure 9 in numbers, with Distilled 2/2 and the average over the eight benchmarks (LaTeX
+    rows from paper_numbers.json)."""
     def pm(a, b, iv):   # the gap as the difference of the shown values; the paired interval as computed
         d = round(round(a, 1) - round(b, 1), 1)
         sign = r"\up{%.1f}" if d > 0 else r"\dn{%.1f}" if d < 0 else "%.1f"   # a zero gap carries no sign
         return sign % abs(d) + ("" if iv is None else ci(iv[1], iv[2]))
-    rows = [e for e in PN["equal_aligned"] if e.get("model") == model]   # LoopBridge (per-loop caches), as Figure 11
+    rows = [e for e in PN["equal_aligned"] if e.get("model") == model]   # LoopBridge (per-loop caches), as Figure 9
     v = lambda e, k: f"{e[k]:.1f}" if k in e else "--"   # same22: the same adapter reading 2 prefill loops
     lines = [rf"{e['bench']} & {e['n']:,} & {e['native2']:.1f} & {v(e, 'dist2')} & {v(e, 'same22')} & {e['ours']:.1f} & "
              rf"{e['native4']:.1f} & {pm(e['ours'], e['native2'], e['vs2'])} & "
@@ -713,7 +713,7 @@ def tab_equal(model="1.4B-T"):
 
 
 def fig_aligned(name="fig_taskmap_domains"):
-    """Appendix D domain breakdown: 1x4 delta heatmaps (LoopBridge m/n - Original n/n) across all 16 (m, n)
+    """Figure 8 (Appendix D) domain breakdown: 1x4 delta heatmaps (LoopBridge m/n - Original n/n) across all 16 (m, n)
     pairs on MMLU, BBH, GSM8K, and RULER-16K."""
     from matplotlib.colors import LinearSegmentedColormap
 
@@ -760,7 +760,7 @@ def fig_aligned(name="fig_taskmap_domains"):
 
 
 def tab_lev():
-    """Appendix table: Lev decision models, every trained prefill count m minus the same-training control (native n/n)
+    """Table 21 (Appendix M): Lev decision models, every trained prefill count m minus the same-training control (native n/n)
     at every number of decision loops n, both directions (LaTeX rows from paper_numbers.json, lev)."""
     both = next((r for r in PN.get("lev", []) if r["label"] == "both directions"), None)
     if not both:
@@ -783,8 +783,9 @@ def tab_lev():
 
 
 def tab_main(key="main_table", name="tab_main", include_distilled=True):
-    """Table 1 / Appendix controls: fixed configurations grouped by decode loops (accuracy on the items all rows share;
-    bold: best of each group; LaTeX rows from paper_numbers.json, main_table).
+    """Table 4 (tab_main_pareto) / Table 19 (Appendix L, tab_main) / Table 14 (Appendix I, tab_main14): fixed
+    configurations grouped by decode loops (accuracy on the items all rows share; bold: best of each group; LaTeX rows
+    from paper_numbers.json, main_table).
     With include_distilled=False, produces the pure Pareto main-body table (Original n/n, Training-free 4/n, LoopBridge 4/n);
     with include_distilled=True, produces the full Appendix table including Distilled r16/r80 controls."""
     T = {r["bench"]: r for r in PN.get(key, [])}
@@ -797,7 +798,7 @@ def tab_main(key="main_table", name="tab_main", include_distilled=True):
         groups = [(1, ["native 1/1", "training-free 4/1", "aligned adapter 4/1"]),
                   (2, ["native 2/2", "training-free 4/2", "aligned adapter 4/2"]),
                   (4, ["native 4/4"])]
-    if name == "tab_main14":   # Ouro-1.4B: the one-decode-loop comparison of Section 5.7
+    if name == "tab_main14":   # Ouro-1.4B: the one-decode-loop comparison of Appendix I (Table 14)
         groups = [g for g in groups if g[0] != 2]
     if include_distilled:
         show = {"native 1/1": (r"Original {\scriptsize(Ouro)}", "1/1"), "native 2/2": (r"Original {\scriptsize(Ouro)}", "2/2"), "native 4/4": (r"Original {\scriptsize(Ouro)}", "4/4"),
@@ -830,7 +831,7 @@ def tab_main(key="main_table", name="tab_main", include_distilled=True):
 
 
 def tab_lr():
-    """Main-text ablation (c): the whole learning-rate schedule scaled by 0.3, 1 and 3 for the distilled control
+    """Table 20c (Appendix L): the whole learning-rate schedule scaled by 0.3, 1 and 3 for the distilled control
     (Distilled 1/1) and for LoopBridge (4/1), 11-benchmark average (paper_numbers.lr_check)."""
     L = PN.get("lr_check", {})
     if not L:
@@ -843,7 +844,7 @@ def tab_lr():
 
 
 def tab_tokens():
-    """Main-text ablation (b), transposed: 11-benchmark average of the one-cache LoopBridge at 4/1 and 4/2 against the
+    """Table 20b (Appendix L), transposed: 11-benchmark average of the one-cache LoopBridge at 4/1 and 4/2 against the
     number of answer tokens it is trained on (rank 16; paper_numbers.ablations)."""
     A = {(r["label"], r["cell"]): r["avg"] for r in PN.get("ablations", [])}
     toks = [("6M tokens", "6M"), ("12M tokens", "12M"), ("24M tokens", "24M"), ("48M tokens", "48M")]
@@ -857,7 +858,7 @@ def tab_tokens():
 
 
 def tab_repro():
-    """Table 10 (Appendix H): native Ouro-2.6B 4/4 under our evaluation and as reported by Ouro (paper_numbers.json, repro)."""
+    """Table 13 (Appendix H): native Ouro-2.6B 4/4 under our evaluation and as reported by Ouro (paper_numbers.json, repro)."""
     from decimal import Decimal, ROUND_HALF_UP   # 90.85 -> 90.9 (published values have two decimals)
     f = lambda x: "--" if x is None else str(Decimal(repr(x)).quantize(Decimal("0.1"), ROUND_HALF_UP))
     rows = [f"{r['bench']} & {f(r['ours'])} & {f(r['reported'])} & {r['items']:,} \\\\" for r in PN.get("repro", [])]
@@ -865,11 +866,11 @@ def tab_repro():
 
 
 def tab_aligned():
-    """Appendix: the aligned loop adapter's full map on the main-table benchmarks, every prefill m / decode n cell and
+    """Table 12 (Appendix D): the aligned loop adapter's full map on the main-table benchmarks, every prefill m / decode n cell and
     native n/n (each column on the items all available configurations share), plus the 11-benchmark average; bold: the
     best m at each n (paper_numbers.json, aligned_cells)."""
     rows = PN.get("aligned_cells", [])
-    short = {"MMLU-Pro": "MMLU-P", "MATH-500": "MATH", "BBH 3-shot": "BBH", "HumanEval+": "HE+",   # the column names of Table 1
+    short = {"MMLU-Pro": "MMLU-P", "MATH-500": "MATH", "BBH 3-shot": "BBH", "HumanEval+": "HE+",   # the column names of Table 4
              "HellaSwag": "HellaSw.", "Winogrande": "Winogr.", "RULER-16K": "RULER"}
     hdr = " & ".join(rf"\multicolumn{{1}}{{c}}{{{short.get(r['bench'], r['bench'])}}}" for r in rows)
     lines = [rf"configuration & {hdr} & \multicolumn{{1}}{{c}}{{Avg.}} \\", r"\midrule"]
@@ -907,7 +908,7 @@ def _time(task, cond, model="Ouro-2.6B"):
 
 
 def fig_depth():
-    """Appendix B: full prefill depth sweep up to m = 16 (honestly showing the m = 12, 16 off-manifold collapse
+    """Figure 7 (Appendix B): full prefill depth sweep up to m = 16 (honestly showing the m = 12, 16 off-manifold collapse
     on both m<=4 and wide m<=16 adapters!). Unified palette: Orange (n=1) & Charcoal (n=2)."""
     rows = PN.get("depth_sweep", [])
     tasks = [t for t in TIMED if any(r["bench"] == SWEEP_NAME[t] for r in rows)]
@@ -940,7 +941,7 @@ def fig_depth():
 
 
 def fig_batched(name="fig_batched"):
-    """Figure 9 (Appendix K): unified wall-time frontier across batch 1, batch 8, and batch 32."""
+    """Figure 11 (Appendix K): unified wall-time frontier across batch 1, batch 8, and batch 32."""
     B = PN.get("batched_serving", {})
     tasks = [t for t in TIMED if _time(t, "native1st")]
     sizes = [b for b in (8, 32) if all(f"{c}@{b}" in B for c in ("native1st", "a4x1pm", "D1st", "native2st"))]
@@ -1008,7 +1009,7 @@ def fig_batched(name="fig_batched"):
 
 
 def tab_batched():
-    """Appendix: the batched serving numbers behind fig_batched (both n=1 and n=2 rows transparently!)."""
+    """Table 17 (Appendix K): the batched serving numbers behind fig_batched (both n=1 and n=2 rows transparently!)."""
     B = PN.get("batched_serving", {})
     rows = [("Original 1/1", "native1st"), ("Distilled 1/1", "D1st"), ("Distilled 1/1 r80", "D1r80st"),
             ("LoopBridge 4/1", "a4x1pm"), None,
@@ -1022,13 +1023,13 @@ def tab_batched():
         if f"{c}@32" not in B:
             continue
         sh = r"\rowcolor{oursbg} " if c.startswith(("a4", "f4")) else ""
-        t = " & ".join(f"{B[f'{c}@{b}']['s_per_request']:.3f}" if f"{c}@{b}" in B else "--" for b in (8, 32))   # 3 decimals: ratios in Sec 5.5 follow from the printed times
+        t = " & ".join(f"{B[f'{c}@{b}']['s_per_request']:.3f}" if f"{c}@{b}" in B else "--" for b in (8, 32))   # 3 decimals: ratios in Appendix K follow from the printed times
         lines.append(rf"{sh}{lab} & {B[f'{c}@32']['acc']:.1f} & {t} & {B[f'{c}@32']['prefill_pct']:.0f} \\")
     (OUT / "tab_batched.tex").write_text("\n".join(lines) + "\n")
 
 
 def fig_tbatched(name="fig_tbatched"):
-    """Figure 7: Ouro-2.6B-Thinking served in batches of 16 and 32 (paper_numbers thinking_batched): accuracy of the
+    """Figure 12 (Appendix K): Ouro-2.6B-Thinking served in batches of 16 and 32 (paper_numbers thinking_batched): accuracy of the
     served answers against wall seconds per request on all 1,319 GSM8K problems for Original 2/2, Original 4/4, and
     LoopBridge 4/2; horizontal arrow marks LoopBridge 4/2's wall-time reduction relative to Original 4/4."""
     T = PN.get("thinking_batched", {})
@@ -1077,7 +1078,7 @@ def fig_tbatched(name="fig_tbatched"):
 
 
 def tab_tbatched():
-    """Table 15 (Appendix K): Ouro-2.6B-Thinking served in batches (paper_numbers thinking_batched): accuracy and wall
+    """Table 18 (Appendix K): Ouro-2.6B-Thinking served in batches (paper_numbers thinking_batched): accuracy and wall
     seconds per request on all 1,319 GSM8K problems (batch 16 and 32)."""
     T = PN.get("thinking_batched", {})
     rows = [("Original 2/2", "native2st"), ("Original 4/4", "native4st"), ("Distilled 2/2", "D2st"),
@@ -1095,7 +1096,7 @@ def tab_tbatched():
 
 
 def tab_time():
-    """Appendix: per-request distributions behind Figure 2 (200 requests per task, batch 1)."""
+    """Table 7 (Appendix A): per-request distributions behind Figure 2 (200 requests per task, batch 1)."""
     rows = [r for r in PN.get("time_breakdown", []) if "total_median" in r]
     confs = [("a4x1pm", "LoopBridge 4/1"), ("a4x2pm", "LoopBridge 4/2"), ("native1st", "Original 1/1"), ("native2st", "Original 2/2"),
              ("native4st", "Original 4/4")]
@@ -1114,7 +1115,7 @@ def tab_time():
 
 
 def tab_plateau():
-    """Appendix: stopping depth of the prefill gain per benchmark and decode depth (paper_numbers.plateau)."""
+    """Table 8 (Appendix B): stopping depth of the prefill gain per benchmark and decode depth (paper_numbers.plateau)."""
     lines = []
     for ki, (key, name) in enumerate((("plateau_extrapolated", r"$m{\le}4$"), ("plateau", r"$m{\le}16$"))):
         if ki and lines:
@@ -1125,7 +1126,7 @@ def tab_plateau():
 
 
 def tab_depthwide():
-    """Appendix: the depth sweep behind Figure 7, the adapter trained on m in {1,2,3,4,6,8,12,16} (paper_numbers
+    """Table 10 (Appendix B): the depth sweep behind Figure 7, the adapter trained on m in {1,2,3,4,6,8,12,16} (paper_numbers
     depth_sweep, adapter "wide"), accuracy per benchmark and decode depth against prefill loops m; best m in bold."""
     rows = [r for r in PN.get("depth_sweep", []) if r["adapter"] == "wide"]
     if not rows:
@@ -1148,7 +1149,7 @@ def tab_depthwide():
 
 
 def tab_depth14():
-    """Appendix: Ouro-1.4B depth sweep (paper_numbers.depth_sweep_14), accuracy per benchmark and decode depth against
+    """Table 11 (Appendix C): Ouro-1.4B depth sweep (paper_numbers.depth_sweep_14), accuracy per benchmark and decode depth against
     prefill loops m; the best m of each row in bold; '--' where that depth was not evaluated."""
     rows = PN.get("depth_sweep_14", [])
     if not rows:
@@ -1168,7 +1169,7 @@ def tab_depth14():
 
 
 def tab_prefilltrn():
-    """Appendix (v2): prefill depth sweep with the prefill frozen or trained (paper_numbers.prefill_trainable), accuracy
+    """Table 9 (Appendix B): prefill depth sweep with the prefill frozen or trained (paper_numbers.prefill_trainable), accuracy
     per benchmark, decode depth and arm against prefill loops m, items both arms share; the best m of each row in bold;
     last column the stopping depth m* of the plateau rule ('--' where the rule finds none)."""
     P = PN.get("prefill_trainable", {})
@@ -1194,7 +1195,7 @@ def tab_prefilltrn():
 
 
 def tab_build():
-    """Main text, Table 2a: LoopBridge architectural ablation at prefill 4 / decode 1 (every row serves all trained
+    """Table 20a (Appendix L): LoopBridge architectural ablation at prefill 4 / decode 1 (every row serves all trained
     (m, n) pairs): KV maps vs decoder-only LoRA (rank 16 and parameter-matched rank 80) and one-cache variant."""
     T = PN["main_table"]
     avg = lambda l: (None if any(r.get(l) is None for r in T) else sum(r[l] for r in T) / len(T))
@@ -1215,7 +1216,7 @@ def tab_build():
     (OUT / "tab_build.tex").write_text("\n".join(lines) + "\n")
 
 if __name__ == "__main__":
-    # Zero-duplication Ouro figure set (Fig 1-2 + Appendix Figs 5-7, 9-11) + 17 generated tables
+    # Zero-duplication Ouro figure set (Figs. 1-2 + Appendix Figs. 7-9, 11-13) + 17 generated tables
     fig_tps_teaser(); fig0(); fig_aligned(); fig_tbatched(); fig_lev()
     fig_depth(); fig_equal(); fig_batched()
     tab_main(include_distilled=False, name="tab_main_pareto"); tab_main(include_distilled=True, name="tab_main"); tab_build(); tab_tokens(); tab_lr(); tab_time(); tab_prefilltrn(); tab_plateau(); tab_depthwide()

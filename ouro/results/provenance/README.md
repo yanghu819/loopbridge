@@ -1,9 +1,10 @@
 # Provenance
 
-Every number in the paper is recomputed by `ouro/scripts/paper_numbers.py` from the per-item scores in
-`ouro/results/items/`. This directory records where each of those item sets came from. It is written by
-`ouro/scripts/provenance.py`, run on the evaluation machines after the last evaluation; machine names and addresses
-are removed from logs.
+Every Ouro and Lev number in the paper is recomputed by `ouro/scripts/paper_numbers.py` from the per-item scores in
+`ouro/results/items/`. This directory records where each of those item sets came from (26.4B Inkling-2 and SWE-bench
+provenance is archived in `inkling/results/provenance.json` and verified by `inkling/verify_paper_numbers.py`). It is
+written by `ouro/scripts/provenance.py`, run on the evaluation machines after the last evaluation; machine names and
+addresses are removed from logs.
 
 | path | content |
 |---|---|

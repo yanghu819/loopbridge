@@ -21,7 +21,7 @@
 #   vl_lb_4_3_onpolicy_12m           -> loopbridge-4x3-onpolicy-12m/checkpoint-12m.pt   (4/3 +LoRA control)
 #   vl_lb_5_3_kvonly_12m             -> loopbridge-5x3-kvonly-12m/checkpoint-12m.pt     (OOD m=5 probe)
 #   vl_lb_universal_kvonly_nosynth_18m -> loopbridge-univ-0synth-18m/checkpoint-18m.pt  (0%-synth universal r=0)
-#   vl_lb_3_1_24m                    -> loopbridge-3x1-24m/checkpoint-24m.pt            (Table 3 LB 3/1 +LoRA)
+#   vl_lb_3_1_24m                    -> loopbridge-3x1-24m/checkpoint-24m.pt            (Tables 22, 23, 25--27 LB 3/1 +LoRA)
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -170,7 +170,7 @@ if [[ "$ARM" == "4_1_agent_v10" ]]; then
     --data "${DATA_AGENT_V10}" --init-ckpt "${INIT_V8}" \
     --planned-tokens 11000000 --stop-tokens 11000000 --save-every-m 6,11 \
     --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.30 \
-    --peak-lr 5e-5 --min-lr 5e-6
+    --peak-lr 5e-5 --min-lr 5e-6 --seed 41847
 fi
 
 if [[ "$ARM" == "distilled_1_1_35m" ]]; then
@@ -179,11 +179,11 @@ if [[ "$ARM" == "distilled_1_1_35m" ]]; then
     --mode distilled --cells 1x1 --teacher-passes 4 --gradient-checkpointing \
     --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,24 \
     --lora-rank 128 --freeze-sink --jsd-beta 0.30 \
-    --peak-lr 1.5e-4 --min-lr 1.5e-5
+    --peak-lr 1.5e-4 --min-lr 1.5e-5 --seed 31847
   run_train vl_distilled_1_1_35m \
     --mode distilled --cells 1x1 --teacher-passes 4 --gradient-checkpointing \
     --data "${DATA_AGENT_V10}" --init-ckpt "${OUT_DIR}/vl_distilled_1_1_s1_24m/checkpoint-24m.pt" \
     --planned-tokens 11000000 --stop-tokens 11000000 --save-every-m 6,11 \
     --lora-rank 128 --freeze-sink --jsd-beta 0.30 \
-    --peak-lr 5e-5 --min-lr 5e-6
+    --peak-lr 5e-5 --min-lr 5e-6 --seed 41847
 fi

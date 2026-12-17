@@ -216,8 +216,6 @@ TASK_MAP_14 = [("MMLU", "L:O14x-{c}-mmlu:acc"), ("GSM8K", "L:O14x-{c}-gsm:" + GF
                ("RULER-4K", "B:O14-{c}f:ruler4k"), ("RULER-8K", "B:O14-{c}f:ruler8k"), ("RULER-16K", "B:O14-{c}f:ruler16k")]
 # same-training controls on Ouro-2.6B: LoRA distillation of native n/n (arms E, D, H; launch_x26_distill.sh)
 DISTILLED = {1: "E48f", 2: "D48f", 3: "H48f"}   # controls that also supervise the first answer token (--first-target)
-DISTILLED_COUNTS = {1: (8, 1, 15), 2: (3, 2, 15), 3: (2, 3, 15)}
-DISTILLED_COUNTS_14 = {1: (6, 3, 15), 2: (4, 4, 15)}   # Ouro-1.4B controls X14-E48f, X14-D48f (App. models)
 DISTILLED_KEYS = [k.replace("{c}", "{d}") for _, k in TASK_MAP + TASK_MAP_14] + ["L:o26x-{d}-mmlufull:acc",
                                                                                   "L:o26x-{d}-gsmfull:" + GF]
 MEANS += [("Task map 1.4B", f"{c} {bench}", key.format(c=c)) for bench, key in TASK_MAP_14
@@ -238,10 +236,22 @@ def fname(key):
     return key.replace(":", "__").replace("/", "_") + ".json.gz"
 
 
+_MV_FUNCS = None
+_MV_GOLD_CACHE = {}
+
+
 def mvfull(gold, text):
-    from math_verify import parse, verify
+    global _MV_FUNCS
+    if _MV_FUNCS is None:
+        from math_verify import parse, verify
+        _MV_FUNCS = (parse, verify)
+    parse, verify = _MV_FUNCS
     try:
-        return float(verify(parse("$" + gold + "$"), parse(text)))
+        g_parsed = _MV_GOLD_CACHE.get(gold)
+        if g_parsed is None:
+            g_parsed = parse("$" + gold + "$")
+            _MV_GOLD_CACHE[gold] = g_parsed
+        return float(verify(g_parsed, parse(text)))
     except Exception:
         return 0.0
 
@@ -300,16 +310,17 @@ def read_lm(runs, run, metric, filt=None):
         STAMP[run] = max(stamp for stamp, _ in newest.values())
     out = {}
     for task, (_, f) in newest.items():
-        for line in open(f):
-            r = json.loads(line)
-            if filt and r.get("filter") != filt:
-                continue
-            if metric in ("mvfull", "boxed"):  # MATH-500 against the reference answer: whole answer / final answer
-                out[f"{task}/{r['doc_id']}"] = (mvfull if metric == "mvfull" else boxed)(r["doc"]["answer"], r["resps"][0][0])
-            elif metric in TEXT:
-                out[f"{task}/{r['doc_id']}"] = TEXT[metric](r)
-            elif metric in r:
-                out[f"{task}/{r['doc_id']}"] = float(r[metric])
+        with open(f) as fh:
+            for line in fh:
+                r = json.loads(line)
+                if filt and r.get("filter") != filt:
+                    continue
+                if metric in ("mvfull", "boxed"):  # MATH-500 against the reference answer: whole answer / final answer
+                    out[f"{task}/{r['doc_id']}"] = (mvfull if metric == "mvfull" else boxed)(r["doc"]["answer"], r["resps"][0][0])
+                elif metric in TEXT:
+                    out[f"{task}/{r['doc_id']}"] = TEXT[metric](r)
+                elif metric in r:
+                    out[f"{task}/{r['doc_id']}"] = float(r[metric])
     return out
 
 
@@ -319,7 +330,10 @@ def load_raw(runs, key):
         return read_lm(runs, name, rest[0], rest[1] if len(rest) > 1 else None)
     if kind == "P":  # evalplus results of score_evalplus.py: P:<run>:<dataset>:<base|plus>
         f = f"{runs}/lmeval/out/{name}/evalplus_{rest[0]}.jsonl"
-        return {f"{rest[0]}/{r['doc_id']}": float(r[rest[1]]) for r in map(json.loads, open(f))} if os.path.exists(f) else {}
+        if not os.path.exists(f):
+            return {}
+        with open(f) as fh:
+            return {f"{rest[0]}/{r['doc_id']}": float(r[rest[1]]) for r in map(json.loads, fh)}
     if kind == "T":  # all shards <name>_s0, _s1, ... (GSM8K: 4, MATH-500: 5); empty unless every shard has samples
         shards = sorted({d.rsplit("_", 1)[1] for d in glob.glob(f"{runs}/lmeval/out/{name}_s[0-9]")})
         if not shards or not all(glob.glob(f"{runs}/lmeval/out/{name}_{s}/*/samples_*.jsonl") for s in shards):
@@ -330,9 +344,10 @@ def load_raw(runs, key):
         return out
     out = {}
     for f in glob.glob(f"{runs}/bench/{name}/s*/{rest[0]}.jsonl"):
-        for line in open(f):
-            r = json.loads(line)
-            out[str(r["id"])] = float(r["score"] if "score" in r else r["correct"])  # bbh: "correct"
+        with open(f) as fh:
+            for line in fh:
+                r = json.loads(line)
+                out[str(r["id"])] = float(r["score"] if "score" in r else r["correct"])  # bbh: "correct"
     return out
 
 
@@ -384,8 +399,9 @@ def keys():
 
 def export(runs, out_dir):
     out_dir.mkdir(parents=True, exist_ok=True)
+    ks = keys()
     missing = []
-    for k in keys():
+    for k in ks:
         try:
             s = load_raw(runs, k)
         except Exception as e:   # one malformed or unreadable key must not end the export (2026-11-08: it did)
@@ -395,11 +411,14 @@ def export(runs, out_dir):
             missing.append(k)
             continue
         p = out_dir / fname(k)
-        if p.exists() and len(json.load(gzip.open(p))["scores"]) > len(s):
-            continue
+        if p.exists():
+            with gzip.open(p) as fh:
+                existing_n = len(json.load(fh)["scores"])
+            if existing_n > len(s):
+                continue
         with gzip.open(p, "wt") as f:
             json.dump(dict(key=k, n=len(s), scores=s, stamp=STAMP.get(k.split(":")[1])), f, separators=(",", ":"))
-    print(f"exported {len(keys()) - len(missing)} item sets to {out_dir}; missing here: {len(missing)}")
+    print(f"exported {len(ks) - len(missing)} item sets to {out_dir}; missing here: {len(missing)}")
     for k in missing:
         print("  missing", k)
 
@@ -459,21 +478,31 @@ def shown_diff(a, b):
     return round(round(a, 1) - round(b, 1), 1)
 
 
+_BOOT_GRP_CACHE = {}
+
+
 def boot(a, b, reps=5000, groups=None):
     """Paired bootstrap of mean(a - b); with `groups` (item -> group), resample groups (LevBench record groups)."""
     ids = sorted(set(a) & set(b), key=str)
     if ids and all(str(i).startswith("helmet/") for i in ids):
         return helmet_boot(a, b, reps)
     d = np.array([a[i] - b[i] for i in ids])
-    rng = np.random.default_rng(0)
     if groups is None:
+        rng = np.random.default_rng(0)
         m = d[rng.integers(0, len(d), (reps, len(d)))].mean(1)
     else:
         g = sorted({groups[i] for i in ids}); pos = {x: j for j, x in enumerate(g)}
         gi = np.array([pos[groups[i]] for i in ids])
         sums, cnts = np.bincount(gi, d, len(g)), np.bincount(gi, None, len(g))
-        draws = rng.integers(0, len(g), (reps, len(g)))
-        m = sums[draws].sum(1) / cnts[draws].sum(1)
+        ck = (len(g), tuple(cnts.tolist()), reps)
+        cached = _BOOT_GRP_CACHE.get(ck)
+        if cached is None:
+            draws = np.random.default_rng(0).integers(0, len(g), (reps, len(g))).astype(np.int32)
+            denom = cnts[draws].sum(1)
+            _BOOT_GRP_CACHE[ck] = (draws, denom)
+        else:
+            draws, denom = cached
+        m = sums[draws].sum(1) / denom
     return dict(n=len(ids), a=100 * np.mean([a[i] for i in ids]), b=100 * np.mean([b[i] for i in ids]),
                 diff=100 * d.mean(), lo=100 * np.percentile(m, 2.5), hi=100 * np.percentile(m, 97.5))
 
@@ -560,7 +589,8 @@ def appendix_checks():
         print(f"Appendix     {path:40s} {got[0]} tok/s at batch {got[1]}" + ("" if got == w else f"  !! paper: {w}"))
     prov = res / "provenance" / "outputs"
     for run, w in (("T14x-S42-bbh", 734), ("T14x-native2-bbh", 28)):   # answers that stop within 60 characters
-        rows = [json.loads(l) for l in gzip.open(prov / f"{run}.jsonl.gz")]
+        with gzip.open(prov / f"{run}.jsonl.gz") as fh:
+            rows = [json.loads(l) for l in fh]
         got = sum(len(r["output"]) < 60 for r in rows if r.get("filter") in (None, "get-answer", "strict-match"))
         out[run + " early stops"] = got
         print(f"Appendix     {run} answers stopping early: {got}" + ("" if got == w else f"  !! paper: {w}"))
@@ -572,12 +602,12 @@ def appendix_checks():
     return out
 
 
-def think_frontier():
+def think_frontier(tput_map=None):
     """Figure 6: Ouro-2.6B-Thinking, average accuracy over the eight benchmarks of Figure 4 (each on the items all five
     configurations share) against decode throughput (best tokens/s over batch sizes at an 8K prompt, Table 10; the
     decode cost depends only on the decode loops and the cache: the adapter at 2/2 decodes as 4/2, the merged LoRA of
     distilled 2/2 as native 2/2)."""
-    tput = {k: v["tokens_per_s"] for k, v in throughput().items()}
+    tput = {k: v["tokens_per_s"] for k, v in (throughput() if tput_map is None else tput_map).items()}
     confs = {"native 2/2": ("native", 2, tput["native2st"]), "native 4/4": ("native", 4, tput["native4st"]),
              "distilled 2/2": ("Df", None, tput["native2st"]), "adapter 2/2": ("S22", None, tput["S42sb"]),
              "adapter 4/2": ("S42", None, tput["S42sb"]),
@@ -975,9 +1005,15 @@ MAIN_CELLS = {("MMLU", "native 1/1"): 51.5, ("MMLU", "loop adapter 4/1"): 66.6, 
               ("RULER-16K", "aligned adapter 4/1"): 64.7, ("RULER-16K", "fixed-4 LoRA 4/1"): 58.3}
 
 
+_TASKMAP_BY_MODEL_BENCH = None
+
+
 def main_key(bench, kind, c, model="Ouro-2.6B"):
     """Item-score key of one main-table entry (the task-map settings of Ouro-2.6B or Ouro-1.4B)."""
-    spec = next(x for x in taskmap_specs() if x[0] == model and x[1] == bench)
+    global _TASKMAP_BY_MODEL_BENCH
+    if _TASKMAP_BY_MODEL_BENCH is None:
+        _TASKMAP_BY_MODEL_BENCH = {(x[0], x[1]): x for x in taskmap_specs()}
+    spec = _TASKMAP_BY_MODEL_BENCH[(model, bench)]
     _, _, key, nkey, dkey = spec
     if kind == "native":
         return nkey.format(n=c)
@@ -1065,7 +1101,6 @@ def same_weights():
 LM_RULES = {"gsm8k_cot": (r"The answer is (\-?[0-9\.\,]+).", dict(case=True, drop=[",", r"\$", r"(?s).*#### ", r"\.$"])),
             "bbh": (r"(?<=the answer is )(.*)(?=.)", {}),
             "mmlu_pro": (r"answer is \(?([ABCDEFGHIJ])\)?", dict(case=True, punct=True))}
-OVERHEAD_PRINTED = (19, 40)   # Limitations: adapter decode time per token vs Original at the same decode loops (%)
 MMLUPRO_LIMIT_PRINTED = {"a4x1pm": 29, "f4x1pm": 21, "D1st": 15, "native1st": 4}   # Section 5.5 and Appendix A (of 200)
 USE_SET2 = True   # the second block of timed requests at batch 1 (time_set2.sh, files clnB*-*)
 USE_SET2_BATCH = True   # the same requests served in batches (batch_set2.sh, files btB*-*)
@@ -1077,6 +1112,16 @@ TIME_TASKS = {"gsmfull": "GSM8K", "math0shot": "MATH-500", "bbh": "BBH", "mmlupr
 _REPLAY_CACHE = None
 _REPLAY_MEM = {}
 _TIMED_REQ_CACHE = {}
+_E2E_JSONL_CACHE = {}
+
+
+def _read_e2e_jsonl(path):
+    """Read and cache small batch-1 timing JSONL files shared across time_breakdown, timed_requests, and timing_repeat."""
+    key = str(path)
+    if key not in _E2E_JSONL_CACHE:
+        with open(path) as fh:
+            _E2E_JSONL_CACHE[key] = [json.loads(line) for line in fh]
+    return _E2E_JSONL_CACHE[key]
 
 
 def replay_score(item, text, target):
@@ -1152,11 +1197,7 @@ def timed_requests(cond, model="Ouro-2.6B"):
     for task in TIME_TASKS:
         for i, block in enumerate(TIME_BLOCKS):
             use = [E2E / f"{p}-{cond}-{task}.jsonl" for p in block]
-            passes = []
-            for f in use:
-                if f.exists():
-                    with open(f) as fh:
-                        passes.append([json.loads(l) for l in fh])
+            passes = [_read_e2e_jsonl(f) for f in use if f.exists()]
             passes = [p for p in passes if len(p) >= 100]
             if not passes:
                 if i == 0:
@@ -1278,9 +1319,7 @@ def batched_passes():
     return dict(max_spread=round(max(spread), 1), ratios=ratios)
 
 
-USE_TBATCH2 = True   # GSM8K requests 401-1,319 served in batches (time_batch_think.sh START=400 N=919; files tbatch2a on a2,
-# tbatch2b / tbatch2c on a1). Never name a pass by case alone (tbatchB vs tbatchb): on the Mac's case-insensitive disk
-# pn_sync.sh copied one over the other.
+USE_TBATCH2 = True   # GSM8K requests 401-1,319 served in batches (time_batch_think.sh START=400 N=919); pass names stay distinct on case-insensitive filesystems.
 THINK_BATCH_BLOCKS = (("tbatch", "tbatchb", "tbatchc"),) + ((("tbatch2a", "tbatch2b", "tbatch2c"),) if USE_TBATCH2 else ())
 
 
@@ -1448,7 +1487,7 @@ def time_breakdown():
         model = "Ouro-2.6B-Thinking" if f.stem.startswith("thinkb-") else "Ouro-2.6B"
         src, rest = f.stem.split("-", 1)
         cond, task = rest.rsplit("-", 1)
-        if task in TIME_TASKS and sum(1 for _ in open(f)) >= 100:
+        if task in TIME_TASKS and len(_read_e2e_jsonl(f)) >= 100:
             files.setdefault((model, cond, task), {})[src] = f
     for (model, cond, task), by_src in sorted(files.items()):
         rows, use = [], []
@@ -1456,14 +1495,14 @@ def time_breakdown():
             have = [by_src[k] for k in sorted(by_src) if k in block]
             if not have:
                 continue
-            passes = [[json.loads(l) for l in open(g)] for g in have]
+            passes = [_read_e2e_jsonl(g) for g in have]
             by_id = [{r["id"]: r for r in p} for p in passes]
             rows += [dict(r, **{k: float(np.mean([b[r["id"]][k] for b in by_id if r["id"] in b]))
                                 for k in ("prefill_s", "decode_s", "total_s")}) for r in passes[0]]
             use += have
         if not rows:   # no clean pass: the first pass (base-)
             use = list(by_src.values())
-            rows = [json.loads(l) for l in open(use[0])]
+            rows = _read_e2e_jsonl(use[0])
         f = use[0]
         sc = [replay_score(r["id"], r["text"], r["target"]) for r in rows]
         pre, tot = sum(r["prefill_s"] for r in rows), sum(r["total_s"] for r in rows)
@@ -1479,7 +1518,8 @@ def time_breakdown():
                         in_tokens=round(float(np.mean([r["prompt_tokens"] for r in rows])), 1),
                         out_tokens=round(float(np.mean([r["new_tokens"] for r in rows])), 1), **dist))
     for f in sorted(E2E.glob("think-*-helmet.jsonl")):
-        rows = [json.loads(l) for l in open(f)][1:]   # the first record is the warm-up
+        with open(f) as fh:
+            rows = [json.loads(l) for l in fh][1:]   # the first record is the warm-up
         if len(rows) < 1107:   # unfinished: all 1,108 HELMET prompts minus the warm-up
             continue
         pre, tot = sum(r["ttft_s"] for r in rows), sum(r["total_s"] for r in rows)
@@ -1545,7 +1585,7 @@ def time_breakdown():
         for block in TIME_BLOCKS:   # the first pass of each request block (the answers are the same in every pass)
             f = E2E / f"{block[0]}-{c}-mmlupro.jsonl"
             if f.exists():
-                rows = [json.loads(l) for l in open(f)]
+                rows = _read_e2e_jsonl(f)
                 cap[c] = cap.get(c, 0) + sum(r["stop"] == "length" for r in rows)
                 tot[c] = tot.get(c, 0) + len(rows)
     if len(cap) == 4:
@@ -1692,7 +1732,6 @@ def plateau(adapter="wide", min_gain=0.5, window=3, prefix=None):
     """Section 4's plateau rule: on a development half of each benchmark (items by a hash of their id), the plateau
     depth m* is the first prefill depth of the sweep that none of the next `window` depths beats by more than
     `min_gain` points; m* and the accuracy at m* and at the deepest depth are reported on the other (test) half."""
-    import hashlib
     half = lambda i: int(hashlib.md5(str(i).encode()).hexdigest(), 16) % 2
     out, omitted = [], set()
     for n in (1, 2):
@@ -1740,14 +1779,17 @@ def plateau(adapter="wide", min_gain=0.5, window=3, prefix=None):
 WIDE_SEEDS = ("X26ws2", "X26ws3")   # further seeds of the wide adapter (SEED=k launch_variant.sh wide)
 
 
-def plateau_seeds():
+def plateau_seeds(wide_rows=None):
     """Appendix: the stopping depth m* of the wide adapter (trained on m <= 16) for seed 0 and WIDE_SEEDS, per benchmark
     and decode depth, and how often the seeds agree (all equal, or within one sampled depth)."""
     import contextlib, io
     per = {}
     for pre in (None,) + WIDE_SEEDS:
-        with contextlib.redirect_stdout(io.StringIO()):
-            rows = plateau("wide", prefix=pre)
+        if pre is None and wide_rows is not None:
+            rows = wide_rows
+        else:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rows = plateau("wide", prefix=pre)
         per[pre or "X26w"] = {(r["n"], r["bench"]): r["m_star"] for r in rows}
     keys = sorted(set.intersection(*(set(v) for v in per.values())))
     out = []
@@ -1771,12 +1813,13 @@ PREFILL_ARMS = (("frozen prefill", "X26w8"), ("trained prefill", "X26pf8"))   # 
 PREFILL_SEEDS = (2, 3)   # SEED=k runs: X26w8s<k>-*, X26pf8s<k>-*
 
 
-def main_gains():
+def main_gains(T=None):
     """Section 5.2: at one decode loop, on how many of the 11 benchmarks both adapters (fixed m=4, LoopBridge) beat
     Original 1/1, and the range of their gains on MMLU, MMLU-Pro, BBH, ARC-C, HumanEval+ and RULER-16K."""
-    import contextlib, io
-    with contextlib.redirect_stdout(io.StringIO()):   # main_table() prints its own lines once, in the export
-        T = main_table()
+    if T is None:
+        import contextlib, io
+        with contextlib.redirect_stdout(io.StringIO()):   # main_table() prints its own lines once, in the export
+            T = main_table()
     arms = ("fixed-4 LoRA 4/1", "aligned adapter 4/1")
     above = sum(all(r[a] > r["native 1/1"] for a in arms) for r in T)
     six = ("MMLU", "MMLU-Pro", "BBH 3-shot", "ARC-C", "HumanEval+", "RULER-16K")
@@ -2002,11 +2045,13 @@ def longctx_maps():
     return out
 
 
-def depth_gains_main():
+def depth_gains_main(sweep_rows=None):
     """Section 4 / Figure 2: gain from m = 1 to the best m <= 8 at one decode loop, adapter trained on m in {1..16}."""
-    import contextlib, io
-    with contextlib.redirect_stdout(io.StringIO()):   # depth_sweep() prints its own lines once, in the main export
-        rows = [r for r in depth_sweep() if r["adapter"] == "wide" and r["n"] == 1]
+    if sweep_rows is None:
+        import contextlib, io
+        with contextlib.redirect_stdout(io.StringIO()):   # depth_sweep() prints its own lines once, in the main export
+            sweep_rows = depth_sweep()
+    rows = [r for r in sweep_rows if r["adapter"] == "wide" and r["n"] == 1]
     out = {}
     for b in ("GSM8K", "MMLU-Pro", "HumanEval+", "RULER-16K"):
         r = next((r for r in rows if r["bench"] == b), None)
@@ -2135,7 +2180,7 @@ def timing_repeat():
         if task not in TIME_TASKS:
             continue
         g = E2E / f"{'clean' if f.stem.startswith('clean3-') else 'base'}-{cond}-{task}.jsonl"   # pass 3 against pass 2
-        a, b = [json.loads(l) for l in open(g)] if g.exists() else [], [json.loads(l) for l in open(f)]
+        a, b = _read_e2e_jsonl(g) if g.exists() else [], _read_e2e_jsonl(f)
         if len(a) < 100 or len(b) < 100:
             continue
         mean = lambda v: float(np.mean([r["total_s"] for r in v]))
@@ -2150,11 +2195,10 @@ def timing_repeat():
         d = [abs(r["total_diff"]) for r in out if r["pass_"] == p]
         if d:
             got = (round(float(np.median(d)), 1), round(max(d), 1), len(d))
-            bad = False   # the spread is not quoted any more; Appendix A only states that the answers are identical
             same = min(r["same_text"] for r in out if r["pass_"] == p)
             print(f"Repeat time  {p:6s} vs previous pass: |difference in time per request| median {got[0]:.1f}%, "
                   f"max {got[1]:.1f}% over {got[2]} configuration-task cells, min same answer {same:.2f}"
-                  + ("  !! paper: (5.9, 22.5, 128)" if bad else "") + ("  !! paper: identical answers" if p == "clean3" and same < 1 else ""))
+                  + ("  !! paper: identical answers" if p == "clean3" and same < 1 else ""))
     return out
 
 
@@ -2620,7 +2664,48 @@ def _compute(counter):
         print(f"{sec:12s} {label:52s} {means[-1]['mean']:6.1f}  n={len(s)}")
     e2e_rows, ratios = e2e_table()
     _TB = time_breakdown()   # printed once (its checks count); later callers reuse it through time_breakdown_rows
-    payload = dict(comparisons=res, means=means, e2e=e2e_rows, e2e_ratios=ratios, throughput=throughput(), lev=lev(), equal=(eq := equal()), equal_aligned=equal("a"), think_seeds=think_seeds(), smaller=smaller_model(e2e_rows, eq), throughput_context=throughput_context(), appendix=appendix_checks(), think_frontier=think_frontier(), repro=repro(), taskmap_cells=taskmap_cells(), main_table=main_table(), gsm_protocol=gsm_protocol(), same_weights=same_weights(), same_weights_seeds=same_weights_seeds(), time_breakdown=_TB, batch_time=batch_time(), timing_repeat=timing_repeat(), depth_sweep=depth_sweep(), depth_gains=depth_gains_main(), main_gains=main_gains(), lora80=lora80(), longctx_maps=longctx_maps(), maps_by_depth=maps_by_depth(), math0_rows=math0_rows(), budget_pairs=budget_pairs(), time_matched=time_matched(), batched_serving=batched_serving(), batched_passes=batched_passes(), thinking_batched=thinking_batched(), depth_sweep_14=depth_sweep_14(), plateau_seeds=plateau_seeds(), prefill_trainable=prefill_trainable(), lr_check=lr_check(), think_sweep=think_sweep(), plateau=plateau(), plateau_extrapolated=plateau("m<=4"), main_table_14=main_table_14(), main_table_14_seeds=SEEDS14_OUT, bbh_stop=bbh_stop_check(), aligned_cells=aligned_cells(), ablations=ablations(), overlap=overlap_check())
+    tput = throughput()
+    lev_rows = lev()
+    eq = equal()
+    eq_a = equal("a")
+    th_seeds = think_seeds()
+    sm = smaller_model(e2e_rows, eq)
+    tput_ctx = throughput_context()
+    app_chk = appendix_checks()
+    th_front = think_frontier(tput)
+    rep_rows = repro()
+    tm_cells = taskmap_cells()
+    mt = main_table()
+    gsm_p = gsm_protocol()
+    sw = same_weights()
+    sw_seeds = same_weights_seeds()
+    bt = batch_time()
+    tr = timing_repeat()
+    ds = depth_sweep()
+    dg = depth_gains_main(ds)
+    mg = main_gains(mt)
+    l80 = lora80()
+    lcm = longctx_maps()
+    mbd = maps_by_depth()
+    m0 = math0_rows()
+    bp = budget_pairs()
+    tm_m = time_matched()
+    bs = batched_serving()
+    bpas = batched_passes()
+    tb = thinking_batched()
+    ds14 = depth_sweep_14()
+    pl_wide = plateau()
+    ps = plateau_seeds(pl_wide)
+    pt = prefill_trainable()
+    lrc = lr_check()
+    ts = think_sweep()
+    pl_ext = plateau("m<=4")
+    mt14 = main_table_14()
+    bbh_s = bbh_stop_check()
+    ac = aligned_cells()
+    abl = ablations()
+    ov = overlap_check()
+    payload = dict(comparisons=res, means=means, e2e=e2e_rows, e2e_ratios=ratios, throughput=tput, lev=lev_rows, equal=eq, equal_aligned=eq_a, think_seeds=th_seeds, smaller=sm, throughput_context=tput_ctx, appendix=app_chk, think_frontier=th_front, repro=rep_rows, taskmap_cells=tm_cells, main_table=mt, gsm_protocol=gsm_p, same_weights=sw, same_weights_seeds=sw_seeds, time_breakdown=_TB, batch_time=bt, timing_repeat=tr, depth_sweep=ds, depth_gains=dg, main_gains=mg, lora80=l80, longctx_maps=lcm, maps_by_depth=mbd, math0_rows=m0, budget_pairs=bp, time_matched=tm_m, batched_serving=bs, batched_passes=bpas, thinking_batched=tb, depth_sweep_14=ds14, plateau_seeds=ps, prefill_trainable=pt, lr_check=lrc, think_sweep=ts, plateau=pl_wide, plateau_extrapolated=pl_ext, main_table_14=mt14, main_table_14_seeds=SEEDS14_OUT, bbh_stop=bbh_s, aligned_cells=ac, ablations=abl, overlap=ov)
     if "--check-only" not in sys.argv:
         OUT.write_text(json.dumps(payload, indent=1))
         print(f"wrote {OUT}; {counter.flags} printed values differ ({bad} in the paired comparisons)")

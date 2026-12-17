@@ -13,7 +13,6 @@ import json
 from pathlib import Path
 import threading
 from time import perf_counter
-import urllib.error
 import urllib.request
 
 from inkling.scoring import score_row

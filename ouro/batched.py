@@ -1,4 +1,4 @@
-"""Batched (padded) forwards for the adapter arms and the refresh-aware arm.
+"""Batched (padded) forwards for the LoopBridge adapter arms and tied-loop distillation controls.
 
 Prefixes are left-padded, suffixes right-padded. RoPE scores depend only on
 relative position, so a shared position offset per row leaves every valid
@@ -10,7 +10,7 @@ import os
 import torch
 import torch.nn.functional as F
 
-from ouro.adapter_model import LiveCache, PrefixState, backbone, first_loop_bank, set_steps, shallow_branch
+from ouro.adapter_model import LiveCache, backbone, first_loop_bank, set_steps, shallow_branch
 from ouro.model import NativeCache
 
 
@@ -31,23 +31,12 @@ def pad_batch(samples, device, pad_id=0):
     return prefix.to(device), pmask.to(device), suffix.to(device), smask.to(device)
 
 
-def _teacher(system, prefix, pmask, suffix_input, full_mask, capture):
-    depth = system.writer.config.num_hidden_layers
+def _teacher(system, prefix, pmask, suffix_input, full_mask):
     first, prefix_state, cache = system.writer_prefix(prefix, 4, pmask.long(), student=False)
     with torch.no_grad():
-        system.capture_enabled = capture
-        hidden, cache = backbone(system.writer, suffix_input, cache, 4, full_mask.long())
-        system.capture_enabled = False
+        hidden, _ = backbone(system.writer, suffix_input, cache, 4, full_mask.long())
         logp = system.writer.lm_head(hidden).float().log_softmax(-1)
-        S = suffix_input.shape[1]
-        suffix_state = None
-        if capture:
-            suffix_state = PrefixState(
-                list(system.raw_keys),
-                [cache.value_cache[3 * depth + l][:, :, -S:] for l in range(depth)],
-                cache.cos, cache.sin)
-            system.raw_keys = [None] * depth
-    return first, prefix_state, logp, suffix_state
+    return first, prefix_state, logp
 
 
 def _kl(student_logp, teacher_logp, suffix, keep):
@@ -65,7 +54,7 @@ def adapter_forward(system, samples, device):
     prefix, pmask, suffix, smask = pad_batch(samples, device)
     suffix_input = suffix[:, :-1]
     full = torch.cat((pmask, smask[:, :-1]), dim=1)
-    _, teacher_prefix, teacher_logp, _ = _teacher(system, prefix, pmask, suffix_input, full, False)
+    _, teacher_prefix, teacher_logp = _teacher(system, prefix, pmask, suffix_input, full)
     if system.arm == "C":
         _, student_prefix, _ = system.writer_prefix(prefix, 1, pmask.long())
     else:
@@ -88,7 +77,7 @@ def loopmap_forward(system, samples, device):
         prefix, pmask = prefix[:, -cap:], pmask[:, -cap:]
     suffix_input = suffix[:, :-1]
     full = torch.cat((pmask, smask[:, :-1]), dim=1)
-    first, prefix_state, teacher_logp, _ = _teacher(system, prefix, pmask, suffix_input, full, False)
+    first, prefix_state, teacher_logp = _teacher(system, prefix, pmask, suffix_input, full)
     if system.prefill_steps != 4 or system.prefill_lora:
         with torch.set_grad_enabled(system.prefill_lora):
             _, prefix_state, _ = system.writer_prefix(prefix, system.prefill_steps, pmask.long())
@@ -125,7 +114,7 @@ def loopmap_selflive_forward(system, samples, device, faithful=False, gamma=0.1)
     prefix, pmask, suffix, smask = pad_batch(samples, device)
     suffix_input = suffix[:, :-1]
     full = torch.cat((pmask, smask[:, :-1]), dim=1)
-    first, prefix_state, teacher_logp, _ = _teacher(system, prefix, pmask, suffix_input, full, False)
+    first, prefix_state, teacher_logp = _teacher(system, prefix, pmask, suffix_input, full)
     if system.prefill_steps != 4:
         with torch.no_grad():
             _, prefix_state, _ = system.writer_prefix(prefix, system.prefill_steps, pmask.long())
@@ -189,7 +178,7 @@ def native_lora_forward(system, samples, device, first_target=False):
     prefix, pmask, suffix, smask = pad_batch(samples, device)
     suffix_input = suffix[:, :-1]
     full = torch.cat((pmask, smask[:, :-1]), dim=1)
-    first, _, teacher_logp, _ = _teacher(system, prefix, pmask, suffix_input, full, False)
+    first, _, teacher_logp = _teacher(system, prefix, pmask, suffix_input, full)
     depth, steps = system.reader.config.num_hidden_layers, system.prefill_steps
     prompt_hidden, cache = backbone(system.reader, prefix, NativeCache(steps * depth), steps, pmask.long())
     hidden, _ = backbone(system.reader, suffix_input, cache, steps, full.long())
@@ -214,7 +203,7 @@ def delta_forward(system, samples, device):
     prefix, pmask, suffix, smask = pad_batch(samples, device)
     suffix_input = suffix[:, :-1]
     full = torch.cat((pmask, smask[:, :-1]), dim=1)
-    _, prefix_state, teacher_logp, _ = _teacher(system, prefix, pmask, suffix_input, full, False)
+    _, prefix_state, teacher_logp = _teacher(system, prefix, pmask, suffix_input, full)
     if system.prefill_steps != 4:  # shallower prefill model (arms J/K): its own last-loop KV; teacher stays p4d4
         with torch.no_grad():
             _, prefix_state, _ = system.writer_prefix(prefix, system.prefill_steps, pmask.long())

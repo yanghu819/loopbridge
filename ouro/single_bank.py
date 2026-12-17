@@ -138,8 +138,8 @@ class SingleBankRunner(AdapterRunner):
 
     def __init__(self, system, p, d):
         assert system.arm in ("S", "O", "P")
-        super().__init__(system)
         system.prefill_steps, system.decode_steps = p, d
+        super().__init__(system)
 
     @torch.inference_mode()
     def prefill(self, input_ids, attention_mask=None):
@@ -171,8 +171,8 @@ class AlignedRunner(AdapterRunner):
 
     def __init__(self, system, p, d, premap=False):
         assert system.arm == "a"
-        super().__init__(system)
         system.prefill_steps, system.decode_steps = p, d
+        super().__init__(system)
         self.premap = premap
 
     @torch.inference_mode()
@@ -188,13 +188,14 @@ class AlignedRunner(AdapterRunner):
         del prefix
         if self.premap:
             maps = self.system.loop_adapter
+            eye = torch.eye(maps.v_delta.shape[-1], device=maps.v_delta.device)
             for i in range(len(keys)):   # bank i = decode loop k, layer l; new tensors (m < n repeats a prefill bank)
                 k, l = divmod(i, depth)
                 a, s = maps.k_rot[k, l, :, 0, None], maps.k_rot[k, l, :, 1, None]   # [H, 1, D/2]
                 A, S = torch.cat((1 + a, 1 + a), -1), torch.cat((-s, s), -1)
                 kf = keys[i].float()
                 keys[i] = torch.addcmul(kf * A, torch.roll(kf, kf.shape[-1] // 2, -1), S).to(keys[i].dtype)
-                W = maps.v_delta[k, l].float() + torch.eye(maps.v_delta.shape[-1], device=maps.v_delta.device)
+                W = maps.v_delta[k, l].float() + eye
                 values[i] = torch.einsum("bhti,hoi->bhto", values[i].float(), W).to(values[i].dtype)
         return self.decode(input_ids[:, -1:], SingleBankCache(keys, values, d, per_loop=True))
 

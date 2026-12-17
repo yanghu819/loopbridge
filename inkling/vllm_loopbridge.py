@@ -860,6 +860,8 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
     #                              so Turn t+1 hits 100% clean m-pass prefix [0..clean_cap), recomputes ONLY
     #                              [clean_cap..plen_{t+1}) (<=63 tail + prev assistant + new tool obs) at full m passes,
     #                              and applies suffix-only KV fold ONCE on [clean_cap..plen_{t+1}).
+    #   - `inc_exact`   (APC on) : Policy I-exact (Global-3 Dual-View Shadow) — keeps raw m-pass APC prefix blocks
+    #                              untouched and writes mapped Global-3 prompt KV into static decode shadow buffers.
     if mt_policy in ("inc_clean", "inc_exact"):
         import math
         from vllm.v1.core import kv_cache_coordinator as kv_coord_mod

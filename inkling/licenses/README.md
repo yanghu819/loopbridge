@@ -3,8 +3,8 @@
 LoopBridge itself is licensed under the **MIT License** (see root `LICENSE`).
 The files under `inkling/` integrate or adapt the following open-source benchmarks and serving components:
 
-1. **vLLM / Thinking Machines Day-0 Inkling-2 vLLM Engine** (`inkling/vllm_loopbridge.py`)
-   - Upstream: https://github.com/vllm-project/vllm (Thinking Machines Day-0 `vllm.models.inkling2`)
+1. **vLLM / Thinking Machines Inkling-2 vLLM Engine** (`inkling/vllm_loopbridge.py`)
+   - Upstream: https://github.com/vllm-project/vllm (Thinking Machines' `vllm.models.inkling2`)
    - License: Apache-2.0
 2. **BrowseComp-Plus** (`inkling/eval_browsecomp_plus.py`)
    - Upstream: https://github.com/texttron/BrowseComp-Plus (Chen et al., 2025)

@@ -7,6 +7,7 @@
 # default 400; env START: skip the first START requests of the hash order, for a further block, default 0). With no GPU
 # arguments it only queues (several passes, then start the workers once).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/btime_q.txt; mkdir -p $R/e2e; cd $R; O=${OUT:-tbatch}; N=${N:-400}; S=${START:-0}
 T=${TASK:-gsm8k}; X=${T%8k}; X=${X%500}think; P=$R/e2e/prompts/T26-a42-${T}_think; mkdir -p $P
 for d in $R/lmeval/out/T26-a42-${T}_think_s*; do s=${d##*_}; [ -e $P/$s ] || ln -s $(ls -d $d/*/ | head -1) $P/$s; done
@@ -19,4 +20,4 @@ job() {  # COND CKPT NAME B
     job native2st - native2st $b; job native4st - native4st $b; job D2st $D D2st $b; job a4x2pm $A a4x2pm $b
   done
 } | flock $Q.lock sh -c "cat >> $Q"
-for g in "$@"; do setsid nohup ./grid_worker.sh $g $Q 1 > /dev/null 2>&1 < /dev/null & done
+for g in "$@"; do setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 1 > /dev/null 2>&1 < /dev/null & done

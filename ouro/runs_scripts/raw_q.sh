@@ -7,12 +7,13 @@
 # env ONLY: one task (e.g. ONLY=hellaswag) to add to an earlier queue.
 # env SIZE=14: Ouro-1.4B (run names O14x-raw<m><n>-<task>, RULER O14-raw<m><n>f; GSM8K and MMLU subsets as its task map).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/raw_q.txt; cd $R
 if [ "${SIZE:-26}" = 14 ]; then MP=$M/model-1.4b; P=O14x; B=O14; GSM="gsm --limit 400"; MMLU="mmlu --limit 20"
 else MP=$M/model-2.6b; P=X26; B=X26; GSM=gsmfull; MMLU=mmlufull; fi
 for c in ${CELLS:-raw21 raw31 raw41 raw22 raw42 raw44}; do
   MA="path=$MP,condition=$c,max_length=16384"
-  lm() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ] && echo "./lm1.sh \$GPU $P-$c-$1 - \"$MA\" \"$2\""; }
+  lm() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ] && echo "\"$SCRIPTS_DIR/lm1.sh\" \$GPU $P-$c-$1 - \"$MA\" \"$2\""; }
   set -- $GSM; lm $1 "--tasks gsm8k_cot --num_fewshot 3 $2 $3"; set -- $MMLU; lm $1 "--tasks mmlu --num_fewshot 5 $2 $3"
   lm math "--tasks minerva_math500 --num_fewshot 4"; lm bbh "--tasks bbh_cot_fewshot --limit 60"
   lm arc "--tasks arc_challenge --num_fewshot 25"; lm mmlupro "--tasks mmlu_pro --limit 30"
@@ -21,4 +22,4 @@ for c in ${CELLS:-raw21 raw31 raw41 raw22 raw42 raw44}; do
     lm evalplus "--tasks humanevalplus_chat_local,mbppplus_chat_local" ;; esac
   [ -z "$ONLY" ] && echo "cd $REPO_ROOT && MODEL=$MP DATA=$M/bench BENCHES='ruler4k ruler16k' ./ouro/runs_scripts/bench3.sh $B-${c}f $c - \$GPU 1"
 done | flock $Q.lock sh -c "cat >> $Q"
-for g in "$@"; do setsid nohup ./grid_worker.sh $g $Q 2 > /dev/null 2>&1 < /dev/null & done
+for g in "$@"; do setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 2 > /dev/null 2>&1 < /dev/null & done

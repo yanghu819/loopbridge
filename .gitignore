@@ -10,4 +10,15 @@ paper/latex/*.log
 paper/latex/*.out
 paper/latex/*.bbl
 paper/latex/*.blg
+paper/latex/*.fls
+paper/latex/*.fdb_latexmk
+paper/latex/*.synctex.gz
+paper/latex/*.xdv
 paper/latex/main.pdf
+.pytest_cache/
+/checkpoints/
+/loopbridge-data/
+/data_ms/
+/eval_official_exact/
+/eval_out/
+/runs/

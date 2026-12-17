@@ -159,7 +159,14 @@ class OuroRunner:
 def cache_bytes(cache):
     entries = [
         tensor
-        for banks in (cache.key_cache, cache.value_cache, getattr(cache, "prompt_keys", []), getattr(cache, "prompt_values", []))
+        for banks in (
+            cache.key_cache,
+            cache.value_cache,
+            getattr(cache, "prompt_keys", []),
+            getattr(cache, "prompt_values", []),
+            getattr(cache, "hist_k", []),
+            getattr(cache, "hist_v", []),
+        )
         for tensor in banks
         if tensor is not None
     ]

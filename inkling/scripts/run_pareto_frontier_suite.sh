@@ -10,8 +10,8 @@ set -euo pipefail
 REPO="${REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 VLLM_PY="${VLLM_PY:-python3}"
 VLLM_BIN="${VLLM_BIN:-vllm}"
-M_VL="${M_VL:?Set M_VL to local ThinkingMachines/tml-d24-varloop directory}"
-CKPT_ROOT="${CKPT_ROOT:-${REPO}/checkpoints/tml-d24-varloop}"
+M_VL="${M_VL:-${MODEL_VL:?Set M_VL or MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}}"
+CKPT_ROOT="${CKPT_ROOT:-${CKPT_DIR:-${REPO}/checkpoints/tml-d24-varloop}}"
 [[ -d "${CKPT_ROOT}/tml-d24-varloop" ]] && CKPT_ROOT="${CKPT_ROOT}/tml-d24-varloop"
 OUT="${OUT:-${REPO}/eval_pareto_suite}"
 MRCR_DATA="${MRCR_DATA:-${REPO}/eval_mrcr_decay}"
@@ -19,7 +19,7 @@ RAW_DIR="${RAW_DIR:-${REPO}/data/official_sec5}"
 PROMPT_SRC="${PROMPT_SRC:-${REPO}/eval_official_exact/mrcr_8n_256k_512k.jsonl}"
 
 export PYTHONPATH="$REPO"
-mkdir -p "$OUT/vllm_logs" "$OUT/hw_pareto" "$OUT/h100_80g" "$OUT/lb31_240k" "$OUT/mrcr_decay"
+mkdir -p "$OUT/vllm_logs" "$OUT/hw_pareto" "$OUT/cap_80g" "$OUT/lb31_240k" "$OUT/mrcr_decay"
 
 SERVER_PIDS=()
 wait_gpus_empty() {
@@ -91,7 +91,7 @@ launch_arm() {
 
 # =============================================================================
 # STEP 1 (~6 min, 1 GPU strictly sequential!): Unconfounded single-GPU sequential timing
-# Measures LB 3/1 240K B=1 (Table 3 / Table 25 / Fig. 17) AND eliminates cross-GPU host jitter between
+# Measures LB 3/1 240K B=1 (Table 25 / Fig. 17) AND eliminates cross-GPU host jitter between
 # Orig 1/1, LB 4/1, LB 3/1 at 4K B=16, 16K B=8, 128K B=1, 240K B=1!
 # =============================================================================
 if [ ! -f "$OUT/lb31_240k/vl_lb_4_1_seq.json" ]; then
@@ -147,7 +147,7 @@ fi
 # STEP 2B (~6 min, 3 GPUs parallel): <= 80 GiB GPU VRAM Memory-Budget Verification
 # Proves 26.4B LB 4/2 (both single-turn & Policy I-exact) runs cleanly inside <= 80 GiB!
 # =============================================================================
-if [ ! -f "$OUT/h100_80g/lb_4_2_iex_80g.json" ]; then
+if [ ! -f "$OUT/cap_80g/lb_4_2_iex_80g.json" ]; then
   echo "[$(date +%H:%M:%S)] === STEP 2B: <= 80 GiB GPU VRAM Memory-Budget Verification (3 GPUs parallel) ==="
   wait_gpus_empty
   # Override UTIL_80G_ST / UTIL_80G_IEX for your GPU's total VRAM (defaults target ~69 GiB / ~74 GiB physical VRAM on a high-VRAM GPU;
@@ -161,7 +161,7 @@ if [ ! -f "$OUT/h100_80g/lb_4_2_iex_80g.json" ]; then
 
   # Capture exact live nvidia-smi + vLLM KV/shadow telemetry BEFORE & DURING serving
   "$VLLM_PY" - "$OUT" <<'PY'
-import json, sys, subprocess
+import json, sys
 from pathlib import Path
 from inkling.bench_b300_hero import parse_vllm_log_vram, query_nvidia_smi_mem
 out = Path(sys.argv[1])
@@ -176,7 +176,7 @@ for g, name, log in [
     v["nvidia_smi_startup_mib"] = mem.get(g)
     v["nvidia_smi_startup_gib"] = round(mem.get(g, 0) / 1024.0, 2)
     audit[name] = v
-(out / "h100_80g/vram_audit.json").write_text(json.dumps(audit, indent=2) + "\n")
+(out / "cap_80g/vram_audit.json").write_text(json.dumps(audit, indent=2) + "\n")
 print("80GB_VRAM_AUDIT:", json.dumps(audit, indent=2), flush=True)
 PY
 
@@ -187,7 +187,7 @@ PY
     IFS='|' read -r g name regs <<< "$spec"
     "$VLLM_PY" -m inkling.bench_vllm_timing --label "$name" --url "http://127.0.0.1:$((8000+g))" --model "$M_VL" \
       --prompt-source "$PROMPT_SRC" --regimes "$regs" --repeats 2 --seed 42 \
-      --output "$OUT/h100_80g/${name}.json" > "$OUT/vllm_logs/s2b_client_${name}.log" 2>&1 &
+      --output "$OUT/cap_80g/${name}.json" > "$OUT/vllm_logs/s2b_client_${name}.log" 2>&1 &
     PIDS+=($!)
   done
   for pid in "${PIDS[@]}"; do wait "$pid"; done

@@ -1,6 +1,6 @@
 #!/bin/bash
-# usage: bench3.sh (bench2.sh + DATA=bench dir, e.g. bench-mini) (bench.sh + PP=PYTHONPATH prefix, MODEL=model dir) NAME COND CKPT|- GPUS SHARDS   evaluate_bench.py shards with stall watchdog (resumable).
-# env: BENCHES (default: all), BATCH (batched greedy token budget per step; 0 = one row at a time)
+# usage: bench3.sh NAME COND CKPT|- GPUS SHARDS   evaluate_bench.py shards with stall watchdog (resumable).
+# env: DATA (bench dir, e.g. bench-mini), PP (PYTHONPATH prefix), MODEL (model dir), BENCHES (default: all), BATCH (batched greedy token budget per step; 0 = one row at a time)
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; O=$R/bench/$1; mkdir -p "$O"
 COND=$2; CK=""; [ "$3" != "-" ] && CK="--checkpoint $3"; IFS=, read -ra G <<< "$4"; N=${5:-8}

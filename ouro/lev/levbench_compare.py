@@ -40,10 +40,12 @@ def boot(d, groups, n=5000, seed=0):
 def main():
     root = sys.argv[1]
     if len(sys.argv) > 3:
-        model = f"{sys.argv[2]}-vs-{sys.argv[3]}"
-        deep, nat = load(f"{root}/{sys.argv[2]}"), load(f"{root}/{sys.argv[3]}")
+        lbl_a, lbl_b = sys.argv[2], sys.argv[3]
+        model = f"{lbl_a}-vs-{lbl_b}"
+        deep, nat = load(f"{root}/{lbl_a}"), load(f"{root}/{lbl_b}")
     else:
         model = sys.argv[2]
+        lbl_a, lbl_b = "read4", "native"
         nat, deep = load(f"{root}/{model}-read0"), load(f"{root}/{model}-read4")
     ids = sorted(set(nat) & set(deep), key=str)
     depths = len(next(iter(nat.values()))["logits"])
@@ -53,8 +55,8 @@ def main():
     for k in range(1, depths + 1):
         a = np.array([correct(deep[i], k) for i in ids]); b = np.array([correct(nat[i], k) for i in ids])
         diff, lo, hi = boot(a - b, G(ids))
-        out["depths"][k] = dict(native=100 * b.mean(), read4=100 * a.mean(), diff=diff, lo=lo, hi=hi)
-        print(f"  write {k}: native {100 * b.mean():.1f}  read 4 {100 * a.mean():.1f}  {diff:+.1f} [{lo:+.1f}, {hi:+.1f}]")
+        out["depths"][k] = {lbl_b: 100 * b.mean(), lbl_a: 100 * a.mean(), "diff": diff, "lo": lo, "hi": hi}
+        print(f"  write {k}: {lbl_b} {100 * b.mean():.1f}  {lbl_a} {100 * a.mean():.1f}  {diff:+.1f} [{lo:+.1f}, {hi:+.1f}]")
     for name, key, edges in (("state tokens", "state_tokens", [0, 256, 1024, 10 ** 9]),):
         for lo_e, hi_e in zip(edges[:-1], edges[1:]):
             sel = [i for i in ids if lo_e <= nat[i].get(key, 0) < hi_e]
@@ -62,13 +64,13 @@ def main():
                 continue
             a = np.array([correct(deep[i], 1) for i in sel]); b = np.array([correct(nat[i], 1) for i in sel])
             d, l, h = boot(a - b, G(sel))
-            print(f"  write 1, {name} {lo_e}-{hi_e}: n={len(sel)} native {100 * b.mean():.1f} read4 {100 * a.mean():.1f} {d:+.1f} [{l:+.1f}, {h:+.1f}]")
+            print(f"  write 1, {name} {lo_e}-{hi_e}: n={len(sel)} {lbl_b} {100 * b.mean():.1f} {lbl_a} {100 * a.mean():.1f} {d:+.1f} [{l:+.1f}, {h:+.1f}]")
     tiers = sorted({nat[i].get("tier") for i in ids} - {None})
     for t in tiers:
         sel = [i for i in ids if nat[i].get("tier") == t]
         a = np.array([correct(deep[i], 1) for i in sel]); b = np.array([correct(nat[i], 1) for i in sel])
         d, l, h = boot(a - b, G(sel))
-        print(f"  write 1, tier {t}: n={len(sel)} native {100 * b.mean():.1f} read4 {100 * a.mean():.1f} {d:+.1f} [{l:+.1f}, {h:+.1f}]")
+        print(f"  write 1, tier {t}: n={len(sel)} {lbl_b} {100 * b.mean():.1f} {lbl_a} {100 * a.mean():.1f} {d:+.1f} [{l:+.1f}, {h:+.1f}]")
     with open(f"{root}/{model}-compare.json", "w") as fh:
         json.dump(out, fh, indent=1)
 

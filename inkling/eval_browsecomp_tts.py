@@ -6,7 +6,7 @@ Reads independent multi-seed JSONL outputs produced by `inkling/eval_browsecomp_
     averaging uniformly over confidence ties; zero external verifier).
   - Exact unbiased C(S, k) Pass@k.
   - Parallel wall-clock latency E[max_{i in comb} llm_s] and total GPU-seconds k * E[llm_s].
-  - Paired 830-item clustered bootstrap 95% CIs (R=5000, seed=0).
+  - Per-item SymConf@k score arrays (for downstream 830-item paired bootstrap CIs).
 
 Usage:
   python -m inkling.eval_browsecomp_tts \

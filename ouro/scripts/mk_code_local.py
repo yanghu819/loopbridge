@@ -9,11 +9,29 @@ try:
 except ImportError:
     T = Path(f"{M}/lmeval-pkgs/lm_eval/tasks")
 O = Path(__file__).resolve().parents[1] / "lmeval_tasks"
-HE = f"{M}/hf-lmeval/hub/datasets--openai--openai_humaneval/snapshots/7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544/openai_humaneval/test-00000-of-00001.parquet"
-MB = f"{M}/hf-lmeval/hub/datasets--evalplus--mbppplus/snapshots/b2d74c91837c3f2a20c1299ae98133cbe7cfa077/data/test-00000-of-00001-d5781c9c51e02795.parquet"
+def _find_parquet(env_key, glob_pat, fallback):
+    if os.environ.get(env_key):
+        return os.environ[env_key]
+    matches = sorted(Path(M).glob(glob_pat))
+    return str(matches[-1]) if matches else fallback
+
+
+HE = _find_parquet(
+    "HE_PARQUET",
+    "hf-lmeval/hub/datasets--openai--openai_humaneval/snapshots/*/openai_humaneval/test-*.parquet",
+    f"{M}/hf-lmeval/hub/datasets--openai--openai_humaneval/snapshots/7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544/openai_humaneval/test-00000-of-00001.parquet",
+)
+MB = _find_parquet(
+    "MB_PARQUET",
+    "hf-lmeval/hub/datasets--evalplus--mbppplus/snapshots/*/data/test-*.parquet",
+    f"{M}/hf-lmeval/hub/datasets--evalplus--mbppplus/snapshots/b2d74c91837c3f2a20c1299ae98133cbe7cfa077/data/test-00000-of-00001-d5781c9c51e02795.parquet",
+)
+
+
 def local(src_dir, files, data, renames):
     out = O / (src_dir + "_local"); out.mkdir(parents=True, exist_ok=True)
-    shutil.copy(T / src_dir / "utils.py", out / "utils.py")
+    if not (out / "utils.py").exists():
+        shutil.copy(T / src_dir / "utils.py", out / "utils.py")
     for f in files:
         s = (T / src_dir / f).read_text()
         for a, b in renames.items():

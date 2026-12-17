@@ -5,7 +5,7 @@ stored with the target and paper_numbers.py scores it with the evaluation's rule
 check_replay_scorer.py), so quality and time come from the same requests. `match`: the answer equals the one in
 SAMPLES_DIR (meaningful only when SAMPLES_DIR is the same condition's evaluation).
 
-usage: time_requests.py MODEL_DIR COND CKPT|- SAMPLES_DIR N OUT.jsonl
+usage: python ouro/scripts/time_requests.py MODEL_DIR COND CKPT|- SAMPLES_DIR N OUT.jsonl
   COND: native<d>st | D<d>st (LoRA-distilled, merged; with CKPT) | S<p><d>sb | a<p><d>sb | a<p>x<d>sb (bench_throughput.make)
   SAMPLES_DIR: lm-eval output directory of the same task (its samples_<task>_*.jsonl files; the newest per task)
   N: requests per task file group, chosen by a hash of the item id (the same items for every condition)
@@ -18,10 +18,12 @@ from pathlib import Path
 import sys
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 import torch
 from transformers import AutoTokenizer
 
-from ouro.bench_throughput import make
+from ouro.bench_throughput import make  # noqa: E402
 
 model_dir, cond, ckpt, samples_dir, n, out = sys.argv[1:7]
 n, out = int(n), Path(out)
@@ -33,15 +35,20 @@ for f in glob.glob(os.path.join(samples_dir, "*", "samples_*.jsonl")):
     newest[task] = max(newest.get(task, (stamp, f)), (stamp, f))
 requests = {}
 for task, (_, f) in newest.items():
-    for r in map(json.loads, open(f)):
-        requests.setdefault(f"{task}/{r['doc_id']}", r)   # one record per filter: the prompt and response are shared
+    with open(f) as fh:
+        for r in map(json.loads, fh):
+            requests.setdefault(f"{task}/{r['doc_id']}", r)   # one record per filter: the prompt and response are shared
 key = lambda i: hashlib.md5(i.encode()).hexdigest()
 START = int(os.environ.get("OURO_TIME_START", 0))   # a further block of requests: the next n after the first START
 chosen = sorted(requests, key=key)[START:START + n]
 
 tok = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
 gen_cfg = Path(model_dir) / "generation_config.json"
-eos = json.load(open(gen_cfg)).get("eos_token_id") if gen_cfg.exists() else None
+if gen_cfg.exists():
+    with open(gen_cfg) as fh:
+        eos = json.load(fh).get("eos_token_id")
+else:
+    eos = None
 stop_ids = {e for e in (eos if isinstance(eos, list) else [eos]) + [tok.eos_token_id] if e is not None}
 runner = make(cond, model_dir, None if ckpt == "-" else ckpt, merge=ckpt != "-")
 

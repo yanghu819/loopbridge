@@ -140,11 +140,12 @@ def prepare(args):
     (args.output / "bbh.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out))
     shots = "".join(f"Problem:\n{p}\n\nSolution:\n{s}\n\n" for p, s in MINERVA_SHOTS)
     out = []
-    for line in open(f"{args.raw}/MATH-500/test.jsonl"):
-        r = json.loads(line)
-        out.append(dict(id=f"math500/{r['unique_id']}", task=r["subject"], level=r["level"],
-                        prompt_ids=enc(shots + f"Problem:\n{r['problem']}\n\nSolution:"), answer=normalize(r["answer"]),
-                        max_new_tokens=1024, until=["Problem:"]))
+    with open(f"{args.raw}/MATH-500/test.jsonl") as fh:
+        for line in fh:
+            r = json.loads(line)
+            out.append(dict(id=f"math500/{r['unique_id']}", task=r["subject"], level=r["level"],
+                            prompt_ids=enc(shots + f"Problem:\n{r['problem']}\n\nSolution:"), answer=normalize(r["answer"]),
+                            max_new_tokens=1024, until=["Problem:"]))
     (args.output / "math500.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out))
     dev = pd.read_parquet(f"{args.raw}/mmlu/all/dev-00000-of-00001.parquet")
     test = pd.read_parquet(f"{args.raw}/mmlu/all/test-00000-of-00001.parquet")
@@ -156,7 +157,11 @@ def prepare(args):
         for i, (_, r) in enumerate(group.iterrows()):
             out.append(dict(id=f"mmlu/{subject}/{i}", task=subject, prompt_ids=enc(head + fmt(r)), answer="ABCD"[r["answer"]]))
     (args.output / "mmlu.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out))
-    print(json.dumps({n: sum(1 for _ in open(args.output / f"{n}.jsonl")) for n in ("bbh", "math500", "mmlu")}))
+    counts = {}
+    for n in ("bbh", "math500", "mmlu"):
+        with open(args.output / f"{n}.jsonl") as fh:
+            counts[n] = sum(1 for _ in fh)
+    print(json.dumps(counts))
 
 
 @torch.inference_mode()

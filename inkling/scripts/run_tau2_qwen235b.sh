@@ -28,6 +28,9 @@ cleanup_agents() {
   for pid in "${AGENT_PIDS[@]}"; do
     kill "${pid}" 2>/dev/null || true
   done
+  if (( ${#AGENT_PIDS[@]} )); then
+    wait "${AGENT_PIDS[@]}" 2>/dev/null || true
+  fi
   AGENT_PIDS=()
   sleep 2
 }

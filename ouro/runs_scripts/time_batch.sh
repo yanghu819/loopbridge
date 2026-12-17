@@ -3,6 +3,7 @@
 # 100 requests of GSM8K, MATH-500, BBH and MMLU-Pro as time_controls.sh, at batch sizes $BATCHES (default 32 8 1).
 # Output: runs/e2e/<OUT><B>-<name>-<task>.jsonl and .summary.json (env OUT, default batch).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/btime_q.txt; mkdir -p $R/e2e; cd $R; O=${OUT:-batch}
 A=$R/X26-a-universal/checkpoint-48m.pt; F=$R/X26-a-fixed4-lora/checkpoint-48m.pt
 E=$R/X26-E48f-p1d1/checkpoint-48m.pt; D=$R/X26-D48f-p2d2/checkpoint-48m.pt
@@ -20,4 +21,4 @@ job() {  # COND CKPT NAME B [ENV]
     job a4x2pm $A a4x2pm $b; job a4x2pm $F f4x2pm $b
   done
 } | flock $Q.lock sh -c "cat >> $Q"
-for g in "$@"; do setsid nohup ./grid_worker.sh $g $Q 1 > /dev/null 2>&1 < /dev/null & done
+for g in "$@"; do setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 1 > /dev/null 2>&1 < /dev/null & done

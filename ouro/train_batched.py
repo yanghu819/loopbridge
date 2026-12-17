@@ -1,4 +1,4 @@
-"""Batched (padded) training for LoopBridge adapter arms and refresh-aware controls.
+"""Batched (padded) training for LoopBridge adapter arms and tied-loop distillation controls.
 
 Each rank processes its share of a global batch in microbatches of --micro rows.
 """
@@ -153,8 +153,12 @@ def main():
                                     find_unused_parameters=os.environ.get("OURO_DDP_FIND_UNUSED") == "1") if world > 1 else wrapper
     args.output.mkdir(parents=True, exist_ok=True)
     if rank == 0:
+        active_cells = (
+            U_CELLS if args.arm == "U"
+            else (V_CELLS if args.arm in ("V", "S", "W", "T", "M", "O", "P", "a") else [(system.prefill_steps, system.decode_steps)])
+        )
         setup = {
-            "event": "start", "arm": args.arm, "cells": V_CELLS, "first_target": args.first_target, "freeze_maps": args.freeze_maps, "prefill_lora": args.prefill_lora, "lora_rank": system.lora_rank, "micro": args.micro, "world_size": world,
+            "event": "start", "arm": args.arm, "cells": active_cells, "first_target": args.first_target, "freeze_maps": args.freeze_maps, "prefill_lora": args.prefill_lora, "lora_rank": system.lora_rank, "micro": args.micro, "world_size": world,
             "global_batch": args.global_batch, "microbatch": args.micro,
             "gradient_accumulation": args.global_batch // (world * args.micro),
             "trainable_parameters": sum(p.numel() for p in trainable),

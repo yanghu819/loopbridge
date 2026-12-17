@@ -3,7 +3,7 @@ base-model evaluation does: solution = prompt + completion, evalplus.sanitize, t
 the plus tests. Writes <run>/evalplus_<dataset>.jsonl (doc_id, task_id, base, plus) next to the lm-eval samples;
 paper_numbers.py reads metric `base` / `plus` of key L:<run>:evalplus_<dataset>:<base|plus>.
 
-usage: score_evalplus.py RUNS_DIR RUN...     (executes model-written code; run inside the evaluation container)
+usage: python ouro/scripts/score_evalplus.py RUNS_DIR RUN...     (executes model-written code; run inside the evaluation container)
 """
 import glob
 import json
@@ -37,7 +37,8 @@ def main():
                         f.write(json.dumps(dict(task_id=doc["task_id"], solution=code)) + "\n")
                 subprocess.run([sys.executable, "-m", "evalplus.evaluate", "--dataset", dataset, "--samples", samples,
                                 "--parallel", "32", "--i-just-wanna-run"], check=True, capture_output=True)
-                res = json.load(open(samples.replace(".jsonl", "_eval_results.json")))["eval"]
+                with open(samples.replace(".jsonl", "_eval_results.json")) as fh:
+                    res = json.load(fh)["eval"]
             ok = lambda v, k: float(v[0][k] == "pass")
             by_id = {t: (ok(v, "base_status"), ok(v, "plus_status")) for t, v in res.items()}
             tag = dataset + ("_chat" if "chat" in task else "")

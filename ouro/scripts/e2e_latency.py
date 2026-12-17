@@ -9,11 +9,14 @@ usage: e2e_latency.py MODEL_DIR COND [CKPT|-] TASK N OUT.jsonl   (env START=k: i
         timing only — accuracy comes from the full-set evaluations) | helmet (bench-mini HELMET, ~8K-token prompts, each
         row's own answer budget and stop strings, scored with evaluate_bench.helmet_score on the timed answer)
 """
+import itertools
 import json
 import os
 from pathlib import Path
 import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import torch
 from transformers import AutoTokenizer
@@ -29,7 +32,12 @@ tok = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
 
 def chat_ids(msg):
     return tok.apply_chat_template(msg, add_generation_prompt=True, tokenize=True)
-gen_cfg = json.load(open(Path(model_dir) / "generation_config.json")) if (Path(model_dir) / "generation_config.json").exists() else {}
+gen_cfg_p = Path(model_dir) / "generation_config.json"
+if gen_cfg_p.exists():
+    with open(gen_cfg_p) as fh:
+        gen_cfg = json.load(fh)
+else:
+    gen_cfg = {}
 eos = gen_cfg.get("eos_token_id", tok.eos_token_id)
 stop = set(eos if isinstance(eos, list) else [eos]) | {tok.eos_token_id}
 
@@ -52,15 +60,15 @@ def items():
             ids = chat_ids(msg)
             yield i, ids, r["answer"], 8192
     elif task == "helmet":
-        data_root = os.environ.get("OURO_DATA_DIR", "/dev/shm/big-small-ouro")
+        data_root = os.environ.get("OURO_DATA_DIR") or os.environ.get("M", "/dev/shm/big-small-ouro")
         with open(f"{data_root}/bench-mini/helmet.jsonl") as fh:
-            for line in fh.readlines()[start:start + n]:
+            for line in itertools.islice(fh, start, start + n):
                 r = json.loads(line)
                 yield r["id"], r["prompt_ids"], r, r["max_new_tokens"]
     else:
-        data_root = os.environ.get("OURO_DATA_DIR", "/dev/shm/big-small-ouro")
+        data_root = os.environ.get("OURO_DATA_DIR") or os.environ.get("M", "/dev/shm/big-small-ouro")
         with open(f"{data_root}/bench/{task}.jsonl") as fh:
-            for line in fh.readlines()[start:start + n]:
+            for line in itertools.islice(fh, start, start + n):
                 r = json.loads(line)
                 yield r["id"], r["prompt_ids"], None, 64
 

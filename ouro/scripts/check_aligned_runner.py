@@ -1,15 +1,18 @@
 """Check that the fast aligned decoder (single_bank.AlignedRunner, used for throughput) produces the same greedy tokens
 as the evaluation runner (adapter_model.AdapterRunner with arm a) at a few cells.
 
-    python check_aligned_runner.py MODEL_DIR CHECKPOINT
+    python ouro/scripts/check_aligned_runner.py MODEL_DIR CHECKPOINT
 """
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import torch
 from transformers import AutoTokenizer
 
-from ouro.adapter_model import load_adapter_runner
-from ouro.single_bank import AlignedRunner
+from ouro.adapter_model import load_adapter_runner  # noqa: E402
+from ouro.single_bank import AlignedRunner  # noqa: E402
 
 model_dir, ckpt = sys.argv[1], sys.argv[2]
 tok = AutoTokenizer.from_pretrained(model_dir, trust_remote_code=True)

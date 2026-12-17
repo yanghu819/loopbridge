@@ -31,7 +31,8 @@ ICL_SHOTS = {"trec_coarse": (400, 800), "trec_fine": (400, 800), "banking77": (3
 
 
 def load(path):
-    return [json.loads(line) for line in open(path)]
+    with open(path) as fh:
+        return [json.loads(line) for line in fh]
 
 
 def field(value):
@@ -131,19 +132,23 @@ def icl_data(raw, name):
     if name.startswith("trec"):
         def read(p):
             rows = []
-            for line in open(p, encoding="latin-1"):
-                label, text = line.strip().split(" ", 1)
-                rows.append(dict(text=text, label=label if name == "trec_fine" else label.split(":")[0]))
+            with open(p, encoding="latin-1") as fh:
+                for line in fh:
+                    label, text = line.strip().split(" ", 1)
+                    rows.append(dict(text=text, label=label if name == "trec_fine" else label.split(":")[0]))
             return rows
         return read(raw / "trec_train.label"), read(raw / "trec_test.label")
     if name == "banking77":
-        read = lambda p: [dict(text=r["text"], label=r["category"]) for r in csv.DictReader(open(p))]
+        def read(p):
+            with open(p) as fh:
+                return [dict(text=r["text"], label=r["category"]) for r in csv.DictReader(fh)]
         return read(raw / "banking_train.csv"), read(raw / "banking_test.csv")
     if name == "clinic150":
         read = lambda p: [dict(text=r.text, label=int(r.intent)) for r in pd.read_parquet(p).itertuples()]
         return read(raw / "clinc_train.parquet"), read(raw / "clinc_validation.parquet")
-    rows = [dict(text=r["answer_normalised"] or r["answer"], label=f"{r['scenario']}_{r['intent']}")
-            for r in csv.DictReader(open(raw / "nlu.csv"), delimiter=";") if (r["answer_normalised"] or r["answer"])]
+    with open(raw / "nlu.csv") as fh:
+        rows = [dict(text=r["answer_normalised"] or r["answer"], label=f"{r['scenario']}_{r['intent']}")
+                for r in csv.DictReader(fh, delimiter=";") if (r["answer_normalised"] or r["answer"])]
     random.Random(42).shuffle(rows)
     cut = int(0.9 * len(rows))
     return rows[:cut], rows[cut:]

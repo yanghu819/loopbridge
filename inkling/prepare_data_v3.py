@@ -234,7 +234,7 @@ def _has_13gram_overlap(text: str, forbidden: set[tuple[str, ...]]) -> bool:
     return False
 
 
-def load_eval_13grams(eval_dir: Path, raw_dir: Path, sec5_raw: Path, tok=None) -> set[tuple[str, ...]]:
+def load_eval_13grams(eval_dir: Path, raw_dir: Path | None = None, sec5_raw: Path | None = None, tok=None) -> set[tuple[str, ...]]:
     """Collect 13-gram fingerprints from ALL official evaluation benchmarks."""
     ngrams: set[tuple[str, ...]] = set()
 
@@ -243,50 +243,54 @@ def load_eval_13grams(eval_dir: Path, raw_dir: Path, sec5_raw: Path, tok=None) -
         if len(ws) < 13:
             return
         if len(ws) > max_words:
-            # Cover head, middle, and tail (where the actual question lives)
+            # Cover head and tail (where the actual question lives)
             half = max_words // 2
             ws = ws[:half] + ws[-half:]
         for i in range(len(ws) - 12):
             ngrams.add(tuple(ws[i : i + 13]))
 
     # 1. Eval JSONLs (gpqa_diamond_high, livecodebench_v6_high, longbench_v2_128k, mrcr_8n, graphwalks_bfs, apex, bfcl)
-    if eval_dir.exists():
+    if eval_dir and eval_dir.exists():
         for fp in sorted(eval_dir.glob("*.jsonl")):
-            for line in fp.open(encoding="utf-8", errors="ignore"):
-                if not line.strip():
-                    continue
-                r = json.loads(line)
-                found_str = False
-                for key in ("prompt_text", "question", "problem", "input", "context"):
-                    val = r.get(key)
-                    if isinstance(val, str) and len(val) >= 40:
-                        add_text(val)
-                        found_str = True
-                msgs = r.get("messages")
-                if isinstance(msgs, list):
-                    for m in msgs:
-                        if isinstance(m, dict) and isinstance(m.get("content"), str):
-                            add_text(m["content"], max_words=1000)
+            with fp.open(encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if not line.strip():
+                        continue
+                    r = json.loads(line)
+                    found_str = False
+                    for key in ("prompt_text", "question", "problem", "input", "context"):
+                        val = r.get(key)
+                        if isinstance(val, str) and len(val) >= 40:
+                            add_text(val)
                             found_str = True
-                if not found_str and tok is not None and isinstance(r.get("prompt_ids"), list):
-                    add_text(tok.decode(r["prompt_ids"], skip_special_tokens=True))
+                    msgs = r.get("messages")
+                    if isinstance(msgs, list):
+                        for m in msgs:
+                            if isinstance(m, dict) and isinstance(m.get("content"), str):
+                                add_text(m["content"], max_words=1000)
+                                found_str = True
+                    if not found_str and tok is not None and isinstance(r.get("prompt_ids"), list):
+                        add_text(tok.decode(r["prompt_ids"], skip_special_tokens=True))
 
     # 2. Raw benchmark sources (GPQA, LCB v5/v6, Apex)
-    gpqa = raw_dir / "gpqa_diamond_mc.parquet"
-    if gpqa.exists():
-        for r in pq.read_table(gpqa).to_pylist():
-            add_text(str(r.get("problem", "")))
-    for fn in ("lcb_test5.jsonl", "lcb_test6.jsonl"):
-        p = raw_dir / fn
-        if p.exists():
-            for line in p.open(encoding="utf-8", errors="ignore"):
-                if line.strip():
-                    r = json.loads(line)
-                    add_text(str(r.get("question_content", "")))
-    ap = sec5_raw / "apex_2025.parquet"
-    if ap.exists():
-        for r in pq.read_table(ap).to_pylist():
-            add_text(str(r.get("problem", "")))
+    if raw_dir is not None:
+        gpqa = raw_dir / "gpqa_diamond_mc.parquet"
+        if gpqa.exists():
+            for r in pq.read_table(gpqa).to_pylist():
+                add_text(str(r.get("problem", "")))
+        for fn in ("lcb_test5.jsonl", "lcb_test6.jsonl"):
+            p = raw_dir / fn
+            if p.exists():
+                with p.open(encoding="utf-8", errors="ignore") as fh:
+                    for line in fh:
+                        if line.strip():
+                            r = json.loads(line)
+                            add_text(str(r.get("question_content", "")))
+    if sec5_raw is not None:
+        ap = sec5_raw / "apex_2025.parquet"
+        if ap.exists():
+            for r in pq.read_table(ap).to_pylist():
+                add_text(str(r.get("problem", "")))
 
     return ngrams
 
@@ -1022,6 +1026,10 @@ def main() -> None:
     parser.add_argument("--max-new-tokens", type=int, default=2048)
     parser.add_argument("--seed", type=int, default=20261122)
     args = parser.parse_args()
+    if args.mode == "rollout_vllm" and args.prompts is None:
+        parser.error("--prompts is required for rollout_vllm mode")
+    if args.mode == "build" and args.rollouts is None:
+        parser.error("--rollouts is required for build mode")
 
     tok = AutoTokenizer.from_pretrained(str(args.model_path), local_files_only=True)
     if args.mode == "rollout_vllm":
