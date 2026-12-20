@@ -1,7 +1,7 @@
 {
   "benchmark": "single_gpu_live_vllm_systems_hero",
   "timestamp": "2026-12-01 02:58:11",
-  "hardware": "1x NVIDIA GPU per arm, 8 arms isolated on GPUs 0..7",
+  "hardware": "1x NVIDIA GPU-A per arm, 8 arms isolated on GPUs 0..7",
   "total_wall_s": 538.78,
   "arms": {
     "vl_orig_1_1": {

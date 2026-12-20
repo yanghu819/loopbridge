@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
-  <img alt="LoopBridge: Should Prefill and Decode Loop Equally?" src="docs/assets/hero-light.svg" width="100%">
+  <img alt="LoopBridge: Deep Prefill, Shallow Decode for Efficient Looped Transformers" src="docs/assets/hero-light.svg" width="100%">
 </picture>
 
 <br/>
@@ -31,7 +31,7 @@ Looped Transformers reuse a shared block for *n* loops per token, even though at
     <img src="docs/assets/teaser_horizontal.png" alt="LoopBridge shifts the accuracy-speed Pareto frontier across SWE-bench Verified, multi-turn search/tool agents, 26.4B single-turn, and 2.6B dense Ouro" width="98%">
   </picture>
   <br/>
-  <sub><b>Asymmetric looping (<i>m</i>/<i>n</i>, <i>m</i> &gt; <i>n</i>) raises accuracy at native <i>n</i>-loop speed across coding agents, search/tool agents, single-turn tasks, and dense models</b> (single GPU; up &amp; right = better). (a) <b>26.4B SWE-bench Verified</b> (Full 500, 3-seed): symmetric <code>1/1</code> bends backward from token inflation, whereas <code>LB 4/1</code> hits <b>73.7 ± 0.4%</b> (<b>1.80×</b> vs. <code>3/3</code>, <b>2.33×</b> vs. <code>4/4</code>), beating equal-budget <code>Distilled 1/1</code> by <b>+8.3*</b> (<b>1.47×</b>). (b) <b>26.4B Search &amp; Tool Agents</b> (29,944 episodes): <code>r=0 4/3</code> matches <code>4/4</code> at <b>1.32×</b>, <code>4/2</code> <b>+3.2</b> at <b>1.82×</b>, <code>4/1</code> <b>+11.3</b> at <b>2.09×</b>. (c) <b>26.4B Single-Turn</b> (512K): <code>4/2</code> <b>+5.3*</b> at <b>1.73×</b>, <code>4/1</code> <b>+16.1*</b> at <b>2.72×</b>. (d) <b>2.6B Ouro</b> (11-Bench): <code>4/2</code> <b>+5.4</b> at <b>2.12×</b>, <code>4/1</code> <b>+14.0</b> at <b>4.11×</b>.</sub>
+  <sub><b>Asymmetric looping (<i>m</i>/<i>n</i>, <i>m</i> &gt; <i>n</i>) raises accuracy at native <i>n</i>-loop speed across coding agents, search/tool agents, single-turn tasks, and dense models</b> (single GPU-B in (a), single GPU-A in (b)–(d); up &amp; right = better). (a) <b>26.4B SWE-bench Verified</b> (Full 500, 3-seed): symmetric <code>1/1</code> bends backward from token inflation, whereas <code>LB 4/1</code> hits <b>73.7 ± 0.4%</b> (<b>1.80×</b> vs. <code>3/3</code>, <b>2.33×</b> vs. <code>4/4</code>), beating equal-budget <code>Distilled 1/1</code> by <b>+8.3*</b> (<b>1.47×</b>). (b) <b>26.4B Search &amp; Tool Agents</b> (29,944 episodes): <code>r=0 4/3</code> matches <code>4/4</code> at <b>1.32×</b>, <code>4/2</code> <b>+3.2</b> at <b>1.82×</b>, <code>4/1</code> <b>+11.3</b> at <b>2.09×</b>. (c) <b>26.4B Single-Turn</b> (512K): <code>4/2</code> <b>+5.3*</b> at <b>1.73×</b>, <code>4/1</code> <b>+16.1*</b> at <b>2.72×</b>. (d) <b>2.6B Ouro</b> (11-Bench): <code>4/2</code> <b>+5.4</b> at <b>2.12×</b>, <code>4/1</code> <b>+14.0</b> at <b>4.11×</b>.</sub>
 </p>
 
 ---
@@ -189,7 +189,7 @@ cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' '!inklin
 
 ```bibtex
 @misc{hu2026loopbridge,
-  title  = {{LoopBridge}: Should Prefill and Decode Loop Equally?},
+  title  = {{LoopBridge}: Deep Prefill, Shallow Decode for Efficient Looped Transformers},
   author = {Hu, Yang},
   year   = {2026},
   url    = {https://github.com/yanghu819/loopbridge}

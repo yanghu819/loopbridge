@@ -1,6 +1,6 @@
 {
   "benchmark": "Single-GPU Hardware Serving Pareto (TPS/GPU vs TPS/User), <=80 GiB Cap, and Strictly Sequential Single-GPU Timing",
-  "hardware": "1x NVIDIA GPU, vLLM, TML-d24-varloop (26.4B MoE)",
+  "hardware": "1x NVIDIA GPU-A, vLLM, TML-d24-varloop (26.4B MoE)",
   "step1_sequential_1gpu": {
     "vl_lb_3_1_seq": [
       {

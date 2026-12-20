@@ -21,7 +21,7 @@ Under these conditions, reducing symmetric depth to `Original 1/1` incurs a **to
 
 ## Main Results: Two Points on the Full-500 Pareto Frontier
 
-Evaluated on all 500 SWE-bench Verified issues on single GPUs under the official `TML-d24-varloop-research` protocol (`max_steps=250`, `262K` context, `T=1.0, top_p=1.0, reasoning_effort="high"`) with an **unmodified offline `swebench==4.1.0` grader** (which introduces a uniform ~2.0 pp shift across all arms from 9 live-internet unit tests plus 1 parser false negative `astropy-7606`, plus ~1.0–2.5 pp of test-file collisions, harness differences, and seed variance; Appendix P.3):
+Evaluated on all 500 SWE-bench Verified issues on single GPU-B servers under the official `TML-d24-varloop-research` protocol (`max_steps=250`, `262K` context, `T=1.0, top_p=1.0, reasoning_effort="high"`) with an **unmodified offline `swebench==4.1.0` grader** (which introduces a uniform ~2.0 pp shift across all arms from 9 live-internet unit tests plus 1 parser false negative `astropy-7606`, plus ~1.0–2.5 pp of test-file collisions, harness differences, and seed variance; Appendix P.3):
 
 | Method (`m/n`) | Full 500 | Blind-450 | Δ vs. Distilled 1/1 (McNemar `p`) | Mean LLM s (vs. 3/3) | Cost/Solved (Δ vs. 4/4) | ≥128K (`N=60`) |
 |---|---:|---:|---:|---:|---:|---:|

@@ -1,4 +1,4 @@
-# LoopBridge: Should Prefill and Decode Loop Equally?
+# LoopBridge: Deep Prefill, Shallow Decode for Efficient Looped Transformers
 
 > Looped (recurrent-depth) language models use the same number of loops to read the prompt (prefill) and to generate
 > each answer token (decode), although generation is almost all decoding. We untie the two loop counts (prefill m
@@ -119,9 +119,7 @@ Main findings (95% paired bootstrap intervals in the paper):
     VRAM verification (69.1 GiB single-turn [136.5K KV tokens] / 73.6 GiB Policy I-exact LB 4/2 [27.4K APC tokens, 5.0x capacity reduction]).
 - Baselines: the Ouro distilled baselines move by at most 0.9 points over 0.3x-3x learning rates (0.7 at rank 16, 0.9 at rank 80).
 
-Limitations stated by the author: timings measured on single GPUs up to batch 64 (batch 32 on Ouro, batch 64 on 26.4B MoE; Ouro/single-turn/BC+/tau2 on one
-GPU class, SWE-bench Verified on a separate single-GPU server class; cross-arm speedups always compared within the same
-hardware and harness); on SWE-bench Verified, LB 4/1 retains 96.7% of peak native 3/3 accuracy (-2.53 pp, motivating
+Limitations stated by the author: timings measured on single GPUs up to batch 64 across two hardware classes: higher-throughput GPU-A (batch 32 on Ouro; batch 64 on 26.4B single-turn, BrowseComp-Plus, tau2-bench, and serving sweeps) and lower-throughput GPU-B (SWE-bench Verified); cross-arm speedups are always compared strictly within the same GPU class and harness; on SWE-bench Verified, LB 4/1 retains 96.7% of peak native 3/3 accuracy (-2.53 pp, motivating
 execution-guided verification or self-speculative LoopBridge) and all runs use an unmodified offline swebench==4.1.0
 grader (~2.0 pp uniform offline/parser shift plus 1.0-2.5 pp harness, test-file collision, and seed variance); under extreme cold prefill-dominated
 batching (L=240K, B=32, out=64; 3,840:1 prompt-to-output), chunked-prefill queueing yields 0.98-1.01x batch speedup vs Orig
@@ -138,7 +136,7 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 - THIRD_PARTY_NOTICES.md: third-party attributions and upstream licenses
 - paper/loopbridge.pdf: the compiled arXiv paper (53 pages, 19 figures, 31 tables; SWE-bench Verified in Fig. 1a & Sec. 5.2 + App. P)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (1,889 checks + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
+- inkling/verify_paper_numbers.py: single-command automated verifier (1,891 checks + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit
 - inkling/results/: eval_swebench_verified.json (Full 500, Blind-450, 3-seed, exogenous binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 live checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs
 - ouro/results/provenance/: Ouro run manifests (`runs/`), training configs/logs (`training/`), BBH early-stop traces (`outputs/`), and checkpoint hashes

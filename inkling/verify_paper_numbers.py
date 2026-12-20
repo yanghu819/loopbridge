@@ -149,6 +149,8 @@ def verify_latex_and_provenance(tex: str, v: Verifier) -> None:
         )
     nvidia_prose = re.findall(r"(?<!-)\bNVIDIA\b(?!-smi)", scan_tex, re.I)
     v.eq("hw_single_nvidia_mention", len(nvidia_prose), 1)
+    v.check_true("hw_dummy_gpu_a_defined", "GPU-A" in scan_tex, "Missing GPU-A label in main.tex")
+    v.check_true("hw_dummy_gpu_b_defined", "GPU-B" in scan_tex, "Missing GPU-B label in main.tex")
 
     # 2. All \label{fig:*} and \label{tab:*} must be referenced; zero broken \ref
     all_labels = set(re.findall(r"\\label\{([^}]+)\}", scan_tex))

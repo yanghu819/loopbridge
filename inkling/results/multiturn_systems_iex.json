@@ -1,5 +1,5 @@
 {
-  "hardware": "1x NVIDIA GPU (isolated per arm, 8 arms in parallel across GPUs 0-7)",
+  "hardware": "1x NVIDIA GPU-A (isolated per arm, 8 arms in parallel across GPUs 0-7)",
   "model": "TML-d24-varloop-research (26.4B MoE)",
   "protocol": "Live vLLM --enable-prefix-caching, Policy I-exact (--multi-turn-policy inc_exact), repeats=3, exact append-only token trajectory",
   "arms": {
