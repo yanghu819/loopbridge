@@ -279,12 +279,12 @@ def fig_tps_teaser():
         title="(b) 26.4B Search & Tool Agents (BC+ & τ²)",
         xlabel="Agent wall speedup vs. 4/4 (×)",
         ylabel="2-bench avg (%)",
-        xlim=(0.88, 2.34), ylim=(33.0, 77.5),
+        xlim=(0.88, 2.42), ylim=(33.0, 77.5),
         xticks=[1.0, 1.4, 1.8, 2.2], yticks=[40, 50, 60, 70],
         nat_offs={"4/4": (0, -9.5, "center"), "3/3": (0, -9.5, "center"),
                   "2/2": (-5, -9.5, "center"), "1/1": (-7, -1.5, "right")},
     )
-    ax_mt.text(2.31, mt_ceil + 1.0, f"4/4: {mt_ceil:.1f}%",
+    ax_mt.text(2.39, mt_ceil + 1.0, f"4/4: {mt_ceil:.1f}%",
                fontsize=6.4, color=NAT, fontweight="bold", ha="right", va="bottom")
     ax_mt.annotate("", xy=(mt_lb[1][0], mt_lb[1][1] - 1.2), xytext=(mt_nat[2][0], mt_nat[2][1] + 1.2),
                    arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.05, mutation_scale=7.0), zorder=4)
@@ -292,20 +292,20 @@ def fig_tps_teaser():
                    arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.05, mutation_scale=7.0), zorder=4)
     ax_mt.annotate(
         f"4/3 (r=0): {mt_lb[0][1]:.1f}%\n(≈4/4, {mt_lb[0][0]:.2f}×)",
-        (mt_lb[0][0], mt_lb[0][1]), xytext=(-30, 12), textcoords="offset points",
-        fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="left", va="bottom", linespacing=1.08,
+        (mt_lb[0][0], mt_lb[0][1]), xytext=(-18, 9), textcoords="offset points",
+        fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
         bbox=fs.HALO_TIGHT, zorder=6,
     )
     ax_mt.annotate(
         f"4/2 (r=0): {mt_lb[1][1]:.1f}%\n(+{mt_lb[1][1] - mt_nat[2][1]:.1f}, {mt_lb[1][0]:.2f}×)",
-        (mt_lb[1][0], mt_lb[1][1]), xytext=(-2, 13), textcoords="offset points",
+        (mt_lb[1][0], mt_lb[1][1]), xytext=(-4, 10), textcoords="offset points",
         fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="center", va="bottom", linespacing=1.08,
         bbox=fs.HALO_TIGHT, zorder=6,
     )
     ax_mt.annotate(
         f"4/1: {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[3][1]:.1f}, {mt_lb[2][0]:.2f}×)",
-        (mt_lb[2][0], mt_lb[2][1]), xytext=(-2, 16), textcoords="offset points",
-        fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="right", va="bottom",
+        (mt_lb[2][0], mt_lb[2][1]), xytext=(0, 6), textcoords="offset points",
+        fontsize=6.3, color=OURS_DARK, fontweight="bold", ha="center", va="bottom",
         linespacing=1.08, bbox=fs.HALO_TIGHT, zorder=6,
     )
 
@@ -326,16 +326,14 @@ def fig_tps_teaser():
     )
     ax_st.text(2.95, st_ceil + 1.5, f"4/4: {st_ceil:.1f}%",
                fontsize=6.4, color=NAT, fontweight="bold", ha="right", va="bottom")
-    ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=60, facecolor="none",
-                  edgecolor=OURS, lw=1.35, zorder=4)
+    ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=32, facecolor="none",
+                  edgecolor=OURS, lw=1.15, zorder=4)
     ax_st.annotate(
         f"4/3 (r=0): {st_lb_43[1]:.1f}%", (st_lb_43[0], st_lb_43[1]),
         xytext=(-10, -14), textcoords="offset points",
         fontsize=6.1, color=OURS_DARK, fontweight="bold", ha="center", va="top",
         bbox=fs.HALO_TIGHT, zorder=6,
     )
-    ax_st.annotate("", xy=(st_lb[0][0], st_lb[0][1] - 2.0), xytext=(st_nat[2][0], st_nat[2][1] + 2.0),
-                   arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.05, mutation_scale=7.0), zorder=4)
     ax_st.annotate("", xy=(st_lb[1][0], st_lb[1][1] - 2.1), xytext=(st_nat[3][0], st_nat[3][1] + 2.1),
                    arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.05, mutation_scale=7.0), zorder=4)
     ax_st.annotate(
@@ -364,8 +362,6 @@ def fig_tps_teaser():
     )
     ax_ou.text(4.50, ouro_ceil + 1.5, f"4/4: {ouro_ceil:.1f}%",
                fontsize=6.4, color=NAT, fontweight="bold", ha="right", va="bottom")
-    ax_ou.annotate("", xy=(ouro_lb[0][0], ouro_lb[0][1] - 1.5), xytext=(ouro_nat[2][0], ouro_nat[2][1] + 1.5),
-                   arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.05, mutation_scale=7.0), zorder=4)
     ax_ou.annotate("", xy=(ouro_lb[1][0], ouro_lb[1][1] - 1.7), xytext=(ouro_nat[3][0], ouro_nat[3][1] + 1.7),
                    arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.05, mutation_scale=7.0), zorder=4)
     ax_ou.annotate(
@@ -436,7 +432,7 @@ def fig0():
     rows_top = [
         ("m=1  (Orig 1/1)", m1_mean, f"{m1_mean:.1f}% prefill ({m1_s:.2f}s)  ·  {100 - m1_mean:.1f}% decode", 58.2),
         ("m=3  (LB 3/1)",   m3_mean, f"{m3_mean:.1f}% prefill ({m3_s:.2f}s)  ·  {100 - m3_mean:.1f}% decode", 54.4),
-        ("m=4  (LB 4/1)",   m4_mean, f"{m4_mean:.1f}% prefill ({m4_s:.2f}s, ≤{m4_max:.1f}%)  ·  {100 - m4_mean:.1f}% decode", 50.6),
+        ("m=4  (LB 4/1)",   m4_mean, f"{m4_mean:.1f}% prefill ({m4_s:.2f}s)  ·  {100 - m4_mean:.1f}% decode", 50.6),
     ]
     for lab, pct_pf, txt, y0 in rows_top:
         ax.text(0.8, y0 + bar_h / 2, lab, ha="left", va="center", fontsize=6.9, color=INK, fontweight="bold")
@@ -524,9 +520,8 @@ def fig0():
             cx = gx0 + c_i * (cell_w + col_gap)
             # Highlight primary aligned base pass j(k) in solid vermilion (Tail: j(1)=3, j(2)=4)
             is_primary = (k_num == 2 and p_num == 4) or (k_num == 1 and p_num == 3)
-            is_anch = (k_num == 1 and p_num == 1)
-            fc_c = OURS if is_primary else ("#F4A582" if is_anch else "#FDE8DE")
-            ec_c = OURS_DARK if is_primary else ("#D8764A" if is_anch else "#F3C7B4")
+            fc_c = OURS if is_primary else "#FDE8DE"
+            ec_c = OURS_DARK if is_primary else "#F3C7B4"
             ax.add_patch(FancyBboxPatch((cx, gy), cell_w, cell_h, boxstyle="round,pad=0.05,rounding_size=0.4",
                                         fc=fc_c, ec=ec_c, lw=0.6, zorder=3))
 
@@ -542,7 +537,7 @@ def fig0():
          "Mapped Cache 2\n$(\\tilde{K}_2, \\tilde{V}_2)$  ·  $j(2){=}4$",
          fc="white", ec=OURS, lw=1.0, size=6.4)
     rbox(cache_x, 19.6, cache_w, 7.6,
-         "Mapped Cache 1\n$(\\tilde{K}_1, \\tilde{V}_1)$  ·  $j(1){=}3$ (or $1$)",
+         "Mapped Cache 1\n$(\\tilde{K}_1, \\tilde{V}_1)$  ·  $j(1){=}3$",
          fc="white", ec=OURS, lw=1.0, size=6.4)
 
     # Two clean horizontal arrows from M bus -> Mapped Caches
@@ -554,7 +549,7 @@ def fig0():
          fc="#FFF0E8", ec=OURS, lw=0.85, size=6.3, color=OURS_DARK, weight="bold")
 
     # --- Card 3: Shallow n=2 sequential decode + autoregressive loop-back ---
-    dec_x, dec_w = 110.6, 30.0
+    dec_x, dec_w = 109.4, 29.2
     rbox(dec_x, 31.8, dec_w, 5.6, "Decode Loop 2\nreads $(\\tilde{K}_2, \\tilde{V}_2)$",
          fc="white", ec=OURS, lw=0.95, size=6.7)
     rbox(dec_x, 20.6, dec_w, 5.6, "Decode Loop 1\nreads $(\\tilde{K}_1, \\tilde{V}_1)$",
@@ -562,28 +557,29 @@ def fig0():
     arrow(dec_x + dec_w / 2, 26.4, dec_x + dec_w / 2, 31.6, c=NAT, lw=0.9)
 
     # Single token input box (contrasts visually with multi-token strip in Card 1)
-    rbox(dec_x + 9.0, 10.6, 12.0, 4.4, "token $y_t$", fc="#EDF1F5", ec="#BCC4CE", lw=0.75, size=6.7, color=INK, weight="bold")
+    rbox(dec_x + 8.6, 10.6, 12.0, 4.4, "token $y_t$", fc="#EDF1F5", ec="#BCC4CE", lw=0.75, size=6.7, color=INK, weight="bold")
     arrow(dec_x + dec_w / 2, 15.2, dec_x + dec_w / 2, 20.4, c=NAT, lw=0.9)
 
     # Mapped Caches -> Decode Loops
     arrow(cache_x + cache_w + 0.3, 34.6, dec_x - 0.3, 34.6, c=OURS, lw=1.05)
     arrow(cache_x + cache_w + 0.3, 23.4, dec_x - 0.3, 23.4, c=OURS, lw=1.05)
 
-    # Output arrow -> next token + dashed autoregressive loop-back arc cleanly outside Decode Loop 1
-    arrow(dec_x + dec_w + 0.3, 34.6, 145.2, 34.6, c=INK, lw=0.95)
-    ax.text(146.0, 34.6, "next\ntoken", ha="left", va="center", fontsize=6.8, color=INK, fontweight="bold", linespacing=1.08)
-    ax.annotate("", xy=(dec_x + 21.6, 12.6), xytext=(149.2, 30.8),
+    # Output arrow -> next token + dashed autoregressive loop-back arc cleanly clear of label
+    arrow(dec_x + dec_w + 0.3, 34.6, 143.0, 34.6, c=INK, lw=0.95)
+    ax.text(143.7, 34.6, "next\ntoken", ha="left", va="center", fontsize=6.7, color=INK, fontweight="bold", linespacing=1.08)
+    ax.annotate("", xy=(dec_x + 21.0, 12.6), xytext=(146.5, 30.6),
                 arrowprops=dict(arrowstyle="-|>", lw=0.85, ls="--", color="#88929E",
-                                mutation_scale=7.5, connectionstyle="arc3,rad=-0.30"), zorder=3)
-    ax.text(149.2, 15.6, "auto-\nregressive", ha="center", va="center", fontsize=5.6, color=fs.MUTED, linespacing=1.06)
+                                mutation_scale=7.5, connectionstyle="arc3,rad=-0.25"), zorder=3)
+    ax.text(146.8, 12.6, "next-token\nloop", ha="center", va="center", fontsize=5.6, color=fs.MUTED,
+            linespacing=1.06, bbox=dict(facecolor=fs.SOFT_BG, edgecolor="none", pad=0.15), zorder=5)
 
     # Clean, non-overlapping 2-line footers strictly bounded inside each card's x-span
     ax.text(19.4, 2.5, "Frozen backbone encodes\nprompt once in parallel",
             ha="center", va="center", fontsize=6.2, color=NAT, linespacing=1.18)
     ax.text(73.0, 2.5, "In-place fold (single-turn)\nDual-View Shadow APC (multi-turn)",
             ha="center", va="center", fontsize=6.2, color=NAT, linespacing=1.18)
-    ax.text(131.6, 2.5, "r=0 on var-depth n≥2\nMerged LoRA if OOD / top_p=1.0",
-            ha="center", va="center", fontsize=6.1, color=NAT, linespacing=1.18)
+    ax.text(131.6, 2.5, "Frozen decoder (r=0) on var-depth n≥2\n+Merged LoRA when decode depth is OOD",
+            ha="center", va="center", fontsize=5.9, color=NAT, linespacing=1.18)
 
     save(fig, "fig0_method")
 
@@ -828,7 +824,7 @@ def tab_main(key="main_table", name="tab_main", include_distilled=True):
     else:
         show = {"native 1/1": ("Original", "1/1"), "native 2/2": ("Original", "2/2"), "native 4/4": ("Original", "4/4"),
                 "training-free 4/1": ("Training-free", "4/1"), "training-free 4/2": ("Training-free", "4/2"),
-                "aligned adapter 4/1": (r"\textbf{LoopBridge}", "4/1"), "aligned adapter 4/2": (r"\textbf{LoopBridge}", "4/2")}
+                "aligned adapter 4/1": ("LoopBridge", "4/1"), "aligned adapter 4/2": ("LoopBridge", "4/2")}
     lines = []
     for n, labels in groups:
         labels = [l for l in labels if any(T[b].get(l) is not None for b in benches)]   # rows not run for this model

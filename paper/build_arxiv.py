@@ -22,7 +22,7 @@ SUBS = [
     (r"\usepackage[review]{acl}", r"\usepackage[preprint]{acl}"),
     (r"\author{Anonymous ACL submission}", r"\author{Yang Hu}"),
     ("{../figs/", "{figs/"),
-    ("\\end{abstract}", f"Code and data:\\newline\\url{{{URL}}}.\n\\end{{abstract}}"),
+    ("\\end{abstract}", f"Code and data: \\url{{{URL}}}.\n\\end{{abstract}}"),
     ("in the anonymous supplementary material", f"at \\url{{{URL}}}"),
 ]
 
@@ -33,7 +33,7 @@ def main():
         assert a in tex, f"pattern not found in latex/main.tex: {a[:60]}"
         tex = tex.replace(a, b)
     # PDF metadata (title, author) for the public build only; the review build stays without it
-    title = re.search(r"\\title\{([^}]*)\}", tex).group(1)
+    title = re.sub(r"\\\\\s*", " ", re.search(r"\\title\{([^}]*)\}", tex).group(1)).strip()
     assert tex.count("\\begin{document}") == 1
     tex = tex.replace("\\begin{document}",
                       f"\\hypersetup{{pdftitle={{{title}}},pdfauthor={{Yang Hu}}}}\n\\begin{{document}}")
@@ -86,7 +86,7 @@ def main():
 
 def plain(t):
     """LaTeX abstract -> arXiv plain text."""
-    t = re.sub(r"Code and data:\\newline\\url\{[^}]*\}\.", "", t)
+    t = re.sub(r"Code and data:(?:\\newline|\s+)\\url\{[^}]*\}\.", "", t)
     t = re.sub(r"(\d)\$\\times\$([A-Za-z0-9])", r"\1x\2", t)
     t = re.sub(r"\$([0-9.]+)\\times\$", r"\1x", t)
     t = re.sub(r"\$([0-9.]+)\$--\$([0-9.]+)\\times\$", r"\1-\2x", t)
