@@ -6,7 +6,7 @@ task: mbppplus_chat_local
 dataset_path: json
 dataset_kwargs:
   data_files:
-    test: /root/.cache/evalplus/MbppPlus-v0.2.0-chat.jsonl
+    test: /dev/shm/big-small-ouro/evalplus-data/MbppPlus-v0.2.0-chat.jsonl
 output_type: generate_until
 test_split: test
 doc_to_text: "{{chat_prompt}}"

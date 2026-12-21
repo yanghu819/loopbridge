@@ -1,5 +1,5 @@
 #!/bin/bash
-# sweep_think.sh GPU...: prefill-depth sweep on Ouro-2.6B-Thinking (the advisor's Exp. 2 for the reasoning model), aligned
+# sweep_think.sh GPU...: prefill-depth sweep on Ouro-2.6B-Thinking (aligned
 # adapter T26-a-universal at decode n = 2 and prefill m = 1, 2, 3, 4, 6, 8, on the Thinking benchmarks with short
 # answers or log-likelihood scoring (ARC-C, BBH, MMLU-Pro, HELMET); GSM8K and MATH-500 (thousands of thinking tokens)
 # are left out. Settings as eval_think_aligned.sh (run names T26x-a<m>x2-<task>, T26ne-a<m>x2-helmet); finished

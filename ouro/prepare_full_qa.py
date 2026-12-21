@@ -1,6 +1,6 @@
 """Full RULER and three full LongBench QA tasks; remote-only inputs.
 
-Before first preparation: python -m nltk.downloader -d /root/nltk_data punkt_tab
+Before first preparation: python -m nltk.downloader -d "${NLTK_DATA:-$HOME/nltk_data}" punkt_tab
 The official essay generator uses this NLTK sentence tokenizer resource.
 """
 import argparse

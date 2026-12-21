@@ -9,9 +9,13 @@ parallel — one arm per dedicated GPU — measuring real-hardware:
      with unique prompt prefixes (0% APC), streaming exact TTFT, TPOT (ms/tok),
      per-request & aggregate decode throughput (tok/s), and E2E latency.
   3. Matrix B (Realistic Reasoning Decode): L in {8K, 32K, 128K}, B=1, out=2048.
-  4. Matrix C (Multi-Turn Agentic APC Reuse): 5-turn growing context starting at
-     64K and 128K (+2K new tool obs + 512 decode tokens per turn) at B=1 and B=4,
-     capturing cumulative wall-clock speedup and live Prometheus APC hit rate.
+  4. Matrix C (Synthetic Multi-Turn Prefix-Growth Serving Stress Test): 5-turn growing context starting at
+     64K and 128K (+2K fresh block-aligned suffix tokens per turn; 512 decode tokens generated per turn
+     without feeding generated assistant tokens back into the next turn's prompt) at B=1 and B=4,
+     capturing cumulative wall-clock speedup and steady-state incremental-prefill APC hit rate.
+     (Note: because generated assistant tokens are discarded between turns, all arms share the identical
+     block-aligned prefix-reuse ratio by construction; real append-only assistant re-prefill tax is
+     measured in bench_multiturn_systems.py and live agent runs in Table 26 / Table 29.)
 
 Hard wall-clock budget enforced via --max-wall-s (default 720s = 12 min).
 """
@@ -360,7 +364,10 @@ async def run_multiturn_apc(
                     "e2e_s": round(r.get("e2e_s", 0.0), 4),
                 }
             )
-            # Append simulated assistant turn + new tool observation tokens
+            # Note: appends a fresh block-aligned synthetic suffix (without feeding back the generated
+            # assistant tokens), so Matrix C isolates steady-state incremental-prefill + shadow-fold
+            # overhead at an identical synthetic APC ratio across all arms. Real append-only assistant
+            # re-prefill tax is benchmarked in bench_multiturn_systems.py and live agent evaluations.
             ext = make_unique_prompt(pool, turn_add_tokens, salt_base + idx * 100 + t + 1)
             cur = cur + ext
         return {

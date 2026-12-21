@@ -48,7 +48,7 @@ def _time(task, cond):
 
 def draw(theme):
     c = THEMES[theme]
-    plt.rcParams.update({
+    rc = {
         "font.size": 9.0,
         "font.family": "sans-serif",
         "font.sans-serif": ["Arial", "Liberation Sans", "Helvetica", "DejaVu Sans"],
@@ -57,7 +57,12 @@ def draw(theme):
         "axes.facecolor": c["bg"], "figure.facecolor": c["bg"],
         "xtick.color": c["nat"], "ytick.color": c["nat"], "axes.labelcolor": c["ink"],
         "savefig.dpi": 300,
-    })
+    }
+    with plt.rc_context(rc):
+        _draw_inner(c)
+
+
+def _draw_inner(c):
 
     rows = PN["aligned_cells"]
     avg_cell = {f"native{n}": float(np.mean([r[f"native{n}"] for r in rows])) for n in (1, 2, 3, 4)}
@@ -111,7 +116,7 @@ def draw(theme):
     swe_ceil = swe_nat[0][1]
     _draw_pareto(
         ax_swe, swe_ceil, swe_nat, [], [],
-        title="(a) 26.4B SWE-bench Verified (N=500, 3-seed)",
+        title="(a) 26.4B SWE-bench (N=500; 4/1: 3-seed)",
         xlabel="LLM wall speedup vs. 4/4 (×)", ylabel="Resolved (%)",
         xlim=(0.86, 2.60), ylim=(54.5, 81.5),
         xticks=[1.0, 1.4, 1.8, 2.2, 2.6], yticks=[55, 60, 65, 70, 75, 80],
@@ -120,8 +125,6 @@ def draw(theme):
     )
     ax_swe.text(2.57, swe_ceil + 0.9, f"4/4: {swe_ceil:.1f}%",
                 fontsize=7.6, color=c["nat"], fontweight="bold", ha="right", va="bottom")
-    ax_swe.plot([swe_nat[1][0], swe_v10[0]], [swe_nat[1][1], swe_v10[1]],
-                "-", color=c["ours"], lw=2.3, zorder=3)
     ax_swe.scatter([swe_dist[0]], [swe_dist[1]], marker="s", s=50, color=c["dist"], edgecolor=c["bg"], lw=0.7, zorder=5)
     ax_swe.annotate(f"Dist 1/1: {swe_dist[1]:.1f}%\n({swe_dist[0]:.2f}×)",
                     (swe_dist[0], swe_dist[1]), xytext=(10, -14), textcoords="offset points",
@@ -138,59 +141,55 @@ def draw(theme):
     )
     ax_swe.annotate("", xy=(swe_v10[0] - 0.08, swe_v10[1] - 0.9), xytext=(swe_dist[0] + 0.05, swe_dist[1] + 0.9),
                     arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.45, mutation_scale=9.0), zorder=5)
+    swe_star = "*" if swe["v10_sig_dist"] else ""
     ax_swe.annotate(
-        f"4/1 (3-seed): {swe_v10[1]:.1f}±{swe['v10_sd']:.1f}%\n(+{swe['v10_delta_dist']:.1f}* vs. Dist, {swe['v10_spd_33']:.2f}× vs. 3/3)",
+        f"4/1 (3-seed): {swe_v10[1]:.1f}±{swe['v10_sd']:.1f}%\n(+{swe['v10_delta_dist']:.1f}{swe_star} vs. Dist, {swe['v10_spd_33']:.2f}× vs. 3/3)",
         (swe_v10[0], swe_v10[1]), xytext=(20, -28), textcoords="offset points",
         fontsize=7.6, color=c["ours_text"], fontweight="bold", ha="right", va="top", linespacing=1.14,
         bbox=halo,
         arrowprops=dict(arrowstyle="-", color=c["ours_text"], lw=0.6, shrinkA=0, shrinkB=4.5), zorder=6,
     )
 
-    # Panel (b): 26.4B Search & Tool Agents (zero crossing leader stems)
+    # Panel (b): 26.4B Search & Tool Agents (zero collisions)
     mt_ceil, mt_nat, mt_lb = INKL["mt_nat"][0][1], INKL["mt_nat"], INKL["mt_lb"]
     _draw_pareto(
         ax_mt, mt_ceil, mt_nat, mt_lb, mt_nat[1:],
         title="(b) 26.4B Search & Tool Agents (BC+ & τ²)",
-        xlabel="Agent wall speedup vs. 4/4 (×)", ylabel="2-bench avg (%)",
-        xlim=(0.88, 2.34), ylim=(33.0, 76.5),
-        xticks=[1.0, 1.4, 1.8, 2.2], yticks=[40, 50, 60, 70],
+        xlabel="Agent geom.-mean wall speedup vs. 4/4 (×)", ylabel="2-bench avg (%)",
+        xlim=(0.88, 2.62), ylim=(33.0, 77.5),
+        xticks=[1.0, 1.4, 1.8, 2.2, 2.6], yticks=[40, 50, 60, 70],
         nat_offs={"4/4": (0, -11.5, "center"), "3/3": (0, -11.5, "center"),
                   "2/2": (-6, -11.5, "center"), "1/1": (-9, -1.0, "right")},
     )
-    ax_mt.text(2.31, mt_ceil + 0.9, f"4/4: {mt_ceil:.1f}%",
+    ax_mt.text(2.58, mt_ceil + 0.9, f"4/4: {mt_ceil:.1f}%",
                fontsize=7.6, color=c["nat"], fontweight="bold", ha="right", va="bottom")
-    ax_mt.annotate("", xy=(mt_lb[1][0], mt_lb[1][1] - 1.2), xytext=(mt_nat[2][0], mt_nat[2][1] + 1.2),
-                   arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.15, mutation_scale=8.5), zorder=4)
     ax_mt.annotate("", xy=(mt_lb[2][0], mt_lb[2][1] - 1.4), xytext=(mt_nat[3][0], mt_nat[3][1] + 1.4),
                    arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.15, mutation_scale=8.5), zorder=4)
-    # 4/3 above point without crossing ceiling
     ax_mt.annotate(
         f"4/3 (r=0): {mt_lb[0][1]:.1f}%\n(≈4/4, {mt_lb[0][0]:.2f}×)",
-        (mt_lb[0][0], mt_lb[0][1]), xytext=(-34, 14), textcoords="offset points",
-        fontsize=7.5, color=c["ours_text"], fontweight="bold", ha="left", va="bottom", linespacing=1.1,
-        bbox=halo, zorder=6,
-    )
-    # 4/2 cleanly above point, well clear of right ceiling label
-    ax_mt.annotate(
-        f"4/2 (r=0): {mt_lb[1][1]:.1f}%\n(+{mt_lb[1][1] - mt_nat[2][1]:.1f}, {mt_lb[1][0]:.2f}×)",
-        (mt_lb[1][0], mt_lb[1][1]), xytext=(-4, 14), textcoords="offset points",
+        (mt_lb[0][0], mt_lb[0][1]), xytext=(-16, 12), textcoords="offset points",
         fontsize=7.5, color=c["ours_text"], fontweight="bold", ha="center", va="bottom", linespacing=1.1,
         bbox=halo, zorder=6,
     )
-    # 4/1 placed cleanly above its square (zero curve/fill overlap)
     ax_mt.annotate(
-        f"4/1: {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[3][1]:.1f}, {mt_lb[2][0]:.2f}×)",
-        (mt_lb[2][0], mt_lb[2][1]), xytext=(-2, 18), textcoords="offset points",
-        fontsize=7.6, color=c["ours_text"], fontweight="bold", ha="right", va="bottom",
+        f"4/2 (r=0): {mt_lb[1][1]:.1f}%\n(+{mt_lb[1][1] - mt_nat[2][1]:.1f}, {mt_lb[1][0]:.2f}×)",
+        (mt_lb[1][0], mt_lb[1][1]), xytext=(-4, 13), textcoords="offset points",
+        fontsize=7.5, color=c["ours_text"], fontweight="bold", ha="center", va="bottom", linespacing=1.1,
+        bbox=halo, zorder=6,
+    )
+    ax_mt.annotate(
+        f"4/1 (+LoRA): {mt_lb[2][1]:.1f}%\n(+{mt_lb[2][1] - mt_nat[3][1]:.1f}, {mt_lb[2][0]:.2f}×)",
+        (mt_lb[2][0], mt_lb[2][1]), xytext=(9, 0), textcoords="offset points",
+        fontsize=7.2, color=c["ours_text"], fontweight="bold", ha="left", va="center",
         linespacing=1.12, bbox=halo, zorder=6,
     )
 
-    # Panel (c): 26.4B Single-Turn (transparent hollow 4/3 square so grey 3/3 dot stays visible)
+    # Panel (c): 26.4B Single-Turn (compact hollow 4/3 square)
     st_ceil, st_nat, st_lb_43, st_lb = INKL["nat"][0][1], INKL["nat"], INKL["lb"][0], INKL["lb"][1:]
     _draw_pareto(
         ax_st, st_ceil, st_nat, st_lb, st_nat[2:],
         title="(c) 26.4B Single-Turn (3-Bench, 512K)",
-        xlabel="128K decode speedup vs. 4/4 (×)", ylabel="3-bench avg (%)",
+        xlabel="128K decode speedup vs. 4/4 (×, †proxy)", ylabel="3-bench avg (%)",
         xlim=(0.86, 2.98), ylim=(30.0, 92.5),
         xticks=[1.0, 1.5, 2.0, 2.5, 3.0], yticks=[40, 50, 60, 70, 80],
         nat_offs={"4/4": (0, 10.5, "center"), "3/3": (6, 9.0, "left"),
@@ -198,28 +197,26 @@ def draw(theme):
     )
     ax_st.text(2.95, st_ceil + 1.5, f"4/4: {st_ceil:.1f}%",
                fontsize=7.6, color=c["nat"], fontweight="bold", ha="right", va="bottom")
-    ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=72, facecolor="none",
-                  edgecolor=c["ours"], lw=1.45, zorder=4)
+    ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=44, facecolor="none",
+                  edgecolor=c["ours"], lw=1.35, zorder=4)
     ax_st.annotate(
         f"4/3 (r=0): {st_lb_43[1]:.1f}%", (st_lb_43[0], st_lb_43[1]),
         xytext=(-10, -16), textcoords="offset points",
         fontsize=7.2, color=c["ours_text"], fontweight="bold", ha="center", va="top",
         bbox=halo, zorder=6,
     )
-    ax_st.annotate("", xy=(st_lb[0][0], st_lb[0][1] - 2.0), xytext=(st_nat[2][0], st_nat[2][1] + 2.0),
-                   arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.15, mutation_scale=8.5), zorder=4)
     ax_st.annotate("", xy=(st_lb[1][0], st_lb[1][1] - 2.1), xytext=(st_nat[3][0], st_nat[3][1] + 2.1),
                    arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.15, mutation_scale=8.5), zorder=4)
     ax_st.annotate(
-        f"4/2: {st_lb[0][1]:.1f}%\n(+{st_lb[0][1] - st_nat[2][1]:.1f}*, {st_lb[0][0]:.2f}×)",
-        (st_lb[0][0], st_lb[0][1]), xytext=(12, 9), textcoords="offset points",
-        fontsize=7.6, color=c["ours_text"], fontweight="bold", ha="left", va="center", linespacing=1.12,
+        f"4/2 (+LoRA): {st_lb[0][1]:.1f}%\n(+{st_lb[0][1] - st_nat[2][1]:.1f}*, {st_lb[0][0]:.2f}×†)",
+        (st_lb[0][0], st_lb[0][1]), xytext=(11, 9), textcoords="offset points",
+        fontsize=7.4, color=c["ours_text"], fontweight="bold", ha="left", va="center", linespacing=1.12,
         bbox=halo, zorder=6,
     )
     ax_st.annotate(
-        f"4/1: {st_lb[1][1]:.1f}%\n(+{st_lb[1][1] - st_nat[3][1]:.1f}*, {st_lb[1][0]:.2f}×)",
+        f"4/1 (+LoRA): {st_lb[1][1]:.1f}%\n(+{st_lb[1][1] - st_nat[3][1]:.1f}*, {st_lb[1][0]:.2f}×†)",
         (st_lb[1][0], st_lb[1][1]), xytext=(-12, 16), textcoords="offset points",
-        fontsize=7.6, color=c["ours_text"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
+        fontsize=7.4, color=c["ours_text"], fontweight="bold", ha="center", va="bottom", linespacing=1.12,
         bbox=halo, zorder=6,
     )
 
@@ -227,7 +224,7 @@ def draw(theme):
     _draw_pareto(
         ax_ou, ouro_ceil, ouro_nat, ouro_lb, ouro_nat[2:],
         title="(d) 2.6B Dense Ouro (11-Bench)",
-        xlabel="E2E token speedup vs. 4/4 (×)", ylabel="11-bench avg (%)",
+        xlabel="4-bench E2E tok/s speedup vs. 4/4 (×)", ylabel="11-bench avg (%)",
         xlim=(0.76, 4.55), ylim=(38.0, 84.0),
         xticks=[1.0, 2.0, 3.0, 4.0], yticks=[40, 50, 60, 70, 80],
         nat_offs={"4/4": (2, 10.5, "left"), "3/3": (3, 9.5, "left"),
@@ -235,8 +232,6 @@ def draw(theme):
     )
     ax_ou.text(4.50, ouro_ceil + 1.5, f"4/4: {ouro_ceil:.1f}%",
                fontsize=7.6, color=c["nat"], fontweight="bold", ha="right", va="bottom")
-    ax_ou.annotate("", xy=(ouro_lb[0][0], ouro_lb[0][1] - 1.5), xytext=(ouro_nat[2][0], ouro_nat[2][1] + 1.5),
-                   arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.15, mutation_scale=8.5), zorder=4)
     ax_ou.annotate("", xy=(ouro_lb[1][0], ouro_lb[1][1] - 1.7), xytext=(ouro_nat[3][0], ouro_nat[3][1] + 1.7),
                    arrowprops=dict(arrowstyle="-|>", color=c["ours"], lw=1.15, mutation_scale=8.5), zorder=4)
     ax_ou.annotate(

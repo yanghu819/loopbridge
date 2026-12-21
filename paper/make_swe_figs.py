@@ -209,7 +209,13 @@ def make_mechanism_decomp(d: dict) -> None:
     v10 = arms["lb_4_1_agent_v10_3seed"]
 
     x_grid = np.linspace(24.0, 56.5, 160)
-    for lat, lx, ly in [(110, 27.0, 245), (152, 36.2, 238), (198, 44.5, 224), (257, 53.5, 208)]:
+    ray_specs = [
+        (round(v10["mean_llm_s"]), 27.0, 245),
+        (round(o22["mean_llm_s"]), 36.2, 238),
+        (round(o33["mean_llm_s"]), 44.5, 224),
+        (round(o44["mean_llm_s"]), 53.5, 208),
+    ]
+    for lat, lx, ly in ray_specs:
         y_ray = x_grid * 1000.0 / lat
         mask = (y_ray >= 95) & (y_ray <= 336)
         ax0.plot(x_grid[mask], y_ray[mask], "--", color="#D4D4D4", lw=0.8, zorder=1)

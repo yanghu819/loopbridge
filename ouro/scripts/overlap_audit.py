@@ -20,7 +20,7 @@ from transformers import AutoTokenizer
 from ouro.prepare_adapter_data import AdapterDataset  # noqa: E402
 
 N = 13
-FIELDS = ("question", "Question", "problem", "input", "prompt", "instruction", "ctx", "sentence")   # question text per task
+FIELDS = ("question", "Question", "problem", "input", "prompt", "text", "instruction", "ctx", "sentence")   # question text per task
 P = np.uint64(1000003)
 
 
@@ -35,13 +35,28 @@ def ngram_hashes(ids):
     return h
 
 
+# Canonical EvalPlus task names matching archived ouro/results/overlap/mix-data-48m.json & paper_numbers.py
+TASK_ALIASES = {
+    "humanevalplus_chat_local": "humaneval_chat",
+    "humanevalplus_local": "humaneval_chat",
+    "humaneval_instruct_local": "humaneval_chat",
+    "humaneval_local": "humaneval_chat",
+    "mbppplus_chat_local": "mbpp_chat",
+    "mbppplus_local": "mbpp_chat",
+    "mbpp_plus_instruct_local": "mbpp_chat",
+    "mbpp_instruct_local": "mbpp_chat",
+    "mbpp_local": "mbpp_chat",
+}
+
+
 def main():
     data, model, runs, out, names = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5:]
     tok = AutoTokenizer.from_pretrained(model, local_files_only=True)
     items = {}                                                  # key -> n-gram hashes of its question
     for name in names:
         for f in glob.glob(f"{runs}/lmeval/out/{name}/*/samples_*.jsonl"):
-            task = Path(f).name.split("samples_")[1].rsplit("_", 1)[0]
+            raw_task = Path(f).name.split("samples_")[1].rsplit("_", 1)[0]
+            task = TASK_ALIASES.get(raw_task, raw_task)
             with open(f) as fh:
                 for line in fh:
                     r = json.loads(line)

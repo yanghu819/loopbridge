@@ -23,3 +23,5 @@ PyStemmer>=2.2.0
 loguru>=0.7.2
 # Install official Sierra Research tau2-bench in editable mode so data/ is available (or export TAU2_DATA_DIR=/path/to/tau2-bench/data):
 #   git clone https://github.com/sierra-research/tau2-bench.git && pip install -e ./tau2-bench
+# Offline SWE-bench Verified grading (Section 5.2 / Appendix P):
+#   pip install swebench==4.1.0

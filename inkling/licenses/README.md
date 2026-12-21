@@ -7,10 +7,10 @@ The files under `inkling/` integrate or adapt the following open-source benchmar
    - Upstream: https://github.com/vllm-project/vllm (Thinking Machines' `vllm.models.inkling2`)
    - License: Apache-2.0
 2. **BrowseComp-Plus** (`inkling/eval_browsecomp_plus.py`)
-   - Upstream: https://github.com/texttron/BrowseComp-Plus (Chen et al., 2025)
+   - Upstream: https://github.com/texttron/BrowseComp-Plus (Chen et al., ACL 2026)
    - License: Apache-2.0 (official `QUERY_TEMPLATE`, `GRADER_TEMPLATE`, and XOR canary decryption)
 3. **tau2-bench** (`inkling/eval_tau2_bench.py`)
-   - Upstream: https://github.com/sierra-research/tau2-bench (Barres et al., Sierra Research, 2025)
+   - Upstream: https://github.com/sierra-research/tau2-bench (Barres et al., Sierra Research, ICML 2026)
    - License: MIT (official `tau2` orchestrator, domains, databases, and evaluators)
 4. **OpenAI MRCR & GraphWalks** (`inkling/prepare_official_exact.py`, `inkling/scoring.py`)
    - Upstream: https://huggingface.co/datasets/openai/mrcr, https://huggingface.co/datasets/openai/graphwalks

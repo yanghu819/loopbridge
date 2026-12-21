@@ -124,6 +124,7 @@ run_tts_arm() {
     for g in 0 1 2 3 4 5 6 7; do
       CUDA_VISIBLE_DEVICES=$g "$VLLM_BIN" serve "$M_VL" \
         --tensor-parallel-size 1 --port $((8000+g)) --max-model-len 147456 --gpu-memory-utilization 0.90 \
+        --max-num-batched-tokens 16384 --no-enable-prefix-caching \
         --hf-overrides "{\"text_config\": {\"loop_config\": {\"num_passes\": 3, \"core_start\": 6, \"core_end\": 18, \"gate_rank\": 64, \"is_varloop\": true}, \"loop_num_passes\": ${m}}}" \
         > "$LOG_DIR/tts_${label}_gpu${g}.log" 2>&1 &
       SERVER_PIDS+=($!)

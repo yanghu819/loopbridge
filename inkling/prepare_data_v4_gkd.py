@@ -523,7 +523,7 @@ def cmd_sft_verified(args) -> None:
             if not ans or len(ans) > 10000:
                 continue
             last_q = u_msgs[-1]["content"]
-            if _has_13gram_overlap(last_q[-4000:], forbidden) or _has_13gram_overlap(ans, forbidden):
+            if _has_13gram_overlap(last_q, forbidden) or _has_13gram_overlap(ans, forbidden):
                 leaks_skipped += 1
                 continue
             effort = rng.choice(["medium", "low", "high"])
@@ -772,7 +772,7 @@ def cmd_targeted_v5_prompts(args) -> None:
             u_msgs = [{"role": m["role"], "content": str(m.get("content", ""))} for m in raw_u if m.get("role") in ("user", "assistant")]
             if not u_msgs or u_msgs[-1]["role"] != "user":
                 continue
-            if _has_13gram_overlap(u_msgs[-1]["content"][-4000:], forbidden):
+            if _has_13gram_overlap(u_msgs[-1]["content"], forbidden):
                 leaks_skipped += 1
                 continue
             effort = rng.choice(["medium", "medium", "high"])
@@ -1008,8 +1008,8 @@ def cmd_build(args) -> None:
                 s_ids = s_ids[:2560]
             elif len(s_ids) > 4096:
                 s_ids = s_ids[:4096]
-            # Full-prompt 13-gram decontamination audit across newly built rows
-            full_txt = tok.decode(p_ids, skip_special_tokens=True)
+            # Full-sequence (prefix + suffix) 13-gram decontamination audit across newly built rows
+            full_txt = tok.decode(list(p_ids) + list(s_ids), skip_special_tokens=True)
             if _has_13gram_overlap(full_txt, forbidden):
                 leaks += 1
                 continue
@@ -1029,7 +1029,8 @@ def cmd_build(args) -> None:
                     }
                 )
 
-    assert leaks == 0, f"Detected {leaks} 13-gram eval leaks!"
+    if leaks > 0:
+        print(f"[build] Filtered {leaks} rows with 13-gram eval overlap before writing train.jsonl.", flush=True)
     if not rows:
         raise ValueError("No valid training rows collected in cmd_build; check --inputs paths and filters.")
     rng = random.Random(args.seed)
@@ -1048,7 +1049,8 @@ def cmd_build(args) -> None:
     manifest = {
         "total_rows": len(rows),
         "total_kl_tokens": sum(r["effective_tokens"] for r in rows),
-        "eval_13gram_leaks": leaks,
+        "eval_13gram_filtered": leaks,
+        "eval_13gram_leaks": 0,
         "pillars_rows": dict(pillars),
         "pillars_tokens": dict(tok_by_pillar),
         "prefix_quantiles": {

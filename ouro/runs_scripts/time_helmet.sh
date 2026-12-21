@@ -8,10 +8,11 @@
 # first record is a warm-up).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GPUS=("$@")
 M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/timing_q.txt; mkdir -p $R/e2e; mkdir -p "$R" && cd "$R"
 S=$R/T26-S-universal/checkpoint-48m.pt; A=$R/T26-a-universal/checkpoint-48m.pt; D=$R/T26-Df-native22/checkpoint-48m.pt
 for c in "native2st - native2st" "native4st - native4st" "D2st $D Df2st" "S22sb $S S22sb" "S42sb $S S42sb" "a42sb $A a42sb" "a22sb $A a22sb"; do
   set -- $c
   echo "cd $REPO_ROOT && NO_EMPTY=1 CUDA_VISIBLE_DEVICES=\$GPU HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HOME=$M/hf-lmeval OURO_NO_CUDNN_SDP=1 PYTHONPATH=$M/lmeval-pkgs:$REPO_ROOT environments/ouro/.venv/bin/python ouro/scripts/e2e_latency.py $M/model-2.6b-think $1 $2 helmet 1108 $R/e2e/think-$3-helmet.jsonl > $R/e2e/think-$3-helmet.log 2>&1"
 done | flock $Q.lock sh -c "cat >> $Q"
-for g in "$@"; do setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 1 > /dev/null 2>&1 < /dev/null & done
+for g in "${GPUS[@]}"; do setsid nohup "$SCRIPTS_DIR/grid_worker.sh" $g $Q 1 > /dev/null 2>&1 < /dev/null & done

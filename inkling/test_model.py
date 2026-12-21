@@ -1,13 +1,13 @@
-"""Exhaustive numerical and autograd verification for Inkling-2-Mini LoopBridge.
+"""Numerical and autograd verification for Inkling-2-Mini LoopBridge (CUDA-only smoke test).
 
-Verifies before any training begins:
-  1. Identity-init LoopBridge (3/3) matches native Original (3/3) (`top1_eq == 1.0`).
-  2. Non-zero random LoopBridge (3/1 and 3/2) parallel teacher-forcing decode matches
-     step-by-step cached InklingRunner inference (`top1_eq == 1.0`, tiny BF16 KL).
-  3. Chunked prefill (chunk_size=16) matches full prefill (`top1_eq == 1.0`).
+Verifies before training:
+  1. Chunked prefill (`chunk_size=16`) matches full prefill (`top1_eq == 1.0`, `TEST 1`).
+  2. Batched cache compaction (`select_cache_rows`) matches unbatched decoding (`TEST 5`,
+     run before `TEST 2`–`TEST 4` so `base` can be freed early to halve peak VRAM).
+  3. Non-zero random LoopBridge (3/1 and 3/2) parallel teacher-forcing decode matches
+     step-by-step cached InklingRunner inference (`top1_eq >= 0.95`, tiny BF16 KL, `TEST 2`).
   4. Gradients flow cleanly and finitely into EVERY trainable parameter (LoRA, RouterDelta,
-     QueryDelta, KV maps) for both `loopbridge` (3/1, 3/2) and `distilled` (1/1, 2/2).
-  5. Batched cache compaction (`select_cache_rows`) matches unbatched decoding.
+     QueryDelta, KV maps) for `loopbridge` (3/1, 3/2, `TEST 3`) and `distilled` (1/1, `TEST 4`).
 """
 
 from __future__ import annotations

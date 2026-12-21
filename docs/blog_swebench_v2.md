@@ -6,7 +6,7 @@
 
 ## Why Naive 1-Pass Compression Backfires on Coding Agents
 
-In LoopBridge, prompt prefill runs in parallel and takes under 3% of batch-1 reasoning latency, while sequential decode takes over 97%. Decoupling prefill depth (`m`) from decode depth (`n < m`) via a one-shot foldable prompt KV bridge shifts the accuracy–speed frontier across Ouro-2.6B, 512K single-turn retrieval, BrowseComp-Plus, and τ²-bench.
+In LoopBridge, prompt prefill runs in parallel and averages under 3% of batch-1 reasoning latency (4.7% on GSM8K alone), while sequential decode takes over 97%. Decoupling prefill depth (`m`) from decode depth (`n < m`) via a one-shot foldable prompt KV bridge shifts the accuracy–speed frontier across Ouro-2.6B, 512K single-turn retrieval, BrowseComp-Plus, and τ²-bench.
 
 Autonomous software engineering on **SWE-bench Verified** (`N=500`) is a harder test:
 - Trajectories average **80–130 interactive bash turns**.
@@ -30,8 +30,8 @@ Evaluated on all 500 SWE-bench Verified issues on single GPU-B servers under the
 | Original 2/2 | 72.00% | 72.22% | +6.60\* (`8.10e-4`) | 152.4 s (`1.30×`) | 211.6 s (−37.6%) | 51.67% |
 | Original 1/1 | 58.80% | 58.00% | −6.60\* (`6.10e-4`) | 187.7 s (`1.05×`) | 319.2 s (−5.8%) | 35.00% |
 | Distilled 1/1 *(35M-token equal-budget, +28% params)* | 65.40% | 66.00% | — | 161.5 s (`1.23×`) | 247.0 s (−27.1%) | 35.00% (+0.0 pp) |
-| LB 4/1 *(Stage-1, 24M tok, no SWE-bench)* | 71.60% | 71.56% | +6.20\* (`6.39e-4`) | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
-| LB 4/1 *(Stage-2, 3-Seed Mean ± SD)* | 73.67 ± 0.42% | 73.19 ± 0.46% | +8.27\* (all `p ≤ 1.09e-5`) | **110.0 ± 2.5 s (`1.80×`)** | **149.4 ± 4.0 s (−55.9%)** | 52.78 ± 5.09% |
+| LB 4/1 *(Stage-1, 24M tok, no SWE-bench; ~26% coding, <1% tool/SWE-smith)* | 71.60% | 71.56% | +6.20\* (`6.39e-4`) | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
+| LB 4/1 *(Stage-2, 3-Eval-Seed Mean ± SD)* | 73.67 ± 0.42% | 73.19 ± 0.46% | +8.27\* (all `p ≤ 1.09e-5`) | **110.0 ± 2.5 s (`1.80×`)** | **149.4 ± 4.0 s (−55.9%)** | 52.78 ± 5.09% |
 
 <p align="center">
   <img src="../paper/figs/fig_swe_pareto_causal.png" alt="SWE-bench Verified Full 500 Pareto Frontier and Exogenous Context Scaling" width="96%">
@@ -47,7 +47,7 @@ On Full 500, only `LB 4/1 (Stage-2)` and `Original 3/3` sit on the empirical Par
 ## Equal-Budget Causal Control: Isolating Deep Prefill + KV Folding
 
 Could standard tied-loop 1/1 distillation on the exact same 35M KL tokens achieve the same gain? We tested **Distilled 1/1 (35M-token)** directly:
-- **Identical token stream:** `24,018,228 + 11,016,830 = 35,035,058` KL tokens (`max|Δ teacher_ce| = 0.00000000` across all 44 logged Stage-2 steps), trained with Generalized JSD `β=0.30` (final logged Forward-KL `0.0309` for LoopBridge vs. `0.0423` for `Distilled 1/1`) using the same optimizer and cosine LR schedule without a separate LR sweep (`137.3` vs. `26.5` total GPU-h).
+- **Identical token stream:** `24,018,228 + 11,016,830 = 35,035,058` KL tokens (`max|Δ teacher_ce| = 0.00000000` across Stage-2 steps), trained with Generalized JSD `β=0.30` (final logged Forward-KL `0.0309` for LoopBridge vs. `0.0423` for `Distilled 1/1`) using the same optimizer and cosine LR schedule without a separate LR sweep (`137.3` vs. `26.5` total GPU-h due to full-prefix gradient checkpointing).
 - **More trainable capacity:** `+28.17%` more trainable parameters than LoopBridge (`78.23M` vs. `61.04M`, adding pre-loop layers 0–5 LoRA alongside decode LoRA).
 - **Matched serving throughput:** `280.3 tok/s` vs. `283.7 tok/s`.
 
@@ -57,7 +57,7 @@ Could standard tied-loop 1/1 distillation on the exact same 35M KL tokens achiev
 
 This isolates the joint causal effect of `4-pass prefill + Global-3 KV folding` over `1-pass prefill + pre-loop LoRA`:
 1. `Distilled 1/1 (35M-token)` stalls at **65.40% @ 161.5 s**, trailing `LB 4/1 (Stage-2)` by **−8.27 pp across 3 seeds** (`s42`: `−8.60 pp`, exact two-sided McNemar `p = 1.27e-6`; all 16 comparisons vs. `Distilled 1/1` across Full 500 and Blind-450 [paper Table 29, Appendix P.1] survive Holm–Bonferroni correction at `max p_adj = 4.65e-3 < 0.01`) and **1.47× slower latency**.
-2. Even **`LB 4/1 (Stage-1)`** (24M general + `<1%` tool/SWE-smith tokens; zero SWE-bench data) beats 35M-token `Distilled 1/1` by **+6.20 pp (`p = 6.39e-4`)** and **1.22× faster latency**.
+2. Even **`LB 4/1 (Stage-1)`** (24M general/reasoning/coding tokens [~26% coding] + `<1%` tool/SWE-smith tokens; zero SWE-bench Verified data) beats 35M-token `Distilled 1/1` by **+6.20 pp (`p = 6.39e-4`)** and **1.22× faster latency**.
 3. **Long-context cliff (`≥128K`, `N=60`, exogenous `Orig 4/4` buckets):** On tasks exceeding binary `128K` (`131,072` tokens), 35M tokens of tied-loop distillation give `Distilled 1/1` **+0.00 pp** over bare `Original 1/1` (`35.0%` vs. `35.0%`), whereas `LB 4/1 (Stage-2)` reaches **52.8% ± 5.1% (+17.8 pp)**, statistically matching `Orig 2/2` (`51.7%`) and `Orig 3/3` (`55.0%`) within sampling variance.
 4. **Descriptive `Common-239` subset:** Restricting to the 239 easiest issues solved by all 7 seed-42 arms (47.8% of Full 500; post-treatment intersection, reported alongside Full 500 above), `Orig 1/1` generates `37.4K` tokens (`127.7 s`) and `Distilled 1/1` generates `28.7K` tokens (`97.0 s`, slower than `Orig 2/2`'s `96.0 s`), whereas `LB 4/1 (Stage-2)` solves the same bugs in **20.5K tokens (`70.2 s`)**, matching `Orig 4/4`'s `19.6K` tokens at 2.56× higher throughput.
 

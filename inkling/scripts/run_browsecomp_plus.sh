@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Reproduce Table 3 & Table 26 BrowseComp-Plus (N=830, avg@2, seeds 100 & 101) + blind Qwen3-32B judging.
+# Reproduce Table 3 & Table 26 BrowseComp-Plus (N=830, avg@2) + blind Qwen3-32B judging.
+# Seed alignment note (see paper Table 26 caption): archived avg@2 runs paired Seeds [42, 101] for core arms
+# (with Seed 42 stored under key "100" in eval_browsecomp_plus_v2_avg2.json), [100, 101] for LB 4/2 (+LoRA)
+# and v3 LB 4/1, and [42, 100] for v8 LB 4/1. Below defaults to matched [100, 101] across all arms (override SEEDS="42 101").
 # Prepare BC_DATA: download HF `Tevatron/browsecomp-plus` -> ${BC_DATA}/queries_ds/
 # and `Tevatron/browsecomp-plus-corpus` -> ${BC_DATA}/corpus_ds/.
 # Usage:
@@ -75,7 +78,7 @@ run_bc_arm() {
     SERVER_PIDS+=($!)
   done
   wait_ports "${label}"
-  for seed in 100 101; do
+  for seed in ${SEEDS:-100 101}; do
     "${VLLM_PY}" -m inkling.eval_browsecomp_plus \
       --urls ${URLS} --model "${MODEL_VL}" --bc-root "${BC_DATA}" \
       --output "${OUT_ROOT}/s${seed}/${label}" \
@@ -103,7 +106,11 @@ for ((g=0; g<NGPUS; g++)); do
   SERVER_PIDS+=($!)
 done
 wait_ports judge
+GRADE_DIRS=()
+for seed in ${SEEDS:-100 101}; do
+  GRADE_DIRS+=("${OUT_ROOT}/s${seed}"/*)
+done
 "${VLLM_PY}" -m inkling.eval_browsecomp_plus \
   --urls ${URLS} --model "${MODEL_JUDGE}" --bc-root "${BC_DATA}" --judge-api chat \
-  --grade-dirs "${OUT_ROOT}"/s100/* "${OUT_ROOT}"/s101/* --concurrency 96
+  --grade-dirs "${GRADE_DIRS[@]}" --concurrency 96
 cleanup_servers

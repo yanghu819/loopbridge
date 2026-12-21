@@ -1,5 +1,7 @@
 """HELMET (Yen et al., ICLR 2025) short-context subset for base models, at 8K and 16K tokens.
 
+Adapted from princeton-nlp/HELMET (Copyright (c) 2024 Princeton NLP, MIT License).
+
 Categories: RAG (NQ, TriviaQA, HotpotQA, PopQA; 2-shot, 100 questions at every gold-document
 depth), synthetic recall (JSON KV, 100), passage re-ranking (MS MARCO, all 41 queries x 3 depths,
 2-shot) and many-shot ICL (TREC coarse/fine, Banking77, CLINC150, NLU; balanced demos, labels

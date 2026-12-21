@@ -2,9 +2,9 @@
 
 Exact official splits:
   1. `mrcr_8n_256k_512k.jsonl`  : Exact 100 items in OpenAI MRCR 8-needle `(262144, 524288]` o200k_base bin
-                                  (Official Inkling-2-Mini: 46.4%; TML-varloop 1p..4p: 27.2/65.2/89.2/93.4%).
+                                  (Official Inkling-2-Mini: 46.4%; TML-varloop 1p..5p: 26.2/65.2/89.2/93.4/92.1%).
   2. `graphwalks_bfs_256k.jsonl`: Exact 100 BFS items at ~256K from `graphwalks_256k_to_1mil.parquet`
-                                  (Official Inkling-2-Mini: 69.7%; TML-varloop 1p..3p: 23.5/56.0/64.3%).
+                                  (Official Inkling-2-Mini: 69.7%; TML-varloop 1p..5p: 21.1/54.5/63.2/64.3/64.9%).
   3. `longbench_v2_1m.jsonl`    : All 503 LongBench v2 items UNTRUNCATED up to 990,000 tokens
                                   (middle-truncating only the ~34 extreme items >990K to fit 1,048,576 context;
                                    Official Inkling-2-Mini: 66.9%).

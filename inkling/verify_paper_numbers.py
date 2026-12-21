@@ -306,14 +306,14 @@ def verify_table3_and_22(tex: str, v: Verifier) -> None:
 
     # --- Table 22 (tab:official_align) ---
     t22_rows = _parse_rows(_extract_table_block(tex, "tab:official_align"))
-    t22_data = [r for r in t22_rows if r[0].startswith(("Inkling-2-Mini", "TML-d24-varloop", "LoopBridge", "Training-free"))]
+    t22_data = [r for r in t22_rows if r[0].startswith(("Inkling-2-Mini", "TML-d24-varloop", "LoopBridge", "Training-free", "Universal"))]
     native_keys = [
         ("mini_orig_3_3", (86.6, 69.7, 46.4)),
-        ("vl_orig_1_1", (69.6, 23.5, 27.2)),
-        ("vl_orig_2_2", (79.2, 56.0, 65.2)),
-        ("vl_orig_3_3", (84.2, 64.3, 89.2)),
+        ("vl_orig_1_1", (69.6, 21.1, 26.2)),
+        ("vl_orig_2_2", (79.2, 54.5, 65.2)),
+        ("vl_orig_3_3", (84.2, 63.2, 89.2)),
         ("vl_orig_4_4", (81.9, 64.3, 93.4)),
-        ("vl_orig_5_5", (83.1, 63.8, 92.1)),
+        ("vl_orig_5_5", (83.1, 64.9, 92.1)),
     ]
     lb_keys = [
         ("vl_lb_3_1", "vl_orig_1_1"),
@@ -322,6 +322,7 @@ def verify_table3_and_22(tex: str, v: Verifier) -> None:
         ("vl_lb_4_2_kvonly", "vl_orig_2_2"),
         ("vl_lb_4_2_onpolicy", "vl_orig_2_2"),
         ("vl_lb_4_2_v7_vonly", "vl_orig_2_2"),
+        ("vl_univ_3_2", "vl_orig_2_2"),
         ("vl_lb_4_3_kvonly", "vl_orig_3_3"),
         ("vl_lb_4_3_v8_vonly", "vl_orig_3_3"),
         ("vl_tf_4_3_anchored", "vl_orig_3_3"),
@@ -600,16 +601,25 @@ def verify_tables_26_27_28(tex: str, v: Verifier) -> None:
         v.eq(f"tab23:{ak}:lat", _floats(row[7])[0], round(a["mean_llm_s"], 2))
         if row[8] != "--":
             v.eq(f"tab23:{ak}:spd", _floats(row[8])[0], round(bc_lat44 / a["mean_llm_s"], 2))
-    ext_keys = ["vl_lb_5_3_kv_policy_iex"]
-    v.eq("tab23_ext_row_count", len(t23_ext), len(ext_keys))
-    for row, ak in zip(t23_ext, ext_keys):
-        a = bcs[ak]
-        v.eq(f"tab23_ext:{ak}:acc", _floats(row[3])[0], round(a["judge_acc_pct"], 2))
-        v.eq(f"tab23_ext:{ak}:em", _floats(row[4])[0], round(a["exact_match_pct"], 2))
-        v.eq(f"tab23_ext:{ak}:rec", _floats(row[5])[0], round(a["gold_doc_recall_pct"], 2))
-        v.eq(f"tab23_ext:{ak}:empty", _floats(row[6])[0], a["empty_responses"])
-        v.eq(f"tab23_ext:{ak}:lat", _floats(row[7])[0], round(a["mean_llm_s"], 2))
-        v.eq(f"tab23_ext:{ak}:spd", _floats(row[8])[0], round(bc_lat44 / a["mean_llm_s"], 2))
+    bcv2_arms = _load_json(RES_DIR / "eval_browsecomp_plus_v2.json")["arms"]
+    ext_specs = [
+        ("vl_lb_5_3_kv_policy_iex", bcs["vl_lb_5_3_kv_policy_iex"], False),
+        ("vl_univ_3_2_policy_iex", bcv2_arms["vl_univ_3_2_policy_iex"], True),
+        ("mini_lb_3_2_policy_iex", bcv2_arms["mini_lb_3_2_policy_iex"], True),
+    ]
+    v.eq("tab23_ext_row_count", len(t23_ext), len(ext_specs))
+    for row, (ak, a, is_v2) in zip(t23_ext, ext_specs):
+        gs = a["graded_summary"] if is_v2 else a
+        lat = a["summary"]["mean_llm_s"] if is_v2 else a["mean_llm_s"]
+        if row[2] != "--":
+            v.eq(f"tab23_ext:{ak}:apc", _floats(row[2])[0], r_hu(a["apc_hit_rate_pct"], 1))
+        v.eq(f"tab23_ext:{ak}:acc", _floats(row[3])[0], round(gs["judge_acc_pct"], 2))
+        v.eq(f"tab23_ext:{ak}:em", _floats(row[4])[0], round(gs["exact_match_pct"], 2))
+        v.eq(f"tab23_ext:{ak}:rec", _floats(row[5])[0], round(gs["gold_doc_recall_pct"], 2))
+        v.eq(f"tab23_ext:{ak}:empty", _floats(row[6])[0], gs["empty_responses"])
+        v.eq(f"tab23_ext:{ak}:lat", _floats(row[7])[0], round(lat, 2))
+        if row[8] != "--":
+            v.eq(f"tab23_ext:{ak}:spd", _floats(row[8])[0], round(bc_lat44 / lat, 2))
 
     # --- Table 27 (tau2-bench Qwen3-235B, tab:tau2) ---
     t2 = _load_json(RES_DIR / "eval_tau2_bench_qwen235b_avg4.json")["arms"]
@@ -886,11 +896,48 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
     v.check_true("parity_top1_range_in_tex", f"{min(top1s):.1f}--{max(top1s):.1f}\\%" in tex,
                  f"Expected {min(top1s):.1f}--{max(top1s):.1f}% parity range in main.tex")
 
-    # 3. Local-Mini tau2 v2 episode count (Table 27 caption)
+    # 3. Local-Mini tau2 v2 episode count, zero-Distilled guard, and negative controls (Table 27 caption)
     t2v2 = _load_json(RES_DIR / "eval_tau2_bench_v2_avg4.json")["arms"]
     tot_eps = sum(a.get("n_episodes", 278 * a.get("n_seeds", 4)) for a in t2v2.values())
     t27 = _extract_table_block(tex, "tab:tau2")
     v.check_true("tab27_local_mini_episodes", f"{tot_eps:,} episodes" in t27, f"Expected {tot_eps:,} episodes in Table 27")
+    v.eq("tau2_v2_zero_distilled_arms", sum("distill" in k.lower() for k in t2v2), 0)
+    v.check_true("tab27_no_false_distilled_claim", "and Distilled controls" not in t27, "False Distilled controls claim in Table 27")
+    v.check_true("tab27_discloses_iex_vs_r_31", f"{t2v2['vl_lb_3_1_policy_iex']['avg4_pass_all_pct']:.2f}\\%" in t27 and f"{t2v2['vl_lb_3_1_policy_r']['avg4_pass_all_pct']:.2f}\\%" in t27, "Missing local-Mini 3/1 Policy I-exact vs R disclosure in Table 27")
+    v.check_true("tab27_discloses_mini_32_drop", f"{t2v2['mini_lb_3_2_policy_iex']['avg4_pass_all_pct']:.2f}\\%" in t27, "Missing Mini LB 3/2 drop disclosure in Table 27")
+
+    # 3b. BrowseComp-Plus 4-seed non-significance & provenance recipe checks (anti-blindspot guards)
+    t26 = _extract_table_block(tex, "tab:browsecomp")
+    bc_tts = _load_json(RES_DIR / "eval_browsecomp_agent_tts.json")["arms"]
+    v.check_true("tab26_4seed_lb42_ns", f"{bc_tts['vl_lb_4_2_kv_policy_iex']['by_k']['1']['symconf_pct']:.2f}\\%" in t26 and f"{bc_tts['vl_orig_2_2_apc']['by_k']['1']['symconf_pct']:.2f}\\%" in t26, "Missing 4-seed LB 4/2 vs 2/2 disclosure in Table 26")
+    v.check_true("tab26_4seed_lb43", f"{bc_tts['vl_lb_4_3_kv_policy_iex']['by_k']['1']['symconf_pct']:.2f}\\%" in t26, "Missing 4-seed LB 4/3 disclosure in Table 26")
+    prov_all = _load_json(RES_DIR / "provenance.json")["training_runs"]
+    v.eq("prov_v8_vonly_43_jsd0", prov_all["vl_lb_4_3_v8_vonly_fkl"]["setup.json"]["system_config"]["jsd_beta"], 0.0)
+    v.eq("prov_v7_vonly_42_32m", prov_all["vl_lb_4_2_v7_vonly_fkl"]["setup.json"]["planned_tokens"], 32000000)
+
+    # 3c. Ouro Table 4 (tab_main_pareto.tex) cell-for-cell check incl. Distilled 1/1 & 2/2 rows
+    tab4_tex = (REPO_ROOT / "paper" / "figs" / "tab_main_pareto.tex").read_text()
+    tab4_rows = _parse_rows("\\begin{tabular}{l}\\toprule\n" + tab4_tex + "\n\\bottomrule\\end{tabular}")
+    ouro_mt = _load_json(REPO_ROOT / "ouro" / "results" / "paper_numbers.json")["main_table"]
+    t4_cols = [
+        ("Original", "1/1", "native 1/1"),
+        ("Training-free", "4/1", "training-free 4/1"),
+        ("Distilled", "1/1", "LoRA-distilled 1/1"),
+        ("LoopBridge", "4/1", "aligned adapter 4/1"),
+        ("Original", "2/2", "native 2/2"),
+        ("Training-free", "4/2", "training-free 4/2"),
+        ("Distilled", "2/2", "LoRA-distilled 2/2"),
+        ("LoopBridge", "4/2", "aligned adapter 4/2"),
+        ("Original", "4/4", "native 4/4"),
+    ]
+    v.eq("tab4_row_count", len(tab4_rows), len(t4_cols))
+    for row, (m_lbl, mn, col_k) in zip(tab4_rows, t4_cols):
+        v.eq_str(f"tab4:{col_k}:label", row[0], m_lbl)
+        v.eq_str(f"tab4:{col_k}:mn", row[1], mn)
+        for bi, b_rec in enumerate(ouro_mt):
+            v.eq(f"tab4:{col_k}:{b_rec['bench']}", _floats(row[2 + bi])[0], r_hu(b_rec[col_k], 1))
+        exp_avg = sum(float(f"{b_rec[col_k]:.1f}") for b_rec in ouro_mt) / len(ouro_mt)
+        v.eq(f"tab4:{col_k}:avg", _floats(row[2 + len(ouro_mt)])[0], round(exp_avg, 1))
 
     # 4. Multiturn Policy R (0.52x) & Policy I-exact 8-turn APC (83.74%)
     mt_b = _load_json(RES_DIR / "multiturn_systems.json")["arms"]
@@ -992,6 +1039,7 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
         ("dm5_o22", f"{dm5['heldout_acc_pct']['vl_native_2_2']:.1f}\\%"),
         ("dm5_o44", f"{dm5['heldout_acc_pct']['vl_native_4_4']:.1f}\\%"),
         ("dm5_kv22_rec", f"{dm5['gap_recovery_pct']['vl_kvonly_2_2_t4_12m']:.1f}\\%"),
+        ("dm5_kv22_ns_rec", f"{dm5['gap_recovery_pct']['vl_kvonly_2_2_nosynth_12m']:.1f}\\%"),
         ("dm5_tftail_rec", f"{dm5['gap_recovery_pct']['vl_tf_4_2_tail']:.1f}\\%"),
         ("dm5_nosynth_rec", f"{dm5['gap_recovery_pct']['vl_lb_4_2_kvonly_nosynth_12m']:.1f}\\%"),
         ("dm5_tfanch_rec", f"{dm5['gap_recovery_pct']['vl_tf_4_2_anchored']:.1f}\\%"),
@@ -1000,6 +1048,7 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
         ("dm5_lb42_acc", f"{dm5['heldout_acc_pct']['vl_lb_4_2_kvonly_12m']:.1f}\\%"),
         ("dm5_lb42_rec", f"{dm5['gap_recovery_pct']['vl_lb_4_2_kvonly_12m']:.1f}\\%"),
         ("dm4_lb42_rec", f"{dm4['gap_recovery_pct']['vl_lb_4_2_kvonly_12m']:.1f}\\%"),
+        ("dm4_kv22_ns_rec", f"{dm4['gap_recovery_pct']['vl_kvonly_2_2_nosynth_12m']:.1f}\\%"),
         ("dm4_tfanch_rec", f"{dm4['gap_recovery_pct']['vl_tf_4_2_anchored']:.1f}\\%"),
         ("dm4_proc_rec", f"{dm4['gap_recovery_pct']['vl_procrustes_4_2']:.1f}\\%"),
     ]:

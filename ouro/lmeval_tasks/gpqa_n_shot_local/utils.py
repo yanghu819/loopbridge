@@ -1,3 +1,4 @@
+# Adapted from EleutherAI/lm-evaluation-harness (Copyright (c) 2020 EleutherAI, MIT License).
 import random
 import re
 

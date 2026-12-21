@@ -3,7 +3,7 @@
 set -euo pipefail
 NAME=$1; G=$2; R=$3
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LEV_ROOT="${LEV_ROOT:-/root/levwork/lev}"
+LEV_ROOT="${LEV_ROOT:-./lev}"
 LEV_WORK="${LEV_WORK:-/dev/shm/levwork}"
 LEV_PYTHON="${LEV_PYTHON:-python3}"
 LEV_EVAL="${LEV_EVAL:-${SCRIPT_DIR}/lev_rdws_eval.py}"

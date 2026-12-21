@@ -61,9 +61,11 @@ launch_arm() {
     local extra=()
     [ "$policy" = "apc" ] && extra+=(--enable-prefix-caching) || extra+=(--no-enable-prefix-caching)
     [ "$no_ext" = "1" ] && extra+=(--no-enable-extensible-kv-cache)
+    # Match LoopBridge's default --max-num-batched-tokens 16384 for fair TTFT/chunked-prefill parity
+    # (note: archived eval_hardware_pareto.json ran native without this explicit flag; steady-state decode TPS is unaffected).
     CUDA_VISIBLE_DEVICES=$gpu "$VLLM_BIN" serve "$M_VL" \
       --tensor-parallel-size 1 --port "$port" --max-model-len "$maxlen" --gpu-memory-utilization "$util" \
-      "${extra[@]}" \
+      --max-num-batched-tokens 16384 "${extra[@]}" \
       --hf-overrides "{\"text_config\": {\"loop_config\": {\"num_passes\": 3, \"core_start\": 6, \"core_end\": 18, \"gate_rank\": 64, \"is_varloop\": true}, \"loop_num_passes\": ${m}}}" \
       > "$log" 2>&1 &
     SERVER_PIDS+=($!)

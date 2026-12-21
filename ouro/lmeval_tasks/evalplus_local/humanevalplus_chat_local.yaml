@@ -6,7 +6,7 @@ task: humanevalplus_chat_local
 dataset_path: json
 dataset_kwargs:
   data_files:
-    test: /root/.cache/evalplus/HumanEvalPlus-v0.1.10-chat.jsonl
+    test: /dev/shm/big-small-ouro/evalplus-data/HumanEvalPlus-v0.1.10-chat.jsonl
 output_type: generate_until
 test_split: test
 doc_to_text: "{{chat_prompt}}"

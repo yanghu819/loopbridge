@@ -235,15 +235,18 @@ def _has_13gram_overlap(text: str, forbidden: set[tuple[str, ...]]) -> bool:
 
 
 def load_eval_13grams(eval_dir: Path, raw_dir: Path | None = None, sec5_raw: Path | None = None, tok=None) -> set[tuple[str, ...]]:
-    """Collect 13-gram fingerprints from ALL official evaluation benchmarks."""
+    """Collect full-text 13-gram fingerprints from single-turn evaluation benchmarks.
+
+    Note: Archived v3/v5 training corpora were originally generated before removing the
+    4,000-word head/tail cap; post-hoc full-text overlap audits are reported in Appendix N.
+    """
     ngrams: set[tuple[str, ...]] = set()
 
-    def add_text(txt: str, max_words: int = 4000) -> None:
+    def add_text(txt: str, max_words: int | None = None) -> None:
         ws = _words(txt)
         if len(ws) < 13:
             return
-        if len(ws) > max_words:
-            # Cover head and tail (where the actual question lives)
+        if max_words is not None and len(ws) > max_words:
             half = max_words // 2
             ws = ws[:half] + ws[-half:]
         for i in range(len(ws) - 12):
@@ -267,7 +270,7 @@ def load_eval_13grams(eval_dir: Path, raw_dir: Path | None = None, sec5_raw: Pat
                     if isinstance(msgs, list):
                         for m in msgs:
                             if isinstance(m, dict) and isinstance(m.get("content"), str):
-                                add_text(m["content"], max_words=1000)
+                                add_text(m["content"])
                                 found_str = True
                     if not found_str and tok is not None and isinstance(r.get("prompt_ids"), list):
                         add_text(tok.decode(r["prompt_ids"], skip_special_tokens=True))

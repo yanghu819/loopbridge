@@ -56,9 +56,11 @@
     <rect x="528" y="144" width="108" height="24" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
     <text x="582" y="160" text-anchor="middle" font-size="11" font-weight="500" fill="#64748B">prefill loop 1</text>
 
-    <!-- Connectors into LoopBridge (clean horizontal curves, zero text overlap) -->
+    <!-- Connectors into LoopBridge (all 4 prefill loops feed linear map) -->
     <path d="M 638 60 C 656 60, 660 72, 674 72" fill="none" stroke="#EB6834" stroke-width="1.8"/>
-    <path d="M 638 92 C 656 92, 660 96, 674 96" fill="none" stroke="#EB6834" stroke-width="1.8"/>
+    <path d="M 638 92 C 656 92, 660 88, 674 88" fill="none" stroke="#EB6834" stroke-width="1.8"/>
+    <path d="M 638 124 C 656 124, 660 98, 674 98" fill="none" stroke="#F6B89E" stroke-width="1.2" stroke-dasharray="3,2"/>
+    <path d="M 638 156 C 656 156, 660 104, 674 104" fill="none" stroke="#F6B89E" stroke-width="1.2" stroke-dasharray="3,2"/>
 
     <!-- Center LoopBridge map block -->
     <rect x="674" y="57" width="104" height="54" rx="10" fill="#EB6834"/>
@@ -77,9 +79,9 @@
     <text x="872" y="119" text-anchor="middle" font-size="10" font-weight="600" fill="#0F172A">decode 1 (+ opt. LoRA)</text>
 
     <!-- Bottom timing tags -->
-    <text x="582" y="191" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748B">parallel · &lt;3% time</text>
+    <text x="582" y="191" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748B">parallel · &lt;3% CoT time</text>
     <text x="872" y="151" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748B">sequential · &gt;97% time</text>
-    <rect x="812" y="164" width="120" height="24" rx="12" fill="#FFF1EB" stroke="#F6B89E" stroke-width="1"/>
-    <text x="872" y="180" text-anchor="middle" font-size="10.5" font-weight="700" fill="#C2410C">1.3–4.1× faster</text>
+    <rect x="802" y="164" width="140" height="24" rx="12" fill="#FFF1EB" stroke="#F6B89E" stroke-width="1"/>
+    <text x="872" y="180" text-anchor="middle" font-size="10.2" font-weight="700" fill="#C2410C">1.3–3.1× wall speedup</text>
   </g>
 </svg>

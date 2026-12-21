@@ -29,7 +29,7 @@ export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export TOKENIZERS_PARALLELISM=false
 
-MODEL_VL="${MODEL_VL:?Set MODEL_VL to local ThinkingMachines/tml-d24-varloop directory}"
+MODEL_VL="${MODEL_VL:?Set MODEL_VL to local BF16 text-only ThinkingMachines/TML-d24-varloop weights (PyTorch training requires BF16 text-only weights, not the 19 GB FP8 multimodal serving release)}"
 DATA_DIR="${DATA_DIR:?Set DATA_DIR to directory containing LoopBridge-Data archives or extracted train_* folders}"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/runs}"
 NPROC="${NPROC:-8}"

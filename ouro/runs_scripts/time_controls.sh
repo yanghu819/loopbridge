@@ -1,5 +1,5 @@
 #!/bin/bash
-# time_controls.sh GPU...: the controls the quality-time comparison lacked (red-team round 2), timed like time_sweep.sh
+# time_controls.sh GPU...: additional quality-time controls, timed like time_sweep.sh
 # on the same 100 requests of GSM8K, MATH-500, BBH and MMLU-Pro: the aligned adapter with its maps folded into the
 # prompt banks at prefill (a<m>x<n>pm, no per-step map work), the fixed-prefill-4 LoRA control (identity maps, same
 # folded path; files f4x<n>pm), the rank-80 distilled 1/1 and 2/2 (merged; files D<n>r80st) and Original 3/3.

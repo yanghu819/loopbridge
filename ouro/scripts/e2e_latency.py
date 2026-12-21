@@ -133,8 +133,11 @@ with torch.inference_mode(), open(out, "w") as f:
             hits = [text.index(u) for u in gold.get("until", []) if u in text]
             if hits:
                 text = text[:min(hits)]
+        # Note: out_ids[0] is emitted by prefill, so runner.decode() executes (len(out_ids) - 1) steps
+        # (total_s = ttft + gen is unaffected; record 0 serves as CUDA warmup and is skipped in paper_numbers.py).
+        decode_steps = max(1, len(out_ids) - 1)
         rec = dict(id=idx, cond=cond, prompt_tokens=len(ids), new_tokens=len(out_ids), stop=reason, ttft_s=round(ttft, 4),
-                   gen_s=round(gen, 3), total_s=round(ttft + gen, 3), ms_per_token=round(1000 * gen / max(1, len(out_ids)), 2),
+                   gen_s=round(gen, 3), total_s=round(ttft + gen, 3), ms_per_token=round(1000 * gen / decode_steps, 2),
                    correct=score(gold, text))
         f.write(json.dumps(rec) + "\n"); f.flush()
         del cache

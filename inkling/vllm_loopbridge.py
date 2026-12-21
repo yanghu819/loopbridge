@@ -1322,12 +1322,12 @@ def main() -> None:
         # Policy I-exact disables extensible-kv-cache virtual over-reservation and sizes gpu_util for
         # exact physical shadow allocation: (2n+1) Global shadow buffers out of ~(2m+2) KV pool units.
         if args.multi_turn_policy == "inc_exact" and args.checkpoint is not None and not args.no_auto_cap_gpu_util:
-            total_gib = 288.0
+            total_gib = 80.0
             if torch.cuda.is_available():
                 try:
                     total_gib = torch.cuda.get_device_properties(0).total_memory / (1024**3)
                 except Exception:
-                    pass
+                    print("[LoopBridge-vLLM] WARNING: failed to query GPU VRAM; assuming 80 GiB for auto-cap.", flush=True)
             weight_gib = 23.0
             model_dir = Path(args.model)
             if model_dir.is_dir():

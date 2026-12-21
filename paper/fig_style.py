@@ -8,7 +8,7 @@ Imported by:
 
 Enforces one cohesive palette, typography (Arial / Liberation Sans / DejaVu Sans
 with TrueType PDF embedding), spine weight, grid subtlety, and annotation style
-across all 18 PDF figures and README hero assets.
+across all 19 numbered paper figures (18 matplotlib PDFs + Algorithm 1) and README hero assets.
 """
 from __future__ import annotations
 

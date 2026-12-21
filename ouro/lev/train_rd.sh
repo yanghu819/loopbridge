@@ -4,7 +4,7 @@ set -euo pipefail
 M=$1; BASE=$2; REV=$3; G=$4; STEPS=$5; OUT=$6; READ=${7:-4}; SEED=${8:-0}
 [[ "$OUT" = /* ]] || OUT="$(pwd)/$OUT"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LEV_ROOT="${LEV_ROOT:-/root/levwork/lev}"
+LEV_ROOT="${LEV_ROOT:-./lev}"
 LEV_WORK="${LEV_WORK:-/dev/shm/levwork}"
 LEV_PYTHON="${LEV_PYTHON:-python3}"
 LEV_EVAL="${LEV_EVAL:-${SCRIPT_DIR}/lev_rdws_eval.py}"

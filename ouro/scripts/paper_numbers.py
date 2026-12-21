@@ -97,7 +97,7 @@ CMP += [
     *[("Maps by length", f"{c} RULER-16K Ours vs maps frozen, seed {sd}", ruler(f"X26-{c}", 16), ruler(f"X26los{sd}-{c}", 16),
        {("a41", 2): (22.3, 18.5, 26.0), ("a41", 3): (22.8, 19.1, 26.5)}.get((c, sd)))   # Section 6: "14.9 to 22.8"
       for c in ("a41", "a42") for sd in (2, 3)],
-    # review 11-13: the parameter-matched control (rank-80 all-pairs LoRA, maps frozen) over its three training seeds,
+    # Parameter-matched control (rank-80 all-pairs LoRA, maps frozen) over its three training seeds,
     # and at 4K / 8K tokens (seed 1)
     *[("Maps by length", f"{c} RULER-16K Ours vs rank-80 maps frozen, seed {sd}", ruler(f"X26-{c}", 16), ruler(f"{pre}-{c}", 16),
        {("a41", 1): (8.8, 6.1, 11.7)}.get((c, sd)))
@@ -1273,7 +1273,7 @@ def batched_requests(cond, b, prefix="batch", model="2.6B", wall_only=False):
 
 
 def batched_serving(reps=5000):
-    """Review 11-13 (W1): complete requests served in batches (batch_requests.py: continuous batching, every prefill at
+    """Complete requests served in batches (batch_requests.py: continuous batching, every prefill at
     batch 1 and stalling the batch) on the 800 timed requests: accuracy of the served answers, wall seconds per request
     (total wall time / requests), prefill share of the wall time; paired accuracy differences with a bootstrap over
     requests and the wall-time ratio."""
@@ -1867,7 +1867,7 @@ def main_gains(T=None):
 
 
 def lora80():
-    """Review 11-13: is LoopBridge's gain over an all-(m,n) LoRA with frozen maps only extra capacity? Rank-80 LoRA trained
+    """Parameter-matched control: is LoopBridge's gain over an all-(m,n) LoRA with frozen maps only extra capacity? Rank-80 LoRA trained
     on all (m,n) with the maps frozen (launch_variant.sh lora with RANK=80, X26lor80; 62.9M trainable parameters, as many
     as LoopBridge) against the rank-16 maps-frozen LoRA and LoopBridge, at 4/1 and 4/2, each benchmark on the items the
     three share; average over the 11 benchmarks and RULER-16K. Empty until the runs land."""
@@ -1981,7 +1981,7 @@ MAP_CELLS = ("a11", "a22", "a33", "a44", "a21", "a31", "a41", "a32", "a42", "a43
 
 
 def maps_by_depth():
-    """Review 11-14 (Q3): is the maps' RULER-16K advantage about prefill depth exceeding decode depth (m > n) or about
+    """Mechanistic check: is the maps' RULER-16K advantage about prefill depth exceeding decode depth (m > n) or about
     length alone? RULER-16K of LoopBridge and the all-pairs LoRA at rank 16 and 80 (maps frozen) at matched cells m = n
     and at m > n, each cell on the items the three share; paired intervals of LoopBridge minus each."""
     out = {}
@@ -2001,7 +2001,7 @@ def maps_by_depth():
 
 
 def longctx_maps():
-    """Review 11-13: do the maps also help on long-context benchmarks other than RULER? HELMET (bench-mini, 1,108 items,
+    """Long-context transfer: do the maps also help on long-context benchmarks other than RULER? HELMET (bench-mini, 1,108 items,
     aggregated as its authors do) and LongBench (400 items) at prefill 4 / decode 1, for LoopBridge, the all-(m,n) LoRA
     with frozen maps (rank 16) and its rank-80 version; paired intervals of LoopBridge minus each."""
     out = {}
@@ -2101,7 +2101,7 @@ def depth_gains_main(sweep_rows=None):
 
 
 def prefill_trainable():
-    """v2 check (red team rounds 3-5): does the stop at two to four prefill loops move when the prefill itself is trained?
+    """Trainable-prefill ablation: does the stop at two to four prefill loops move when the prefill itself is trained?
     Two adapters trained identically on m in {1,2,3,4,6,8} with prompts cut to 2,048 tokens, one with a LoRA on the
     prefill (X26pf8) and its control with the prefill frozen (X26w8); per benchmark and decode depth, accuracy at each m
     (items both arms share) and the stopping depth m* of the plateau rule."""

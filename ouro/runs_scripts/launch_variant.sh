@@ -11,13 +11,13 @@
 #           (--prefill-lora; training prompts cut to their last OURO_MAX_PREFIX=2048 tokens to bound the prefill's backward
 #           memory at 16 loops; evaluation is not cut, so long-context scores test lengths it did not train on); depth
 #           sweep as for wide, m up to 16 (run names X26pf8-a<m>x<n>-<task>). Tests whether the stop at
-#           2-4 prefill loops comes from the frozen prefill (red team rounds 3-5).
+#           2-4 prefill loops comes from the frozen prefill.
 #   w8:     X26-a-w8, its matched control: same cells (m <= 8) and prompt cut, prefill frozen (run names X26w8-...).
 #   lr:     X26-a-lr<LRS>, the main adapter with the learning-rate schedule x LRS (env LRS), so Ours gets the same LR
 #           check as the Distilled baseline; main-table benchmarks at 4/1 and 4/2 (X26alr<LRS>-a4<n>-<task>).
 #   lora:   X26-a-lora, all 16 cells as the main adapter but identity maps (--freeze-maps): isolates the maps in the
-#           aligned layout (red-team round 2); main-table benchmarks at 4/1 and 4/2 (X26lo-a4<n>-<task>). With RANK=80
-#           (X26-a-lora-r80, X26lor80-...) it has as many trainable parameters as LoopBridge (review 11-13).
+#           aligned layout; main-table benchmarks at 4/1 and 4/2 (X26lo-a4<n>-<task>). With RANK=80
+#           (X26-a-lora-r80, X26lor80-...) it has as many trainable parameters as LoopBridge.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 W=$1; GPUS=$2; PORT=$3; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; mkdir -p "$R" && cd "$R"

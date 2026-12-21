@@ -333,7 +333,7 @@ def make_speed_fig(vllm_vl: dict) -> None:
             f"{tag}: {val:.2f}×", (xs[-1], val), xytext=(6, 0),
             textcoords="offset points", fontsize=6.7, fontweight="bold", color=col, ha="left", va="center",
         )
-    ax.annotate("4/4: 1.00×", (xs[-1], 1.0), xytext=(6, 3.5), textcoords="offset points", fontsize=6.4, color=MUTED, ha="left", va="bottom", bbox=HALO_TIGHT)
+    ax.annotate("4/4: 1.00×", (xs[-1], 1.0), xytext=(6, -1.5), textcoords="offset points", fontsize=6.4, color=MUTED, ha="left", va="center", bbox=HALO_TIGHT)
     ax.annotate(
         f"5/5: {speedups('orig_5_5')[-1]:.2f}×", (xs[-1], speedups("orig_5_5")[-1]),
         xytext=(6, -1.5), textcoords="offset points", fontsize=6.4, color=MUTED, ha="left", va="center",
@@ -440,7 +440,7 @@ def make_main_body_pareto_fig(vllm_vl: dict) -> None:
     ax1.set_ylim(0.0, 104.5)
     ax1.set_yticks([0, 20, 40, 60, 80, 100])
     style_axes(ax1, grid_axis="y")
-    ax1.set_title(f"(a) 2-loop decode (n = 2, {spd_42:.2f}× speed)", fontsize=7.9, fontweight="bold", pad=5.5)
+    ax1.set_title(f"(a) 2-loop decode (n = 2, {spd_42:.2f}×† speed)", fontsize=7.9, fontweight="bold", pad=5.5)
 
     # Panel (b): exact matched physical bar width: (0.393 / 3.0) * (0.84 / 2.10) = 0.0524
     w_b = 0.393
@@ -466,7 +466,7 @@ def make_main_body_pareto_fig(vllm_vl: dict) -> None:
     ax2.set_xticklabels(b_labels, fontsize=7.3)
     ax2.set_xlim(-0.50, 2.50)
     style_axes(ax2, grid_axis="y")
-    ax2.set_title(f"(b) 1-loop decode (n = 1, {spd_41:.2f}× speed)", fontsize=7.9, fontweight="bold", pad=5.5)
+    ax2.set_title(f"(b) 1-loop decode (n = 1, {spd_41:.2f}×† speed)", fontsize=7.9, fontweight="bold", pad=5.5)
 
     h, l = ax1.get_legend_handles_labels()
     h.append(plt.Line2D([], [], color=NAT, ls=":", lw=1.3))
@@ -495,15 +495,16 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
         _, lo95, hi95, *_ = paired_boot_clustered(evals_avg4, a, b, keys)
         return lo95 > 0.0 or hi95 < 0.0
 
-    # Panel (a): VarLoop locked-budget controls (5xavg@4)
+    # Panel (a): VarLoop locked-budget controls (5xavg@4) — includes BOTH Tied KV 2/2 AND stronger Distilled 2/2 (r=64)
     a_specs = [
-        ("vl_native_2_2",        "Orig\n2/2",      BAR_GRAY, False),
-        ("vl_kvonly_2_2_t4_12m", "Tied KV\n2/2",   DIST,     False),
-        ("vl_lb_4_2_kvonly_12m", "LB 4/2\n(r=0)",  OURS,     True),
-        ("vl_distilled_1_1_24m", "Distilled\n1/1", DIST,     False),
-        ("vl_lb_3_1_24m",        "LB 3/1\n(+LoRA)", OURS,    True),
+        ("vl_native_2_2",          "Orig\n2/2",      BAR_GRAY,    False),
+        ("vl_kvonly_2_2_t4_12m",   "Tied KV\n2/2",   "#6BA3E5",   False),
+        ("vl_distilled_2_2_t4_12m","Dist.\n2/2",     DIST,        False),
+        ("vl_lb_4_2_kvonly_12m",   "LB 4/2\n(r=0)",  OURS,        True),
+        ("vl_distilled_1_1_24m",   "Dist.\n1/1",     DIST,        False),
+        ("vl_lb_3_1_24m",          "LB 3/1\n(+LoRA)", OURS,       True),
     ]
-    pos1 = [0.0, 0.92, 1.84, 3.18, 4.10]
+    pos1 = [0.0, 0.80, 1.60, 2.40, 3.58, 4.38]
     m5_a = [macro_pct(evals_avg4, a, BENCH_KEYS) for a, _, _, _ in a_specs]
     m3_a = [macro_pct(evals_avg4, a, LONG_KEYS) for a, _, _, _ in a_specs]
     cols_a = [c for _, _, c, _ in a_specs]
@@ -513,46 +514,45 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
     sig_31_5 = _sig_avg4("vl_lb_3_1_24m", "vl_distilled_1_1_24m", BENCH_KEYS)
     sig_31_3 = _sig_avg4("vl_lb_3_1_24m", "vl_distilled_1_1_24m", LONG_KEYS)
 
-    bars1 = ax1.bar(pos1, m5_a, width=0.60, color=cols_a, edgecolor="none", zorder=3)
-    ax1.scatter(pos1, m3_a, marker="D", s=24, facecolor="white", edgecolor=INK, lw=0.95, zorder=6)
+    bars1 = ax1.bar(pos1, m5_a, width=0.56, color=cols_a, edgecolor="none", zorder=3)
+    ax1.scatter(pos1, m3_a, marker="D", s=22, facecolor="white", edgecolor=INK, lw=0.9, zorder=6)
 
     ceil44 = macro_pct(evals_avg4, "vl_native_4_4", BENCH_KEYS)
     orig11 = macro_pct(evals_avg1, "vl_native_1_1", BENCH_KEYS)
-    ax1.hlines(ceil44, -0.45, 2.30, colors=NAT, linestyles=":", lw=1.15, zorder=2)
-    ax1.text(0.92, ceil44 + 1.8, f"Original 4/4 ceiling ({ceil44:.1f}%)", fontsize=6.3, color=MUTED, fontweight="bold", ha="center", va="bottom")
-    ax1.hlines(orig11, 2.75, 4.55, colors=NAT, linestyles="--", lw=1.0, zorder=2)
+    ax1.hlines(ceil44, -0.45, 2.82, colors=NAT, linestyles=":", lw=1.15, zorder=2)
+    ax1.text(1.20, ceil44 + 1.8, f"Original 4/4 ceiling ({ceil44:.1f}%)", fontsize=6.2, color=MUTED, fontweight="bold", ha="center", va="bottom")
+    ax1.hlines(orig11, 3.16, 4.82, colors=NAT, linestyles="--", lw=1.0, zorder=2)
     ax1.annotate(
-        f"Orig 1/1 (@1): {orig11:.1f}%", xy=(3.64, orig11 + 0.6), xytext=(3.64, 62.0),
-        fontsize=6.1, color=INK, fontweight="bold", ha="center", va="bottom",
+        f"Orig 1/1 (@1): {orig11:.1f}%", xy=(3.98, orig11 + 0.6), xytext=(3.98, 62.0),
+        fontsize=6.0, color=INK, fontweight="bold", ha="center", va="bottom",
         bbox=HALO_TIGHT,
         arrowprops=dict(arrowstyle="-|>", color=NAT, lw=0.65, mutation_scale=6.0), zorder=7,
     )
 
-    sig_flags_a = [False, False, sig_42_5, False, sig_31_5]
+    sig_flags_a = [False, False, False, sig_42_5, False, sig_31_5]
     for i, (bar, is_sig) in enumerate(zip(bars1, sig_flags_a)):
         h = bar.get_height()
         d_y = m3_a[i]
-        # Place score cleanly inside bar away from the 3-Long diamond
         y_txt = d_y - 6.8 if d_y > 22.0 else h - 3.5
         ax1.text(
             pos1[i], y_txt, f"{h:.1f}{'*' if is_sig else ''}",
-            ha="center", va="top", fontsize=6.4, fontweight="bold", color="white", zorder=7,
+            ha="center", va="top", fontsize=6.1, fontweight="bold", color="white", zorder=7,
         )
 
-    ax1.axvline(2.52, color=GRID, lw=1.0)
+    ax1.axvline(2.98, color=GRID, lw=1.0)
     ax1.text(
-        0.92, 99.0,
-        f"n = 2 (12M, r=0)\n+{m5_a[2]-m5_a[1]:.1f}{'*' if sig_42_5 else ''} vs Tied · +{m3_a[2]-m3_a[1]:.1f}{'*' if sig_42_3 else ''} long",
-        fontsize=6.2, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.18,
+        1.20, 99.0,
+        f"n = 2 (12M): +{m5_a[3]-m5_a[1]:.1f}{'*' if sig_42_5 else ''} vs Tied KV\n(+{m5_a[3]-m5_a[2]:.1f} n.s. vs Dist. 2/2)",
+        fontsize=6.0, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.16,
     )
     ax1.text(
-        3.64, 99.0,
-        f"n = 1 (24M, r=64)\n+{m5_a[4]-m5_a[3]:.1f}{'*' if sig_31_5 else ''} vs Dist · +{m3_a[4]-m3_a[3]:.1f}{'*' if sig_31_3 else ''} long",
-        fontsize=6.2, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.18,
+        3.98, 99.0,
+        f"n = 1 (24M, r=64)\n+{m5_a[5]-m5_a[4]:.1f}{'*' if sig_31_5 else ''} vs Dist · +{m3_a[5]-m3_a[4]:.1f}{'*' if sig_31_3 else ''} long",
+        fontsize=6.0, fontweight="bold", color=OURS_DARK, ha="center", va="top", linespacing=1.16,
     )
 
     ax1.set_xticks(pos1)
-    ax1.set_xticklabels([lab for _, lab, _, _ in a_specs], fontsize=6.6)
+    ax1.set_xticklabels([lab for _, lab, _, _ in a_specs], fontsize=6.3)
     ax1.set_ylabel("Accuracy (%, 5×avg@4)", fontsize=7.6)
     ax1.set_ylim(0.0, 102.5)
     ax1.set_yticks([0, 20, 40, 60, 80, 100])
@@ -1053,7 +1053,7 @@ def make_hardware_pareto_fig() -> None:
         arrowprops=dict(arrowstyle="-", color=OURS, lw=0.5, shrinkA=0, shrinkB=2.8), zorder=7,
     )
     ax1.annotate(
-        f"Orig 2/2 < targets\n({tau22_pct:.1f}% τ² / {mrcr22_256k:.1f}% 256K)",
+        f"Orig 2/2 ({tau22_pct:.1f}% τ²;\n{mrcr22_256k:.1f}% 256K MRCR)",
         (ux22_4[3], gy22_4[3]), xytext=(212, 4100), textcoords="data",
         fontsize=5.8, color=MUTED, ha="left", va="center", linespacing=1.08, bbox=HALO_TIGHT,
         arrowprops=dict(arrowstyle="-", color=NAT_LIGHT, lw=0.45, shrinkA=0, shrinkB=3.5), zorder=6,
@@ -1107,27 +1107,27 @@ def make_hardware_pareto_fig() -> None:
 
     va = cap80g["vram_audit"]
     badge = (
-        f"≤80 GiB GPU VRAM:\n"
+        f"≤80 GiB GPU VRAM (quant. ckpt):\n"
         f"• 1-turn 4/2: {va['lb_4_2_st_80g']['nvidia_smi_startup_gib']:.1f} GiB (128K)\n"
-        f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (+50% shadow KV)"
+        f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (+shadow KV)"
     )
     ax2.text(
-        0.03, 0.96, badge, transform=ax2.transAxes, fontsize=6.0, color=INK, ha="left", va="top",
-        linespacing=1.22, bbox=dict(facecolor=SOFT_BG, edgecolor="#D0D5DD", lw=0.6, boxstyle="round,pad=0.38"), zorder=7,
+        0.025, 0.97, badge, transform=ax2.transAxes, fontsize=5.8, color=INK, ha="left", va="top",
+        linespacing=1.20, bbox=dict(facecolor=SOFT_BG, edgecolor="#D0D5DD", lw=0.6, boxstyle="round,pad=0.34"), zorder=7,
     )
 
     ax2.set_title("(b) Iso-Quality 64K Context (B = 1 → 8)", fontsize=7.6, fontweight="bold", pad=5.5)
     ax2.set_xlabel("Interactivity (tok/s per user)", fontsize=7.1, labelpad=2.5)
     ax2.set_ylabel("GPU throughput (tok/s)", fontsize=7.1)
     ax2.set_xlim(15, 455)
-    ax2.set_ylim(-100, 2650)
+    ax2.set_ylim(-100, 2950)
     ax2.set_yticks([0, 500, 1000, 1500, 2000, 2500])
     ax2.set_yticklabels(["0", "0.5k", "1.0k", "1.5k", "2.0k", "2.5k"])
     style_axes(ax2)
 
     fig.legend(
         [l_42, l_41, l_fail, l_44, l_33],
-        ["LB 4/2 (meets targets)", "LB 4/1 (fast tier)", "Orig 2/2 (< targets)", "Orig 4/4", "Orig 3/3"],
+        ["LB 4/2 (r=0)", "LB 4/1 (+LoRA)", "Orig 2/2", "Orig 4/4", "Orig 3/3"],
         loc="upper center", ncol=5, fontsize=6.5, frameon=False,
         bbox_to_anchor=(0.51, 1.005), handlelength=1.45, columnspacing=1.15, handletextpad=0.35,
     )
@@ -1176,9 +1176,9 @@ def make_mrcr_decay_fig(vllm_vl: dict) -> None:
                     color=OURS, alpha=0.12, zorder=1)
 
     ax.plot(xs, y44, "--", color=NAT, lw=1.45, marker="o", ms=3.8, mfc=NAT, mec="white", mew=0.45, zorder=3, label="Orig 4/4 (1.00×)")
-    ax.plot(xs, y42, "-", color=OURS_DARK, lw=2.1, marker="s", ms=4.8, mec="white", mew=0.5, zorder=5, label=f"LB 4/2 (+LoRA, {s42:.2f}×)")
+    ax.plot(xs, y42, "-", color=OURS_DARK, lw=2.1, marker="s", ms=4.8, mec="white", mew=0.5, zorder=5, label=f"LB 4/2 (+LoRA, {s42:.2f}×†)")
     ax.plot(xs, y22, "--", color=NAT_MID, lw=1.4, marker="o", ms=3.8, mfc=NAT_MID, mec="white", mew=0.45, zorder=3, label=f"Orig 2/2 ({s22:.2f}×)")
-    ax.plot(xs, y41, "-", color=OURS, lw=2.0, marker="^", ms=5.0, mec="white", mew=0.5, zorder=5, label=f"LB 4/1 (+LoRA, {s41:.2f}×)")
+    ax.plot(xs, y41, "-", color=OURS, lw=2.0, marker="^", ms=5.0, mec="white", mew=0.5, zorder=5, label=f"LB 4/1 (+LoRA, {s41:.2f}×†)")
     ax.plot(xs, y11, ":", color=NAT_LIGHT, lw=1.4, marker="o", ms=3.8, mfc=NAT_LIGHT, mec="white", mew=0.45, zorder=3, label=f"Orig 1/1 ({s11:.2f}×)")
 
     ax.annotate(f"{y44[-1]:.1f}%", (xs[-1], y44[-1]), xytext=(6, 0), textcoords="offset points", fontsize=6.4, fontweight="bold", color=NAT, va="center")
@@ -1399,10 +1399,10 @@ def make_tts_pareto_fig() -> None:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.55, 3.05))
 
     styles_gpqa = [
-        ("vl_orig_4_4",       "Orig 4/4",      "--", NAT,       "o", 3.8, 1.50, 3),
-        ("vl_orig_2_2",       "Orig 2/2",      "--", NAT_LIGHT, "o", 3.6, 1.40, 2),
-        ("vl_lb_4_2_lora",    "LB 4/2 (ours)", "-",  OURS_DARK, "s", 4.4, 2.15, 5),
-        ("vl_lb_4_1_v8_lora", "LB 4/1 (ours)", "-",  OURS,      "^", 4.6, 1.95, 4),
+        ("vl_orig_4_4",       "Orig 4/4",                 "--", NAT,       "o", 3.8, 1.50, 3),
+        ("vl_orig_2_2",       "Orig 2/2",                 "--", NAT_LIGHT, "o", 3.6, 1.40, 2),
+        ("vl_lb_4_2_lora",    "LB 4/2 (+LoRA a / r=0 b)", "-",  OURS_DARK, "s", 4.4, 2.15, 5),
+        ("vl_lb_4_1_v8_lora", "LB 4/1 (+LoRA)",           "-",  OURS,      "^", 4.6, 1.95, 4),
     ]
 
     # ---- Panel (a): GPQA Diamond Maj@1..8 ----
@@ -1466,7 +1466,7 @@ def make_tts_pareto_fig() -> None:
     ax1.set_xlim(21.5, 122)
     ax1.set_ylim(70.5, 87.8)
     ax1.set_title("(a) GPQA Diamond (Maj@1 → @8)", fontsize=7.6, fontweight="bold", pad=5.5)
-    ax1.set_xlabel("Parallel single-GPU latency (s, log)", fontsize=7.0, labelpad=2.5)
+    ax1.set_xlabel("Est. decode-only latency (s, log, †proxy)", fontsize=6.9, labelpad=2.5)
     ax1.set_ylabel("GPQA Diamond Acc. (%)", fontsize=7.0)
     style_axes(ax1)
 
@@ -1558,8 +1558,8 @@ def make_tts_pareto_fig() -> None:
     handles.insert(2, h_43)
     labels.insert(2, "LB 4/3 (r=0)")
     fig.legend(
-        handles, labels, loc="upper center", ncol=5, fontsize=6.6, frameon=False,
-        bbox_to_anchor=(0.51, 1.005), handlelength=1.55, columnspacing=1.30, handletextpad=0.35,
+        handles, labels, loc="upper center", ncol=5, fontsize=6.2, frameon=False,
+        bbox_to_anchor=(0.51, 1.005), handlelength=1.40, columnspacing=0.90, handletextpad=0.30,
     )
     fig.subplots_adjust(left=0.075, right=0.988, top=0.81, bottom=0.16, wspace=0.22)
     save(fig, "fig_tts_pareto")
