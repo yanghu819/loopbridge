@@ -21,7 +21,7 @@ Everything the paper's directly verifiable numbers are made of: the source, laun
 (`ouro/results/provenance/`: `runs/` manifests, `training/` configs/logs, and the 2 BBH early-stop `outputs/` traces; bulk raw logs and generative text dumps stay in cold storage), plus the 26.4B sparse-MoE SWE-bench Verified **per-item CSVs (4,500 rows across 9 Full-500 runs), `dev50_ids.json`, `holm16_mcnemar.csv`, and verbatim `swebench==4.1.0` grader/error logs** (`inkling/results/swebench/`, cross-checked with `eval_swebench_verified.json`),
 official-exact `avg@4` & `avg@1` per-item records, and isolated single-GPU vLLM timing logs (`inkling/results/`), all figures,
 and the LaTeX source.
-`python inkling/verify_paper_numbers.py --with-ouro` and `python ouro/scripts/paper_numbers.py compute` recompute Ouro, Lev, Inkling, and SWE-bench per-item statistics and assert 2,309 assertions on a CPU, and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` + `paper/make_swe_figs.py` +
+`python inkling/verify_paper_numbers.py --with-ouro` and `python ouro/scripts/paper_numbers.py compute` recompute Ouro, Lev, Inkling, LongBench v2 clean-split (`inkling/results/longbench_v2_overlap_audit.json`), and SWE-bench per-item statistics and assert 2,324 assertions on a CPU, and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` + `paper/make_swe_figs.py` +
 `docs/assets/make_teaser.py` redraw every figure. The Ouro environment is pinned in
 `environments/ouro/` (`pyproject.toml`, `uv.lock`).
 

@@ -1533,6 +1533,50 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
     v.check_true("swe_prose:no_training_free_42", "training-free LB~4/2" not in tex, "Trained LB 4/2 r=0 mislabeled training-free")
 
 
+def verify_longbench_v2_overlap(v: Verifier) -> None:
+    """Recompute the 196-overlapped / 307-clean LongBench v2 bootstrap deltas directly from longbench_v2_overlap_audit.json."""
+    from collections import defaultdict
+    import numpy as np
+
+    audit_path = RES_DIR / "longbench_v2_overlap_audit.json"
+    v.check_true("lbv2_audit_exists", audit_path.exists(), f"Missing {audit_path}")
+    if not audit_path.exists():
+        return
+    audit = _load_json(audit_path)
+    ea4 = _load_json(RES_DIR / "eval_official_exact_avg4.json")
+    ov196 = set(audit["overlapped_ids_196"])
+    cl307 = set(audit["clean_ids_307"])
+    all_ids = {r["id"].split("#")[0] for r in ea4["vl_lb_4_2_kvonly_12m"]["longbench_v2_1m"]["items"]}
+    v.eq("lbv2_audit:ov_n", len(ov196), 196)
+    v.eq("lbv2_audit:clean_n", len(cl307), 307)
+    v.check_true("lbv2_audit:partition_503", len(ov196 & cl307) == 0 and (ov196 | cl307) == all_ids, "LBv2 196/307 partition mismatch")
+    v.check_true("lbv2_audit:q_overlap_excluded", set(audit["matching_rule"]["question_overlap_ids"]).issubset(ov196), "Question overlap not in ov196")
+
+    def by_item(arm: str) -> dict[str, float]:
+        m: dict[str, list[float]] = defaultdict(list)
+        for r in ea4[arm]["longbench_v2_1m"]["items"]:
+            m[r["id"].split("#")[0]].append(float(r["score"]))
+        return {k: sum(vs) / len(vs) for k, vs in m.items()}
+
+    m22 = by_item("vl_native_2_2")
+    for tag, arm, ids, exp_m, exp_lo, exp_hi, exp_p in [
+        ("lb42_clean307", "vl_lb_4_2_kvonly_12m", sorted(cl307), 3.34, 0.98, 5.78, 0.0052),
+        ("lb42_ov196", "vl_lb_4_2_kvonly_12m", sorted(ov196), -0.13, -2.81, 2.55, None),
+        ("nosynth42_clean307", "vl_lb_4_2_kvonly_nosynth_12m", sorted(cl307), 3.99, 1.63, 6.35, None),
+    ]:
+        ma = by_item(arm)
+        diffs = np.array([(ma[i] - m22[i]) * 100.0 for i in ids], dtype=float)
+        idx = np.random.default_rng(0).integers(0, len(ids), size=(5000, len(ids)))
+        boots = diffs[idx].mean(axis=1)
+        lo, hi = np.percentile(boots, [2.5, 97.5])
+        v.eq(f"lbv2_audit:{tag}:mean", round(float(diffs.mean()), 2), exp_m)
+        v.eq(f"lbv2_audit:{tag}:lo", round(float(lo), 2), exp_lo)
+        v.eq(f"lbv2_audit:{tag}:hi", round(float(hi), 2), exp_hi)
+        if exp_p is not None:
+            pval = 2.0 * min(float(np.mean(boots <= 0)), float(np.mean(boots >= 0)))
+            v.eq(f"lbv2_audit:{tag}:p", round(pval, 4), exp_p)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-ouro", action="store_true", help="Also invoke ouro/scripts/paper_numbers.py compute")
@@ -1551,6 +1595,7 @@ def main() -> None:
     verify_mrcr_decay_and_hw_pareto(tex, v)
     verify_mini_sse_parity_and_mt_logs(tex, v)
     verify_swebench_tables_and_claims(tex, v)
+    verify_longbench_v2_overlap(v)
 
     print(f"[verify_paper_numbers] Checked {v.checked} paper assertions across main.tex -> {len(v.errors)} discrepancies.")
     if v.errors:

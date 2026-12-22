@@ -1811,10 +1811,12 @@ at 28.2\%]). Single-turn 13-word filters did not include $\tau^2$-bench, BrowseC
 data-prep checks scanned only a 4K-word / 4K-char window (yielding false-zero historical manifest counts, updated in
 \path{provenance.json}). A post-hoc exact 20-token-ID check found 0/198 GPQA, 0/100 MRCR, 0/100 GraphWalks, 1 LCB hit,
 and 76/503 LBv2 hits (zero-overlap LBv2 subset $N{=}427$: $+2.22$\ci{0.23}{4.10}); under full-text 13-word matching,
-196/503 LBv2 items overlap \texttt{v5} (200/503 against \texttt{v3}, leaving $N{=}303$, reflecting shared THUDM sources
-with LongAlign-10k), where LB~4/2 KV-Only gains $+3.34$\ci{0.98}{5.78} ($p{=}0.0052$) on the 307 non-overlapping items
-vs.\ $-0.13$ on the 196 overlapped items (\texttt{0\%-synth}: $+3.99$\ci{1.63}{6.35}; note the post-hoc LBv2 item-ID
-list is not yet archived in the repository, Appendix~\ref{app:repro}). We pair this with a \emph{0\%-custom-template}
+196/503 LBv2 items overlap \texttt{v5} (990K-truncated context, 198/503 untruncated; 200/503 against \texttt{v3},
+leaving $N{=}303$; matched 13-word windows consist predominantly of generic numeric/table sequences, legal/IFRS
+boilerplate, copyright footers, and shared LongAlign passages, with 1/503 question/choice match already inside the 196
+excluded items; exact IDs archived in \path{inkling/results/longbench_v2_overlap_audit.json}), where LB~4/2 KV-Only
+gains $+3.34$\ci{0.98}{5.78} ($p{=}0.0052$) on the 307 non-overlapping items vs.\ $-0.13$ on the 196 overlapped items
+(\texttt{0\%-synth}: $+3.99$\ci{1.63}{6.35}; Appendix~\ref{app:repro}). We pair this with a \emph{0\%-custom-template}
 control (\texttt{train\_varloop\_v5\_nosynth\_t4}, 5,400 rows = 64.7\% subset, 6.48M unique tokens cycled 1.85--2.78
 epochs, removing custom MRCR/BFS templates while retaining upstream LongAlign, OpenCode, OpenThoughts, ${\sim}162$
 \texttt{APIGen-MT-5k} [3.0\% rows], and ${\sim}88$ \texttt{swesmith} [1.6\% rows]) and a matched $m{=}2$ control
@@ -2713,23 +2715,22 @@ scripts in \path{inkling/swebench/}) are available in the anonymous supplementar
 adapter checkpoints and 9 dataset archives on Hugging Face and ModelScope (\path{ouro/results/provenance/},
 \path{inkling/results/provenance.json}). \path{ouro/scripts/paper_numbers.py} and \path{ouro/lev/levbench_compare.py}
 recompute all Ouro/Lev tables into \path{paper_numbers.json} (drawn via \path{paper_figs.py});
-\path{inkling/verify_paper_numbers.py} checks 2,309 printed and per-item assertions across Inkling, SWE-bench Verified,
-and Table~\ref{tab:main} (plus \path{inkling/swebench/verify_swebench_metrics.py},
-\path{inkling/audit_dark_memory_and_geometry.py}, \path{inkling/make_figs.py}, and \path{paper/make_swe_figs.py}).
-From-scratch Ouro re-runs match $\ge 99.6\%$ of GSM8K/MMLU items and 94.4--96.2\% across most RULER-16K configurations,
-with 443/520 (85.2\% coverage, 100\% agreement on covered items) on 4/2 RULER-16K (means within 0.9~pp,
-\path{ouro/results/verify_rerun.txt}).
+\path{inkling/verify_paper_numbers.py} checks 2,324 printed and per-item assertions across Inkling, LongBench~v2 clean
+splits (\path{inkling/results/longbench_v2_overlap_audit.json}), SWE-bench Verified, and Table~\ref{tab:main} (plus
+\path{inkling/swebench/verify_swebench_metrics.py}, \path{inkling/audit_dark_memory_and_geometry.py},
+\path{inkling/make_figs.py}, and \path{paper/make_swe_figs.py}). From-scratch Ouro re-runs match $\ge 99.6\%$ of
+GSM8K/MMLU items and 94.4--96.2\% across most RULER-16K configurations, with 443/520 (85.2\% coverage, 100\% agreement
+on covered items) on 4/2 RULER-16K (means within 0.9~pp, \path{ouro/results/verify_rerun.txt}).
 
 \paragraph{Pending release / external prerequisites.}
-Queued for upload once the SWE-bench remote storage node is online (automated via \path{cluster_export_remaining.sh}):
-the two Stage-2 checkpoints (\path{lb_4_1_agent_v10/checkpoint-11m.pt} [732.8~MB],
+Pending release approval / remote storage export (automated via \path{cluster_export_remaining.sh}): the two Stage-2
+SWE checkpoints (\path{lb_4_1_agent_v10/checkpoint-11m.pt} [732.8~MB],
 \path{distilled_1_1_35m/stage2/checkpoint-11m.pt}), raw tokenized \path{mix_agentic_v10_onpolicy.jsonl}
 (reconstructible from MIT-licensed \path{zgcagi/ZGCM-1.5-Data}, \citealp{zgcm2026}, via \path{inkling/swebench/}), the
 9-arm patch tarball (${\sim}3$~MB compressed), per-turn cumulative \texttt{input\_tokens} and Dev-50 per-item rows, and
 exact \texttt{vllm 0.35.0.dev0} commit / minor \texttt{torch}/\texttt{transformers} versions. Trained Lev adapter
-checkpoints remain in private cold storage, the post-hoc LongBench~v2 196-item overlap ID list is not on the SWE-bench
-node, and PyTorch training uses a pre-staged ${\sim}49$~GB BF16 text-only conversion of \texttt{TML-d24-varloop}
-without a local conversion script (\texttt{REPRODUCE.md}).\par}
+checkpoints remain in private cold storage, and PyTorch training uses a pre-staged ${\sim}49$~GB BF16 text-only
+conversion of \texttt{TML-d24-varloop} without a local conversion script (\texttt{REPRODUCE.md}).\par}
 
 \end{document}
 
