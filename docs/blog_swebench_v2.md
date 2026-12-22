@@ -6,7 +6,7 @@
 
 ## Why Naive 1-Pass Compression Backfires on Coding Agents
 
-In LoopBridge, prompt prefill runs in parallel and averages under 3% of batch-1 reasoning latency (4.7% on GSM8K alone), while sequential decode takes over 97%. Decoupling prefill depth (`m`) from decode depth (`n < m`) via a one-shot foldable prompt KV bridge shifts the accuracy–speed frontier across Ouro-2.6B, 512K single-turn retrieval, BrowseComp-Plus, and τ²-bench.
+In LoopBridge, prompt prefill runs in parallel and averages under 3% of batch-1 Ouro-2.6B reasoning latency (4.7% on GSM8K alone), while sequential decode takes over 97%. Decoupling prefill depth (`m`) from decode depth (`n < m`) via a one-shot foldable prompt KV bridge shifts the accuracy–speed frontier across Ouro-2.6B, 512K single-turn retrieval, BrowseComp-Plus, and τ²-bench.
 
 Autonomous software engineering on **SWE-bench Verified** (`N=500`) is a harder test:
 - Trajectories average **80–130 interactive bash turns**.
@@ -21,16 +21,16 @@ Under these conditions, reducing symmetric depth to `Original 1/1` incurs a **to
 
 ## Main Results: Two Points on the Full-500 Pareto Frontier
 
-Evaluated on all 500 SWE-bench Verified issues on single GPU-B servers under the official `TML-d24-varloop-research` protocol (`max_steps=250`, `262K` context, `T=1.0, top_p=1.0, reasoning_effort="high"`) with an **unmodified offline `swebench==4.1.0` grader** (which introduces a uniform ~2.0 pp shift across all arms from 9 live-internet unit tests plus 1 parser false negative `astropy-7606`, plus ~1.0–2.5 pp of test-file collisions, harness differences, and seed variance; Appendix P.3):
+Evaluated on all 500 SWE-bench Verified issues on single GPU-B servers using `TML-d24-varloop-research` under our custom minimal bash-only harness (`max_steps=250`, `262K` context, `T=1.0, top_p=1.0, reasoning_effort="high"`; author-reported aggregates in `eval_swebench_verified.json`, per-item logs & patches pending release) with an **unmodified offline `swebench==4.1.0` grader** (which introduces a uniform `≤2.0 pp` upper-bound shift across all arms from 9 live-internet unit tests plus 1 parser false negative `astropy-7606`, plus ~1.0–2.5 pp of test-file collisions, harness differences, and seed variance; Appendix P.3):
 
-| Method (`m/n`) | Full 500 | Blind-450 | Δ vs. Distilled 1/1 (McNemar `p`) | Mean LLM s (vs. 3/3) | Cost/Solved (Δ vs. 4/4) | ≥128K (`N=60`) |
+| Method (`m/n`) | Full 500 | Blind-450 | Δ vs. Distilled 1/1 (McNemar `p`) | Mean LLM s (vs. 3/3) | Time/Solved (Δ vs. 4/4) | ≥128K (`N=60`) |
 |---|---:|---:|---:|---:|---:|---:|
 | Original 4/4 | 75.80% | **76.22%** | +10.40\* (`2.08e-8`) | 256.9 s (`0.77×`) | 338.9 s (+0.0%) | **61.67%** |
 | Original 3/3 | **76.20%** | 76.00% | +10.80\* (`6.42e-10`) | 197.9 s (`1.00×`) | 259.8 s (−23.4%) | 55.00% |
 | Original 2/2 | 72.00% | 72.22% | +6.60\* (`8.10e-4`) | 152.4 s (`1.30×`) | 211.6 s (−37.6%) | 51.67% |
 | Original 1/1 | 58.80% | 58.00% | −6.60\* (`6.10e-4`) | 187.7 s (`1.05×`) | 319.2 s (−5.8%) | 35.00% |
 | Distilled 1/1 *(35M-token equal-budget, +28% params)* | 65.40% | 66.00% | — | 161.5 s (`1.23×`) | 247.0 s (−27.1%) | 35.00% (+0.0 pp) |
-| LB 4/1 *(Stage-1, 24M tok, no SWE-bench; ~26% coding, <1% tool/SWE-smith)* | 71.60% | 71.56% | +6.20\* (`6.39e-4`) | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
+| LB 4/1 *(Stage-1, 24M tok, no SWE-bench; ~26% coding, ~4.6% APIGen, ~2.5% SWE-smith)* | 71.60% | 71.56% | +6.20\* (`6.39e-4`) | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
 | LB 4/1 *(Stage-2, 3-Eval-Seed Mean ± SD)* | 73.67 ± 0.42% | 73.19 ± 0.46% | +8.27\* (all `p ≤ 1.09e-5`) | **110.0 ± 2.5 s (`1.80×`)** | **149.4 ± 4.0 s (−55.9%)** | 52.78 ± 5.09% |
 
 <p align="center">
@@ -47,7 +47,7 @@ On Full 500, only `LB 4/1 (Stage-2)` and `Original 3/3` sit on the empirical Par
 ## Equal-Budget Causal Control: Isolating Deep Prefill + KV Folding
 
 Could standard tied-loop 1/1 distillation on the exact same 35M KL tokens achieve the same gain? We tested **Distilled 1/1 (35M-token)** directly:
-- **Identical token stream:** `24,018,228 + 11,016,830 = 35,035,058` KL tokens (`max|Δ teacher_ce| = 0.00000000` across Stage-2 steps), trained with Generalized JSD `β=0.30` (final logged Forward-KL `0.0309` for LoopBridge vs. `0.0423` for `Distilled 1/1`) using the same optimizer and cosine LR schedule without a separate LR sweep (`137.3` vs. `26.5` total GPU-h due to full-prefix gradient checkpointing).
+- **Identical token stream:** `24,018,228 + 11,016,830 = 35,035,058` supervised KL tokens (`~0.98` epochs on Stage-2: `13,536/13,822` sequences at global batch 32; matching teacher CE across logged Stage-2 steps, `max|Δ| = 0.00000000`), trained with Generalized JSD `β=0.30` (final logged Forward-KL `0.0309` for LoopBridge vs. `0.0423` for `Distilled 1/1`) using the same optimizer and cosine LR schedule without a separate LR sweep (`137.3` vs. `26.5` total GPU-h due to full-prefix gradient checkpointing).
 - **More trainable capacity:** `+28.17%` more trainable parameters than LoopBridge (`78.23M` vs. `61.04M`, adding pre-loop layers 0–5 LoRA alongside decode LoRA).
 - **Matched serving throughput:** `280.3 tok/s` vs. `283.7 tok/s`.
 
@@ -57,8 +57,8 @@ Could standard tied-loop 1/1 distillation on the exact same 35M KL tokens achiev
 
 This isolates the joint causal effect of `4-pass prefill + Global-3 KV folding` over `1-pass prefill + pre-loop LoRA`:
 1. `Distilled 1/1 (35M-token)` stalls at **65.40% @ 161.5 s**, trailing `LB 4/1 (Stage-2)` by **−8.27 pp across 3 seeds** (`s42`: `−8.60 pp`, exact two-sided McNemar `p = 1.27e-6`; all 16 comparisons vs. `Distilled 1/1` across Full 500 and Blind-450 [paper Table 29, Appendix P.1] survive Holm–Bonferroni correction at `max p_adj = 4.65e-3 < 0.01`) and **1.47× slower latency**.
-2. Even **`LB 4/1 (Stage-1)`** (24M general/reasoning/coding tokens [~26% coding] + `<1%` tool/SWE-smith tokens; zero SWE-bench Verified data) beats 35M-token `Distilled 1/1` by **+6.20 pp (`p = 6.39e-4`)** and **1.22× faster latency**.
-3. **Long-context cliff (`≥128K`, `N=60`, exogenous `Orig 4/4` buckets):** On tasks exceeding binary `128K` (`131,072` tokens), 35M tokens of tied-loop distillation give `Distilled 1/1` **+0.00 pp** over bare `Original 1/1` (`35.0%` vs. `35.0%`), whereas `LB 4/1 (Stage-2)` reaches **52.8% ± 5.1% (+17.8 pp)**, statistically matching `Orig 2/2` (`51.7%`) and `Orig 3/3` (`55.0%`) within sampling variance.
+2. Even **`LB 4/1 (Stage-1)`** (24M general/reasoning/coding tokens [`~26%` coding, `~4.6%` APIGen, `~2.5%` SWE-smith]; zero SWE-bench Verified data) beats 35M-token `Distilled 1/1` by **+6.20 pp (`p = 6.39e-4`)** and **1.22× faster latency**.
+3. **Long-context cliff (`≥128K`, `N=60`, grouped by reference `Orig 4/4` prompt length):** On tasks exceeding binary `128K` (`131,072` tokens), 35M tokens of tied-loop distillation give `Distilled 1/1` **+0.00 pp** over bare `Original 1/1` (`35.0%` vs. `35.0%`), whereas `LB 4/1 (Stage-2)` reaches **52.8% ± 5.1% (+17.8 pp)**, statistically matching `Orig 2/2` (`51.7%`) and `Orig 3/3` (`55.0%`) within sampling variance.
 4. **Descriptive `Common-239` subset:** Restricting to the 239 easiest issues solved by all 7 seed-42 arms (47.8% of Full 500; post-treatment intersection, reported alongside Full 500 above), `Orig 1/1` generates `37.4K` tokens (`127.7 s`) and `Distilled 1/1` generates `28.7K` tokens (`97.0 s`, slower than `Orig 2/2`'s `96.0 s`), whereas `LB 4/1 (Stage-2)` solves the same bugs in **20.5K tokens (`70.2 s`)**, matching `Orig 4/4`'s `19.6K` tokens at 2.56× higher throughput.
 
 ---
@@ -66,16 +66,16 @@ This isolates the joint causal effect of `4-pass prefill + Global-3 KV folding` 
 ## Engineering Lessons
 
 1. **The vLLM V1 `PIECEWISE` CUDA Graph Prefill Bug (Affected 39.4% of Multi-Turn Steps):** When vLLM V1 captures its 51 `PIECEWISE` CUDA graphs for short prefills (`≤512` tokens), it constructs dummy batches with `num_reqs == num_tokens` (`1 tok/req`). Naive decode-batch detection misclassifies those graphs as pure decode — silently running 1-pass LoopBridge+LoRA instead of 4-pass frozen prefill on short non-cached multi-turn tool outputs (`18,897 / 47,909` = **39.4%** of SWE-bench turns). Pinning `PIECEWISE` capture/replay and `1`-token APC suffixes (via a shared-pool twin `G_full` graph) to frozen 4-pass prefill restored `0.0000` logprob parity at full decode speed (`283.7` vs. `110.9 tok/s` = `2.56×`).
-2. **Off-Policy Suffix Mismatch vs. On-Policy Teacher Rollouts (+10.0 pp):** Distilling on offline external-model trajectories (`Off-Policy v9`) degraded `Dev-50` by **−4.0 pp** below Stage-1 (`74.0% → 70.0%`, `teacher_ce = 0.53–0.66`). Keeping strictly decontaminated prefixes (`0/500` issues, `0/500` commits, `0/12` repos) and regenerating **100% on-policy teacher suffixes** (`Stage-2`, `11.0M` KL tokens, `3.4 GPU-h`) raised `Dev-50` by **+10.0 pp** to `80.0%`.
+2. **Offline External Suffix Mismatch vs. Frozen 4-Pass Teacher Continuations (Dev-50 exploratory selection, +10.0 pp):** Distilling on offline external-model trajectories (`Off-Policy v9`, 20M KL tokens) degraded `Dev-50` by **−4.0 pp** below Stage-1 (`74.0% → 70.0%`, `teacher_ce = 0.53–0.66`). Keeping strictly decontaminated prefixes (`0/500` issues, `0/500` commits, `0/12` repos; upstream source names for Stage-2's 9,647 code prefixes and `v9` are pending release, and no 13-gram text check was run on the `general_v8` half) and regenerating **frozen 4-pass teacher continuations** (`Stage-2`, `11.0M` KL tokens, `3.4 GPU-h`) raised `Dev-50` by **+10.0 pp** to `80.0%` (note: on `N=50`, `35/50 → 40/50` has minimum two-sided exact paired `p ≥ 0.0625` and differs in token budget, so Dev-50 is exploratory selection rather than causal proof).
 
 ---
 
 ## Negative Results
 
-1. **General-purpose `LB 4/2` bridges on SWE-bench `Dev-50`:** On directional `N=50` screening (where single-seed `T=1.0` variance spans `±10–14 pp`), both `r=0` and 32M-trained `4/2` bridges without SWE adaptation hit decoupled `Orig 2/2`'s latency floor (`158.3` vs. `155.9 s`), motivating focusing Full-500 evaluation on `4/1`.
+1. **General-purpose `LB 4/2` bridges on SWE-bench `Dev-50`:** On directional `N=50` screening (where single-seed `T=1.0` variance spans `±10–14 pp`), coupled `r=0 4/2` ran at `208.2 s` while decoupled 32M-trained `4/2` (without SWE adaptation) hit decoupled `Orig 2/2`'s latency floor (`158.3` vs. `155.9 s`), motivating focusing Full-500 evaluation on `4/1`.
 2. **Length-threshold switching (`L_th=64K`, `4/1 → 4/4`):** Evaluated on a prototype server branch and failed via bandwidth inversion (`39.4%` of generated tokens fall `≥64K` at `9.84 ms/tok`, raising mean latency by `50.1%` vs. static `4/1` and finishing slower than decoupled `Orig 2/2` at `155.9 s`).
-3. **Zero-oracle text-only Test-Time Scaling (`Best-of-2/3`):** Despite high oracle coverage (`pass@2 = 78.3%`, `pass@3 = 80.8%`), static text-only diff judging stalled at `74.8% / 75.0%` (`0.8%` pairwise diff match, `42.9%–45.5%` win rate on parsed disagreements — worse than random). Closing the `73.7% → 80.8%` gap requires execution-guided sandbox verification, or lossless **self-speculative LoopBridge** (where preliminary pure 1-pass acceptance probes measure `92.0%–95.3%`, stabilizing at `92%–93%` out to `139K`).
+3. **Zero-oracle text-only Test-Time Scaling (`Best-of-2/3`):** Despite high oracle coverage (`pass@2 = 78.3%`, `pass@3 = 80.8%`), exploratory static text-only diff judging stalled at `74.8% / 75.0%` (`0.8%` pairwise diff match; `42.9%` [6/14] and `45.5%` [5/11] on parsed disagreements — too small to distinguish from chance, offering no evidence of useful diff selection; dominated by `Orig 3/3` in serial time `224.4 / 337.2 s`, while parallel wall time `138.1 / 153.4 s` trades 2–3× parallel GPU cost for lower accuracy than `3/3`). Closing the `73.7% → 80.8%` gap motivates execution-guided sandbox verification, or lossless **self-speculative LoopBridge** (where preliminary pure 1-pass acceptance probes measure `92.0%–95.3%`, stabilizing at `92%–93%` out to `139K`).
 
 ---
 
-*Full tables, paired statistics, and verification scripts are in [`paper/loopbridge.pdf`](../paper/loopbridge.pdf) (Section 5.2 & Appendix P), [`inkling/results/eval_swebench_verified.json`](../inkling/results/eval_swebench_verified.json), and [`REPRODUCE.md`](../REPRODUCE.md). Note: the 2 Stage-2 SWE checkpoints (`lb_4_1_agent_v10`, `distilled_1_1_35m`), the Stage-2 mixture (`mix_agentic_v10_onpolicy.jsonl`), and the SWE Phase-1 bash runner are queued for upload; all evaluation metrics, training code, and vLLM serving patches are live in this repository.*
+*Full tables, paired statistics, and verification scripts are in [`paper/loopbridge.pdf`](../paper/loopbridge.pdf) (Section 5.2 & Appendix P), [`inkling/results/eval_swebench_verified.json`](../inkling/results/eval_swebench_verified.json), and [`REPRODUCE.md`](../REPRODUCE.md). Note: SWE-bench Verified currently ships as author-reported aggregate summaries; per-item logs, patches, Dev-50 IDs, Stage-2 checkpoints (`lb_4_1_agent_v10`, `distilled_1_1_35m`), the Stage-2 mixture (`mix_agentic_v10_onpolicy.jsonl`), upstream Stage-2 code-prefix / `v9` source names, and the custom minimal bash runner are pending release.*

@@ -169,6 +169,7 @@ def main():
                                     f"Prompt length {len(row['prompt_ids'])} exceeds max_model_len {args.max_model_len} for {jid}"
                                 )
                             eff_max = min(eff_max, headroom)
+                        eff_seed = seed + attempt
                         raw_txt, n_gen, reason, wall_s = _post_completion(
                             url,
                             args.model,
@@ -176,11 +177,14 @@ def main():
                             eff_max,
                             args.temperature,
                             args.top_p,
-                            seed + attempt,
+                            eff_seed,
                             timeout=args.timeout,
                         )
                         rec = score_row(bench, row, raw_txt, n_gen, reason)
                         rec["id"] = jid
+                        rec["base_seed"] = seed
+                        rec["effective_seed"] = eff_seed
+                        rec["attempt"] = attempt
                         rec["wall_s"] = round(wall_s, 4)
                         return rec
                     except Exception as e:
@@ -189,7 +193,9 @@ def main():
             finally:
                 release_url(url)
 
+        job_id_set = {j[0] for j in jobs}
         completed = 0
+        new_toks = 0
         with out_path.open("a") as fh, ThreadPoolExecutor(max_workers=args.concurrency) as ex:
             futs = [ex.submit(run_one, pair) for pair in enumerate(todo)]
             for fut in as_completed(futs):
@@ -198,26 +204,29 @@ def main():
                 fh.flush()
                 done[rec["id"]] = rec
                 completed += 1
+                new_toks += int(rec.get("generated_tokens", 0))
                 if completed % 25 == 0 or completed == len(todo):
-                    vals = [float(r["correct"]) if "correct" in r else float(r["score"]) for r in done.values()]
-                    eos_vals = [float(r["correct"]) if "correct" in r else float(r["score"]) for r in done.values() if r.get("stop_reason") == "eos"]
-                    tr = len(done) - len(eos_vals)
+                    cur_done = [done[jid] for jid in job_id_set if jid in done]
+                    vals = [float(r["correct"]) if "correct" in r else float(r["score"]) for r in cur_done]
+                    eos_vals = [float(r["correct"]) if "correct" in r else float(r["score"]) for r in cur_done if r.get("stop_reason") == "eos"]
+                    tr = len(cur_done) - len(eos_vals)
                     print(
-                        f"  [{bench}] {len(done)}/{len(jobs)} | score={100*sum(vals)/len(vals):.2f}% "
+                        f"  [{bench}] {len(cur_done)}/{len(jobs)} | score={100*sum(vals)/len(vals):.2f}% "
                         f"| eos({len(eos_vals)})={100*sum(eos_vals)/max(1,len(eos_vals)):.2f}% "
-                        f"| trunc={tr}/{len(done)} ({100*tr/len(done):.1f}%) | elapsed={perf_counter()-t0:.1f}s",
+                        f"| trunc={tr}/{len(cur_done)} ({100*tr/len(cur_done):.1f}%) | elapsed={perf_counter()-t0:.1f}s",
                         flush=True,
                     )
 
-        vals = [float(r["correct"]) if "correct" in r else float(r["score"]) for r in done.values()]
-        eos_vals = [float(r["correct"]) if "correct" in r else float(r["score"]) for r in done.values() if r.get("stop_reason") == "eos"]
-        tr = len(done) - len(eos_vals)
-        tot_toks = sum(int(r.get("generated_tokens", 0)) for r in done.values())
+        cur_done = [done[jid] for jid in job_id_set if jid in done]
+        vals = [float(r["correct"]) if "correct" in r else float(r["score"]) for r in cur_done]
+        eos_vals = [float(r["correct"]) if "correct" in r else float(r["score"]) for r in cur_done if r.get("stop_reason") == "eos"]
+        tr = len(cur_done) - len(eos_vals)
         elapsed = perf_counter() - t0
+        tps_str = f"{new_toks/max(elapsed,1e-6):.1f} tok/s (new={completed})" if completed > 0 else "n/a (resumed 0 new)"
         print(
-            f"[DONE] {bench}: score={100*sum(vals)/max(1,len(vals)):.2f}% ({len(done)} rows), "
-            f"eos={100*sum(eos_vals)/max(1,len(eos_vals)):.2f}%, trunc={100*tr/max(1,len(done)):.1f}%, "
-            f"agg_tok_s={tot_toks/max(elapsed,1e-6):.1f} tok/s, wall={elapsed:.1f}s",
+            f"[DONE] {bench}: score={100*sum(vals)/max(1,len(vals)):.2f}% ({len(cur_done)}/{len(jobs)} rows), "
+            f"eos={100*sum(eos_vals)/max(1,len(eos_vals)):.2f}%, trunc={100*tr/max(1,len(cur_done)):.1f}%, "
+            f"agg_tok_s={tps_str}, wall={elapsed:.1f}s",
             flush=True,
         )
 

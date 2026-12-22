@@ -2,7 +2,7 @@
 
 > **Quick jump:** [Main-text map](#main-text-results-and-where-they-come-from) · [Environment & data](#environment-models-data) · [Provenance](#provenance) · [Training](#training-one-gpu-node-18-gpus-per-run) · [Evaluation](#evaluation) · [Appendix map](#appendix-elements--source)
 
-All numbers in the 55-page paper (19 figures, 31 tables) come from files committed in this repository:
+All numbers in the 56-page paper (19 figures, 31 tables) come from files committed in this repository:
 
 1. **Per-item scores** (`ouro/results/items/`): one file per Ouro evaluation run used by the paper (item id → score).
    `python ouro/scripts/paper_numbers.py compute` recomputes every paired comparison, interval, and mean in the tables
@@ -10,8 +10,8 @@ All numbers in the 55-page paper (19 figures, 31 tables) come from files committ
 2. **Timing records** (`ouro/results/e2e/`, `ouro/results/throughput-sb4/`): gzipped per-request timing logs, pass summaries, and decode throughput, also recomputed by `paper_numbers.py compute`.
 3. **Decision-model records** (`ouro/results/lev/`): gzipped per-depth LevBench development outputs for Appendix M.
 4. **26.4B sparse-MoE vLLM & multi-turn agentic records** (`inkling/results/eval_swebench_verified.json`, `eval_official_align_topp1.json`, `eval_mrcr_capacity_decay.json`, `eval_hardware_pareto.json`, `eval_gpqa_tts_pareto.json`, `eval_browsecomp_agent_tts.json`, `eval_browsecomp_plus_v2_avg2.json`, `eval_browsecomp_plus_s100_extended.json`, `eval_browsecomp_plus_v2.json`, `eval_tau2_bench_qwen235b_avg4.json`, `eval_systems_hero.json`, `provenance.json`, plus Appendix controls in `eval_official_exact_avg4.json`, `eval_official_exact.json`, `eval_vllm_*.json`, `vllm_sse_*.json`, `poisson_saturated.json`, `systems_parity_poisson/`, `multiturn_systems_iex.json`, `multiturn_systems.json`, and `eval_tau2_bench_v2_avg4.json`):
-   Full-500 & disjoint Blind-450 **SWE-bench Verified** (`N=500`, 3-seed `N=1,500` on `LB 4/1 Stage-2`, equal-budget `Distilled 1/1 (35M)` causal control, exogenous `binary 128K = 131,072-token` buckets, `Common-239` token-inflation decomposition, `Dev-50` ablations, and offline grader audit in `eval_swebench_verified.json`), unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn scores (`GPQA Diamond` 198×4, `GraphWalks BFS 256K` 100×4, `MRCR v2 8n 256K–512K` 100×4; all 6/6 native models = 18/18 official cards + `TF 4/3 Anchored` + LoopBridge variants), 5-bucket MRCR v2 8-needle capacity decay (`16K–512K`), single-GPU hardware serving Pareto (`4K B=1→64`, `64K B=1→8`, plus `≤80 GiB` VRAM verification), parallel test-time scaling (`GPQA Maj@1..8` & `BrowseComp-Plus SymConf@1..4`), full **BrowseComp-Plus avg@2** (`N=830×2 × 10 arms = 16,600` core episodes, external `Qwen3-32B-FP8` judge + seed-100 OOD `5/3` probe), full **external `Qwen3-235B` τ²-bench avg@4** (`N=278×4 × 12 arms = 13,344` episodes), isolated 8-GPU single-GPU-per-arm live vLLM systems & physical VRAM hero matrix, and Appendix N 65K-cap controlled `5×avg@4` sweeps (31 arms = 133,424 rollouts).
-   `uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro` asserts **0 discrepancies across all 2,047 printed Inkling/SWE-bench/TTS/Ouro-Table-4/LaTeX assertions plus full Ouro statistics** in one command; `uv run --with numpy --with matplotlib python paper/make_swe_figs.py` redraws `fig_swe_pareto_causal.{pdf,png}` and `fig_swe_mechanism_decomp.{pdf,png}`; `uv run --with numpy --with matplotlib python inkling/make_figs.py` recomputes every 26.4B and multi-turn item-clustered paired bootstrap 95% CI (5,000 resamples, seed 0) and redraws `fig_inkling_main`, `fig_multiturn_agentic`, `fig_inkling_speed`, `fig_inkling_controls`, `fig_mrcr_decay`, `fig_hardware_pareto`, `fig_tts_pareto`, and `fig_cost_per_solved`.
+   Full-500 & disjoint Blind-450 **SWE-bench Verified** (`N=500`, 3-eval-seed of one checkpoint on `LB 4/1 Stage-2`, equal-budget `Distilled 1/1 (35M)` causal control, reference `Orig 4/4` `binary 128K = 131,072-token` prompt-length buckets, `Common-239` token-inflation decomposition, `Dev-50` ablations, and offline grader audit — author-reported aggregate summaries in `eval_swebench_verified.json`; per-item logs & patches pending release), unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn scores (`GPQA Diamond` 198×4, `GraphWalks BFS 256K` 100×4, `MRCR v2 8n 256K–512K` 100×4; all 6/6 native models = 18/18 official cards + `TF 4/3 Anchored` + LoopBridge variants), 5-bucket MRCR v2 8-needle capacity decay (`16K–512K`), single-GPU hardware serving Pareto (`4K B=1→64`, `64K B=1→8`, plus `≤80 GiB` startup VRAM verification), parallel test-time scaling (`GPQA Maj@1..8` & `BrowseComp-Plus SymConf@1..4`), full **BrowseComp-Plus avg@2** (`N=830×2 × 10 arms = 16,600` core episodes, external `Qwen3-32B-FP8` judge + seed-100 OOD `5/3` probe), full **external `Qwen3-235B` τ²-bench avg@4** (`N=278×4 × 12 arms = 13,344` episodes), isolated 8-GPU single-GPU-per-arm live vLLM systems & physical VRAM hero matrix, and Appendix N 65K-cap controlled `5×avg@4` sweeps (31 arms = 133,424 rollouts).
+   `uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro` recomputes Ouro/Lev/Inkling per-item stats and asserts **0 discrepancies across all 2,047 printed Inkling/SWE-bench-aggregate/TTS/Ouro-Table-4/LaTeX assertions plus full Ouro statistics** in one command; `uv run --with numpy --with matplotlib python paper/make_swe_figs.py` redraws `fig_swe_pareto_causal.{pdf,png}` and `fig_swe_mechanism_decomp.{pdf,png}` **from committed aggregate summaries (`eval_swebench_verified.json`)**; `uv run --with numpy --with matplotlib python inkling/make_figs.py` recomputes every 26.4B and multi-turn item-clustered paired bootstrap 95% CI (5,000 resamples, seed 0) and redraws `fig_inkling_main`, `fig_multiturn_agentic`, `fig_inkling_speed`, `fig_inkling_controls`, `fig_mrcr_decay`, `fig_hardware_pareto`, `fig_tts_pareto`, and `fig_cost_per_solved`.
 
 `ouro/scripts/paper_figs.py` draws `fig_tps_teaser`, `fig0_method`, `fig_depth`, `fig_taskmap_domains`, `fig_equal`, `fig_batched`, `fig_tbatched`, and `fig_lev` (plus generated Ouro tables) from `paper_numbers.json`.
 
@@ -42,9 +42,9 @@ The pinned `environments/ouro/pyproject.toml` / `uv.lock` covers the core PyTorc
 - **Released LoopBridge Checkpoints (Hugging Face & ModelScope, public, SHA256-verified — 24 live adapters; 2 SWE Stage-2 queued):**
   [Hugging Face (`yanghu819/LoopBridge`)](https://huggingface.co/yanghu819/LoopBridge) · [ModelScope (`torushy/LoopBridge`)](https://modelscope.cn/models/torushy/LoopBridge)
   (8 Ouro adapters: `ouro-2.6b/loopbridge`, `loopbridge-wide`, `loopbridge-onecache`; `ouro-2.6b-thinking/loopbridge`, `loopbridge-onecache`; `ouro-1.4b/loopbridge`, `loopbridge-onecache`; `ouro-1.4b-thinking/loopbridge-onecache`; plus **16 26.4B sparse-MoE adapters**: `tml-d24-varloop/loopbridge-4x3-kvonly-12m`, `loopbridge-4x2-kvonly-12m`, `loopbridge-4x2-onpolicy-24m`, `loopbridge-4x1-v8-hybrid-24m`, `loopbridge-4x1-24m`, `loopbridge-3x1-24m`, `loopbridge-4x2-v7-vonly-32m`, `loopbridge-4x3-v8-vonly-24m`, `loopbridge-5x3-kvonly-12m`, `loopbridge-4x3-onpolicy-12m`, `loopbridge-univ-0synth-18m`, `loopbridge-3x2-v2-48m`, `loopbridge-3x1-v2-48m`; and `inkling-2-mini/loopbridge-3x2-v2-48m`, `loopbridge-3x2-24m`, `loopbridge-3x1-24m`; SHA256s archived in `inkling/results/provenance.json` and `SHA256SUMS.txt` on both hosts).
-- **Prepared Distillation & Eval Data (Hugging Face & ModelScope, public, SHA256-verified — 9 live archives; 1 SWE Stage-2 mix queued):**
+- **Prepared Distillation & Eval Data (Hugging Face & ModelScope, public, SHA256-verified — 9 live archives; 1 SWE Stage-2 mix pending):**
   [Hugging Face (`yanghu819/LoopBridge-Data`)](https://huggingface.co/datasets/yanghu819/LoopBridge-Data) · [ModelScope (`torushy/LoopBridge-Data`)](https://modelscope.cn/datasets/torushy/LoopBridge-Data)
-  (6 GPQA-free, single-turn 13-gram-decontaminated 26.4B corpora [not agent-benchmark filtered; Stage-1 mixes include 0.2–0.6% `APIGen-MT-5k`]: `train-varloop-v5-onpolicy-t4.tar.gz`, `train-varloop-v5-t4.tar.gz`, `train-varloop-v5-nosynth-t4.tar.gz`, `train-varloop-v8-hybrid-t4.tar.gz`, `train-inkling-v3.tar.gz`, `train-mini-v4-gkd.tar.gz`; plus 1 un-decontaminated Ouro 48M training mix `mix-data-48m.tar.gz` [post-hoc 13-gram audited in Appendix G] and 2 Ouro evaluation sets `bench.tar.gz`, `bench-mini.tar.gz`).
+  (6 GPQA-free 26.4B corpora screened at build time with a pre-patch 4K-window 13-gram filter — post-hoc full-text audit identified 196/503 LongBench v2 overlaps, see `inkling/results/provenance.json` and Appendix N; not agent-benchmark filtered; Stage-1 mixes include `1.95–7.21%` `APIGen-MT-5k` rows [`0.2–0.6%` tokens] and `~32–41%` custom MRCR/BFS templates except `nosynth`: `train-varloop-v5-onpolicy-t4.tar.gz`, `train-varloop-v5-t4.tar.gz`, `train-varloop-v5-nosynth-t4.tar.gz`, `train-varloop-v8-hybrid-t4.tar.gz`, `train-inkling-v3.tar.gz`, `train-mini-v4-gkd.tar.gz`; plus 1 un-decontaminated Ouro 48M training mix `mix-data-48m.tar.gz` [post-hoc 13-gram audited in Appendix G] and 2 Ouro evaluation sets `bench.tar.gz`, `bench-mini.tar.gz`).
 - **Base Models (Hugging Face / ModelScope):**
   `ByteDance/Ouro-2.6B` ([ModelScope](https://modelscope.cn/models/bytedance-community/Ouro-2.6B)),
   `ByteDance/Ouro-1.4B` ([ModelScope](https://modelscope.cn/models/bytedance-community/Ouro-1.4B)),
@@ -53,7 +53,7 @@ The pinned `environments/ouro/pyproject.toml` / `uv.lock` covers the core PyTorc
   `thinkingmachines/TML-d24-varloop-research` ([Hugging Face](https://huggingface.co/thinkingmachines/TML-d24-varloop-research)),
   `thinkingmachines/Inkling-2-Mini` ([Hugging Face](https://huggingface.co/thinkingmachines/Inkling-2-Mini)),
   and `OpenLAIR/lev` (`Lev-1.4B`/`2.6B`/`3B` decision models for Appendix M).
-  Note: the official Hugging Face release of `TML-d24-varloop-research` is the 19 GB quantized multimodal checkpoint used directly for vLLM serving; PyTorch training (`inkling/train_inkling.py`) expects a local BF16 text-only conversion (`TML-d24-varloop-bf16-text`).
+  Note: the official Hugging Face release of `TML-d24-varloop-research` is the 19 GB quantized multimodal checkpoint (mixed 4-bit/8-bit MoE + BF16 projections) used directly for vLLM serving; PyTorch training (`inkling/train_inkling.py`) expects a local BF16 text-only conversion (`TML-d24-varloop-bf16-text`; exact conversion script and pinned upstream vLLM wheel/commit are pending documentation).
 - Training mix (48M KL tokens): `ouro/prepare_mix.py` (OpenThoughts, Tulu SFT, LongAlpaca, FineWeb-Edu; base models — requires `--base-data` prepared by `ouro/prepare_adapter_data.py`),
   `ouro/scripts/prepare_think_mix.py` (same samples in the thinking chat template).
 - Benchmarks: `ouro/prepare_full_qa.py` (RULER 4K/8K/16K, 13 tasks × 500 rows, plus LongBench; the exact 520-row `ruler{4k,8k,16k}.jsonl` and 400-row `longbench.jsonl` evaluated in the paper are archived in `bench.tar.gz`), `ouro/prepare_helmet.py` (HELMET),
@@ -145,9 +145,10 @@ for f in ./data_ms/*.tar.gz; do tar -xzf "$f" -C ./data_ms; done
 export HF_TOKEN=hf_...
 python -m inkling.prepare_official_exact --model-path /path/to/TML-d24-varloop-research --output ./eval_official_exact --from-hf
 
-# 4. Train flagship LoopBridge arms (or run all via inkling/scripts/train_flagship_arms.sh)
-#    Note: PyTorch training (--model-path) expects the BF16 text-only weights of TML-d24-varloop-research;
-#    vLLM serving (Steps 5a/5b/6/8 serve) uses the official FP8/BF16 release checkpoint directly.
+# 4. Example training command (4/3 KV-only; independent of the 4/2 serving example in Steps 5a/5b/6 below;
+#    see inkling/scripts/train_flagship_arms.sh for every flagship arm).
+#    Note: PyTorch training (--model-path) expects the local BF16 text-only weights of TML-d24-varloop-research;
+#    vLLM serving (Steps 5a/5b/6/8 serve) uses the official 19 GB mixed-precision quantized checkpoint directly.
 torchrun --standalone --nproc_per_node=8 -m inkling.train_inkling \
     --model-path /path/to/TML-d24-varloop-bf16-text --data ./data_ms/train_varloop_v5_onpolicy_t4/train.jsonl \
     --output ./runs/vl_lb_4_3_kvonly_12m --mode loopbridge --cells 4x3 --teacher-passes 4 \
@@ -155,14 +156,14 @@ torchrun --standalone --nproc_per_node=8 -m inkling.train_inkling \
     --jsd-beta 0.0 --micro 1 --global-batch 32 --length-bucket \
     --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 12 --peak-lr 1e-4 --min-lr 1e-5
 
-# 5a. Serve folded LoopBridge in vLLM for 512K uncapped single-turn evaluation (Step 6 below; Table 3 & Table 22)
+# 5a. Example serving command (4/2 KV-only, downloaded from HF/MS in Step 2) for 512K uncapped single-turn eval (Step 6; Tables 3 & 22)
 #     Uses --multi-turn-policy reprefill + --max-model-len 1048576 so 512K MRCR prompts + 131K outputs fit without HTTP 400
 python -m inkling.vllm_loopbridge serve --model /path/to/TML-d24-varloop-research --mode loopbridge \
     --checkpoint ./checkpoints/tml-d24-varloop/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt \
     --m 4 --n 2 --pass-pairing anchored --multi-turn-policy reprefill \
     --max-model-len 1048576 --gpu-memory-utilization 0.94 --port 8000
 
-# 5b. Serve folded LoopBridge in vLLM for multi-turn agents with Policy I-exact APC (Tables 26-28 & SWE-bench)
+# 5b. Example serving command (4/2 KV-only) for multi-turn agents with Policy I-exact APC (Tables 26-28 & SWE-bench)
 #     (Run separately from 5a; auto-sizes gpu_memory_utilization to fit static Global-3 shadow buffers)
 python -m inkling.vllm_loopbridge serve --model /path/to/TML-d24-varloop-research --mode loopbridge \
     --checkpoint ./checkpoints/tml-d24-varloop/loopbridge-4x2-kvonly-12m/checkpoint-12m.pt \
@@ -170,8 +171,9 @@ python -m inkling.vllm_loopbridge serve --model /path/to/TML-d24-varloop-researc
     --max-model-len 262144 --port 8001
 
 # 6. Run official uncapped top_p=1.0, T=1.0, avg@4 single-turn evaluation against Step 5a (Table 3 & Table 22)
+#    Use a distinct --output directory per arm (e.g., ./eval_out_lb_4x2_kvonly) to avoid resuming into another arm's files
 python -m inkling.eval_vllm --urls http://127.0.0.1:8000 --model /path/to/TML-d24-varloop-research \
-    --data ./eval_official_exact --output ./eval_out --n-samples 4 --temperature 1.0 --top-p 1.0 --seed 42 \
+    --data ./eval_official_exact --output ./eval_out_lb_4x2_kvonly --n-samples 4 --temperature 1.0 --top-p 1.0 --seed 42 \
     --max-new-tokens-map gpqa_diamond_high=131072,graphwalks_bfs_256k=196608,mrcr_8n_256k_512k=131072 \
     --benches gpqa_diamond_high graphwalks_bfs_256k mrcr_8n_256k_512k
 
@@ -184,9 +186,12 @@ python -m inkling.eval_vllm --urls http://127.0.0.1:8000 --model /path/to/TML-d2
 #    inkling/scripts/run_tau2_qwen235b.sh          # requires editable tau2-bench install + TAU2_DATA_DIR
 #    inkling/scripts/run_systems_hero.sh
 
-# 8. SWE-bench Verified Stage-2 on-policy training & equal-budget Distilled 1/1 (35M tok) control
-#    (--model-path for PyTorch training expects the BF16 text-only weights of TML-d24-varloop-research;
-#     mix_agentic_v10_onpolicy.jsonl and the 2 resulting checkpoints are queued for HF/ModelScope upload)
+# 8. SWE-bench Verified Stage-2 training & equal-budget Distilled 1/1 (35M tok) control
+#    PENDING RELEASE: mix_agentic_v10_onpolicy.jsonl, the 2 resulting checkpoints (lb_4_1_agent_v10, distilled_1_1_35m),
+#    per-item logs/patches/Dev-50 IDs, upstream Stage-2 code-prefix / v9 source names, and the custom minimal bash runner.
+#    Currently verifiable on CPU: `uv run --with numpy --with matplotlib python paper/make_swe_figs.py` (redraws Figs. 3-4
+#    from committed aggregates in inkling/results/eval_swebench_verified.json).
+#    Training commands below are documented for reference once the Stage-2 mix & BF16 text-only weights are in place:
 torchrun --standalone --nproc_per_node=8 -m inkling.train_inkling \
     --model-path /path/to/TML-d24-varloop-bf16-text --data ./data_ms/mix_agentic_v10_onpolicy.jsonl \
     --output ./runs/loopbridge-4x1-agent-v10 \
@@ -228,6 +233,6 @@ python -m inkling.vllm_loopbridge serve --model /path/to/TML-d24-varloop-researc
 
 ## What is not here
 
-- **Raw sample logs & checkpoints:** Raw `lm-evaluation-harness` sample files (16 GB), raw per-instance SWE-bench trajectories, and adapter weights are not checked into git. Committed per-item scores recompute all Ouro, Lev, Inkling single-turn, BrowseComp-Plus, τ²-bench, TTS, and dark-memory statistics on CPU, while `inkling/results/eval_swebench_verified.json` is an aggregate summary archive asserted directly against paper tables.
-- **Queued SWE-bench Stage-2 artifacts:** The 2 Stage-2 SWE-bench checkpoints (`lb_4_1_agent_v10`, `distilled_1_1_35m`), the Stage-2 on-policy training mixture (`mix_agentic_v10_onpolicy.jsonl`), and the SWE-bench Phase-1 container/bash evaluation runner script are queued for upload to Hugging Face / ModelScope and this repository; exact training hyperparameters and serving code are already in this commit (`inkling/train_inkling.py`, `inkling/vllm_loopbridge.py`, `inkling/scripts/train_flagship_arms.sh`).
+- **Raw sample logs & checkpoints:** Raw `lm-evaluation-harness` sample files (16 GB), raw per-instance SWE-bench trajectories/patches, trained Lev adapter weights (in private cold archive, see `docs/ARCHIVE.md`), and the post-hoc LongBench v2 196-item overlap ID list are not checked into git. Committed per-item scores recompute all Ouro, Lev, Inkling single-turn, BrowseComp-Plus, τ²-bench, TTS, and dark-memory statistics on CPU, while `inkling/results/eval_swebench_verified.json` is an author-reported aggregate summary archive asserted directly against paper tables.
+- **Pending SWE-bench Stage-2 & environment artifacts:** The 2 Stage-2 SWE-bench checkpoints (`lb_4_1_agent_v10`, `distilled_1_1_35m`), the Stage-2 training mixture (`mix_agentic_v10_onpolicy.jsonl`), per-item logs/patches/Dev-50 task IDs, upstream dataset/model names for Stage-2's 9,647 code prefixes and `v9`, the custom minimal bash evaluation runner script, and the local BF16 text-only weight conversion recipe + pinned upstream vLLM wheel/commit are pending release; training and vLLM serving code are already in this commit (`inkling/train_inkling.py`, `inkling/vllm_loopbridge.py`, `inkling/scripts/train_flagship_arms.sh`).
 - **Hardware dependence:** Wall-clock timings use two single-GPU classes—higher-throughput **GPU-A** (Ouro, Lev, 26.4B single-turn, BrowseComp-Plus, τ²-bench, and isolated live vLLM serving sweeps) and lower-throughput **GPU-B** (SWE-bench Verified); every latency comparison and speedup is computed strictly within the same GPU class and harness.

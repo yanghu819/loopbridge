@@ -67,7 +67,8 @@
     "train_varloop_v5_onpolicy_t4": {
       "total_rows": 8343,
       "total_kl_tokens": 10990256,
-      "eval_13gram_leaks": 0,
+      "pre_patch_4k_window_eval_13gram_leaks": 0,
+      "post_hoc_fulltext_audit": "0/198 GPQA, 0/100 MRCR, 0/100 GW, 1 LCB (20-tok ID); 76/503 LBv2 (20-tok ID) and 196/503 LBv2 (full-text 13-word); agent benchmarks & eval_mrcr_decay unaudited",
       "pillars_rows": {
         "v5_longdoc_t4": 1485,
         "long": 490,
@@ -108,7 +109,8 @@
     "train_varloop_v5_t4": {
       "total_rows": 15543,
       "total_kl_tokens": 22751974,
-      "eval_13gram_leaks": 0,
+      "pre_patch_4k_window_eval_13gram_leaks": 0,
+      "post_hoc_fulltext_audit": "Shares v5_onpolicy_t4 + LongAlign-10k SFT (LBv2 13-word overlap; agent benchmarks unaudited)",
       "pillars_rows": {
         "sft_openthoughts": 3000,
         "procedural": 431,
@@ -1414,7 +1416,8 @@
       "prefix_ge_8k_logscale": 4069,
       "eos_rate": 0.4886,
       "skipped": {},
-      "eval_13gram_overlaps": 0,
+      "pre_patch_4k_window_eval_13gram_overlaps": 0,
+      "post_hoc_fulltext_audit": "200/503 LBv2 full-text 13-word overlap (from LongAlign-10k); agent benchmarks & eval_mrcr_decay unaudited",
       "max_prefix": 14336,
       "max_target": 2048,
       "seed": 20261122
@@ -1422,7 +1425,8 @@
     "train_mini_v4_gkd": {
       "total_rows": 20989,
       "total_kl_tokens": 33042344,
-      "eval_13gram_leaks": 0,
+      "pre_patch_4k_window_eval_13gram_leaks": 0,
+      "post_hoc_fulltext_audit": "Includes train_inkling_v3 + LongAlign-10k SFT (LBv2 13-word overlap; agent benchmarks unaudited)",
       "pillars_rows": {
         "sft_opencode": 3000,
         "sft_openthoughts": 3000,
@@ -1466,15 +1470,17 @@
     },
     "train_varloop_v8_hybrid_t4": {
       "total_rows": 16686,
-      "composition": "50/50 mix of train_inkling_v3 (8,343 sampled rows) + train_varloop_v5_onpolicy_t4 (8,343 rows)",
-      "eval_13gram_leaks": 0,
+      "composition": "50/50 row mix of train_inkling_v3 (8,343 rows, Orig 3/3 rollouts) + train_varloop_v5_onpolicy_t4 (8,343 rows, Orig 4/4 rollouts); ~32.4% custom MRCR/BFS templates, ~26% coding, ~4.6% APIGen-MT-5k rows, ~2.5% SWE-smith rows",
+      "pre_patch_4k_window_eval_13gram_leaks": 0,
+      "post_hoc_fulltext_audit": "Inherits v3/v5 LBv2 13-word overlaps (196-200/503); agent benchmarks & eval_mrcr_decay unaudited",
       "archive": "train-varloop-v8-hybrid-t4.tar.gz",
       "sha256": "ec9562f67283ea7ccd3bf4d582b1f8107dbf66fe8cad2032af7265f69ede93b5"
     },
     "train_varloop_v5_nosynth_t4": {
       "total_rows": 5400,
-      "composition": "100% natural real-text subset (64.7% rows) of train_varloop_v5_onpolicy_t4 (0% synthetic)",
-      "eval_13gram_leaks": 0,
+      "composition": "0% custom MRCR/BFS procedural-template subset (64.7% rows, 6.48M KL tok) of train_varloop_v5_onpolicy_t4 (retains upstream LongAlign-10k, OpenCodeReasoning, OpenThoughts-114k, ~162 APIGen-MT-5k rows [3.0%], and ~88 SWE-smith rows [1.6%])",
+      "pre_patch_4k_window_eval_13gram_leaks": 0,
+      "post_hoc_fulltext_audit": "Inherits v5 LongAlign-10k LBv2 13-word overlaps; agent benchmarks unaudited",
       "archive": "train-varloop-v5-nosynth-t4.tar.gz",
       "sha256": "170504e1096bd9fa556293f3af8f7f0172e10c84e3db0be53d279644ac196a94"
     }

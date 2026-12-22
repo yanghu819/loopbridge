@@ -12,12 +12,13 @@
 
 Main findings (95% paired bootstrap intervals in the paper):
 - At batch 1 on Ouro-2.6B, prefill is 0.3-2.6% of the wall time of a chain-of-thought request (0.1-0.3% on Thinking models).
-- One decode loop (Ouro-2.6B): LoopBridge 4/1 raises the 11-benchmark average from 44.2 (Original 1/1) to 58.2
+- One decode loop (Ouro-2.6B): LoopBridge 4/1 raises the 11-benchmark average from 44.2 (Original 1/1; 47.0 fixed-adapter 1/1) to 58.2
   (58.3 +- 0.1 over three seeds), above tied-loop distillation on the same data (49.5; rank 80: 49.3); at two decode
-  loops, 63.7 -> 69.1 (vs 66.2 Distilled 2/2); MATH-500 zero-shot. Note: Ouro's 48M open mix was not decontaminated
-  (57.3% HE+, 24.6% MBPP+, 20.2% MATH-500 overlap; Appendix G); on overlap-free splits, 4/1 stays strongly positive on
-  all benchmarks while base 4/2 HE+ (-2.9 vs Orig/Dist 2/2) and Thinking 4/2 MATH-500 (-1.3 per-loop / -0.5 one-cache)
-  dip slightly (Ouro-1.4B-Thinking 4/2 BBH also shows blank-line early-stop collapse, Appendix J).
+  loops, 63.7 -> 69.1 (vs 66.2 Distilled 2/2); MATH-500 zero-shot (4-shot Minerva MATH reverses on aligned adapter: 63.8 -> 45.8 at n=2). Note: Ouro's 48M open mix was not decontaminated
+  (57.3% HE+, 24.6% MBPP+, 20.2% MATH-500 overlap; Appendix G); contamination also amplifies within-adapter m-scaling on
+  code/math splits (e.g., HE+ a42 vs a22: +0.0 clean vs +6.4 overlapped; MATH-500 a41 vs a11: +6.3 clean vs +14.9 overlapped),
+  while on overlap-free splits 4/1 stays strongly positive across all benchmarks and base 4/2 HE+ (-2.9 vs Orig/Dist 2/2) and
+  Thinking 4/2 MATH-500 (-1.3 per-loop / -0.5 one-cache) dip slightly (Ouro-1.4B-Thinking 4/2 BBH also shows blank-line early-stop collapse, Appendix J).
 - Measured time (Ouro-2.6B, 800 requests, batch 1): LoopBridge 4/1 scores 45.0% (+17.2 over Original 1/1, +10.8 over
   Distilled 1/1) at 27.7 tokens/s (vs 28.3 for Original 1/1) and +10.5 points over a time-matched Original 1/1-2/2 mix;
   4/2 runs at 14.3 tokens/s (2.1x Original 4/4). At batch 32, LoopBridge 4/1 stays +18.5 / +11.3 points ahead in
@@ -25,11 +26,14 @@ Main findings (95% paired bootstrap intervals in the paper):
 - The gain peaks within two to five prefill loops (also for an adapter trained to 16 loops, over seeds, and with the
   prefill loops trained too).
 - Transfers to Ouro-1.4B (44.5 at 4/1, 44.2 +- 0.2 over three seeds, vs 40.5 distilled and 34.7 original),
-  Ouro-2.6B-Thinking (4/2 within 0.8 points of 4/4 on average and +3.1 above Distilled 2/2; served in batches, matches
-  Original 4/4 on all 1,319 GSM8K problems at 2.0x throughput and 0.47-0.57x wall time), and Lev decision models.
-- Autonomous Software Engineering on SWE-bench Verified (eval_swebench_verified.json: Full 500 + disjoint Blind-450,
-  TML-d24-varloop-research, official bash-only max_steps=250, 262K ctx, Policy I-exact append-only integer token IDs
-  with PIECEWISE/twin-G_full CUDA-graph prefill guards sustaining 98.23-98.86% APC, unmodified offline swebench==4.1.0):
+  Ouro-2.6B-Thinking (4/2 within 0.8 points of 4/4 on average and +3.1 above Distilled 2/2, beating 4/4 on all 4 real HELMET
+  RAG tasks while trailing on synthetic recall_jsonkv at 67.6% vs 100.0%; served in batches, matches
+  Original 4/4 on all 1,319 GSM8K problems at 2.0x throughput and 0.47-0.57x wall time), and Lev decision models
+  (gains across 13/13 m>n pairs overall, driven by in-distribution tiers; tier=far OOD is flat/negative, -1.7 to -0.1 pp, Appendix M).
+- Autonomous Software Engineering on SWE-bench Verified (author-reported aggregate archive eval_swebench_verified.json, per-item
+  logs/patches pending release: Full 500 + disjoint Blind-450, TML-d24-varloop-research, custom minimal bash-only harness,
+  max_steps=250, 262K ctx, Policy I-exact append-only integer token IDs with PIECEWISE/twin-G_full CUDA-graph prefill guards
+  sustaining 98.23-98.86% APC, unmodified offline swebench==4.1.0):
   * Token-Inflation Tax: symmetric Orig 1/1 decodes 2.53x faster/tok than 4/4 (280.6 vs 110.9 tok/s) yet spends
     130.0 steps / 52.7K tokens retrying failed edits -> 187.7s (slower than Orig 2/2's 152.4s) at 58.8% resolved (319.2s/solved).
   * Full-500 Two-Point Pareto Frontier (all 7 arms): only LB 4/1 (Stage-2, 3-seed: 73.67 +- 0.42% @ 110.03 +- 2.47s, Cost/Solved
@@ -37,13 +41,13 @@ Main findings (95% paired bootstrap intervals in the paper):
     one issue at 76.22% vs 76.00%, forming a 3-point frontier). LB 4/1 retains 96.7% of peak native 3/3 accuracy
     (-2.53 pp [-4.73, -0.33]) at 1.80x speed (2.33x vs 4/4) and matches Orig 2/2 accuracy (3-seed +1.67 pp [-0.54, +4.00],
     s42 p=0.154) at 1.38x speed and -29.4% Cost/Solved; replicates on Blind-450 (73.19 +- 0.46%).
-  * Equal-Budget Causal Proof: Distilled 1/1 (35M-token identical KL stream, identical optimizer/LR schedule without
+  * Equal-Budget Causal Proof: Distilled 1/1 (35M-token identical KL stream, ~0.98 epochs on Stage-2, identical optimizer/LR schedule without
     a separate LR sweep, 137.3 vs 26.5 GPU-h, +28.2% more trainable params 78.2M vs 61.0M, same ~280 tok/s speed) stalls at 65.40% @ 161.54s
-    (+0.00 pp over Orig 1/1 at >=128K [binary 128K = 131,072 tokens, N=60: 35.0% vs 35.0%]). Isolating the joint effect
+    (+0.00 pp over Orig 1/1 at >=128K [reference Orig 4/4 prompt-length bucket, binary 128K = 131,072 tokens, N=60: 35.0% vs 35.0%]). Isolating the joint effect
     of (4-pass prefill + Global-3 KV folding) over (1-pass prefill + pre-loop LoRA), LB 4/1 beats Distilled 1/1 by
     +8.27* pp across 3 seeds (all p <= 1.09e-5; Holm-Bonferroni max p_adj = 4.65e-3 < 0.01) and 1.47x speed, reaching
     52.78 +- 5.09% (+17.78 pp, statistically matching Orig 2/2 and 3/3 within sampling variance) at >=128K; even
-    Stage-1 LB 4/1 (24M general/reasoning/coding [~26% coding] + <1% tool/SWE-smith tokens; zero SWE-bench data) beats 35M-token Distilled 1/1 by +6.20* pp (p=6.39e-4). On the descriptive Common-239 subset (239 easiest bugs solved by
+    Stage-1 LB 4/1 (24M general/reasoning/coding [~26% coding, ~4.6% APIGen, ~2.5% SWE-smith]; zero SWE-bench data) beats 35M-token Distilled 1/1 by +6.20* pp (p=6.39e-4). On the descriptive Common-239 subset (239 easiest bugs solved by
     all 7 seed-42 arms, 47.8% of Full 500), LB 4/1 cuts output from 37.4K (Orig 1/1) / 28.7K (Distilled 1/1) to 20.5K tokens (70.2s),
     matching Orig 4/4 (19.6K) at 2.56x throughput.
 - Scales 10x to 26.4B sparse-MoE looped models in vLLM (TML-d24-varloop-research & Inkling-2-Mini) on five official
@@ -140,14 +144,14 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 - README.md: findings, unified official top_p=1.0 single-turn & full-scale agentic results, quick start, repository map
 - REPRODUCE.md: every table and figure -> script -> result file; Ouro and 26.4B vLLM commands
 - THIRD_PARTY_NOTICES.md: third-party attributions and upstream licenses
-- paper/loopbridge.pdf: the compiled arXiv paper (55 pages, 19 figures, 31 tables; SWE-bench Verified in Fig. 1a & Sec. 5.2 + App. P)
+- paper/loopbridge.pdf: the compiled arXiv paper (56 pages, 19 figures, 31 tables; SWE-bench Verified in Fig. 1a & Sec. 5.2 + App. P)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
 - inkling/verify_paper_numbers.py: single-command automated verifier (2,047 checks + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit
 - inkling/results/: eval_swebench_verified.json (Full 500, Blind-450, 3-seed, exogenous binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 live checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs
 - ouro/results/provenance/: Ouro run manifests (`runs/`), training configs/logs (`training/`), BBH early-stop traces (`outputs/`), and checkpoint hashes
 - docs/ARCHIVE.md: public Hugging Face & ModelScope checkpoints/data (`yanghu819/LoopBridge` / `torushy/LoopBridge`, `yanghu819/LoopBridge-Data` / `torushy/LoopBridge-Data`) and cold-archive notes
-- Checkpoints (24 live SHA256-verified adapters: 8 Ouro + 16 26.4B MoE; 2 SWE Stage-2 checkpoints queued for upload & reproducible via REPRODUCE.md): https://huggingface.co/yanghu819/LoopBridge (ModelScope mirror: https://modelscope.cn/models/torushy/LoopBridge)
-- Data (9 live SHA256-verified archives: 6 GPQA-free single-turn 13-gram-decontaminated 26.4B corpora [not agent-benchmark filtered; Stage-1 mixes include 0.2-0.6% APIGen-MT-5k] + 1 un-decontaminated Ouro 48M mix + 2 Ouro eval sets; 1 Stage-2 SWE on-policy mix & SWE Phase-1 bash runner queued for upload): https://huggingface.co/datasets/yanghu819/LoopBridge-Data (ModelScope mirror: https://modelscope.cn/datasets/torushy/LoopBridge-Data)
+- Checkpoints (24 live SHA256-verified adapters: 8 Ouro + 16 26.4B MoE; 2 SWE Stage-2 checkpoints pending release; Lev adapter checkpoints in private cold archive): https://huggingface.co/yanghu819/LoopBridge (ModelScope mirror: https://modelscope.cn/models/torushy/LoopBridge)
+- Data (9 live SHA256-verified archives: 6 GPQA-free 26.4B corpora screened at build time with pre-patch 4K-window 13-gram filter [post-hoc full-text audit found 196/503 LBv2 overlaps; not agent-benchmark filtered; Stage-1 mixes include 1.95-7.21% APIGen-MT-5k rows / 0.2-0.6% tokens and ~32-41% custom MRCR/BFS templates except nosynth] + 1 un-decontaminated Ouro 48M mix + 2 Ouro eval sets; 1 Stage-2 SWE mix, SWE per-item logs/patches/Dev-50 IDs/bash runner, upstream Stage-2 code-prefix & v9 source names, and LBv2 196-item overlap IDs pending release): https://huggingface.co/datasets/yanghu819/LoopBridge-Data (ModelScope mirror: https://modelscope.cn/datasets/torushy/LoopBridge-Data)
 - docs/DEPRECATED.md: pruned legacy scripts/arms and remaining optional branches
 - The tag paper-arxiv points to the exact commit the arXiv PDF and all figures/tables were built from.

@@ -1,23 +1,21 @@
-"""Build LoopBridge v2 (v4) On-Policy GKD + Ultra-Long (16K-52K) Multi-Needle/Graph Datasets.
+"""Build LoopBridge v2 (v4/v5) Teacher-Rollout, GKD, and Ultra-Long (16K-52K) Procedural Datasets.
 
-Targets the exact 3 root causes of residual quality drop vs full 3/3:
-  1. Ultra-long LogScale (>8,192) retrieval gap on MRCR 256K-512K & GraphWalks 256K:
-     Generates 1,200 100% synthetic, 13-gram-decontaminated 16K-52K multi-needle verbatim
-     ordinal-retrieval (8-12 needles + hard distractors) and 16K-40K random-graph BFS prompts
-     (which LoopBridge trains on effortlessly because prefill is frozen torch.no_grad()).
-  2. Exposure-bias thinking-loop truncation on LiveCodeBench v6 & GPQA Diamond:
-     Samples on-policy student rollouts (GKD) from the v1 LoopBridge student on hard STEM/coding
-     prompts so the frozen 3/3 teacher scores and corrects the student's own token distribution
-     under Hessian-matched Generalized JSD.
-  3. Off-policy mismatch on TML-d24-varloop-research:
-     Generates native 100% on-policy TML-varloop 3/3 teacher rollouts on STEM/coding/long/tool prompts.
+Components:
+  1. Ultra-long (>8,192 LogScale) procedural prompts: generates custom 16K-52K MRCR-style
+     ordinal-retrieval (4-12 needles + hard distractors) and 16K-42K random-graph BFS prompts.
+  2. Student-rollout GKD prompts on STEM/coding for Generalized JSD distillation.
+  3. Frozen teacher rollouts on STEM/coding/long/tool prompts (plus optional SFT rows).
+
+Note: Full-text 13-word decontamination filters against loaded single-turn eval splits only
+(multi-turn agent benchmarks and `eval_mrcr_decay` are not included; archived v4/v5/v8 corpora
+predated removal of the 4K-word / `[-4000:]` truncation caps, see Appendix N).
 
 Modes:
   - `prompts`             : Build `prompts_ultralong_v4.jsonl`, `prompts_gkd_hard_v4.jsonl`, `prompts_vl_teacher_v4.jsonl`.
-  - `sft_verified`        : Build EOS-complete, 13-gram-decontaminated native-template SFT trajectories.
+  - `sft_verified`        : Build EOS-complete, single-turn-filtered native-template SFT trajectories.
   - `targeted_v5_prompts` : Build targeted v5 long-context / reasoning prompts.
   - `rollout_vllm`        : High-concurrency least-loaded 8-replica vLLM rollout collector (teacher or student_gkd).
-  - `build`               : Merge teacher + student GKD + 16K-52K ultra-long rollouts, verify 0 eval leaks, emit train.jsonl.
+  - `build`               : Merge teacher + student GKD + ultra-long rollouts, filter single-turn 13-word overlaps, emit train.jsonl.
 """
 
 from __future__ import annotations
@@ -407,7 +405,11 @@ def cmd_sft_verified(args) -> None:
             if parsed is None:
                 continue
             u_txt = t["input"][idx].as_py() or ""
-            if _has_13gram_overlap(u_txt, forbidden) or _has_13gram_overlap(parsed[1], forbidden):
+            if (
+                _has_13gram_overlap(u_txt, forbidden)
+                or _has_13gram_overlap(parsed[0], forbidden)
+                or _has_13gram_overlap(parsed[1], forbidden)
+            ):
                 leaks_skipped += 1
                 continue
             effort = rng.choice(["high", "high", "medium"])
@@ -470,7 +472,11 @@ def cmd_sft_verified(args) -> None:
                 parsed = _split_thought_and_answer(a_txt)
                 if parsed is None:
                     continue
-                if _has_13gram_overlap(u_txt, forbidden) or _has_13gram_overlap(parsed[1], forbidden):
+                if (
+                    _has_13gram_overlap(u_txt, forbidden)
+                    or _has_13gram_overlap(parsed[0], forbidden)
+                    or _has_13gram_overlap(parsed[1], forbidden)
+                ):
                     leaks_skipped += 1
                     continue
                 effort = rng.choice(["high", "high", "medium"])
@@ -522,8 +528,7 @@ def cmd_sft_verified(args) -> None:
             ans = str(msgs[-1].get("content", "")).strip()
             if not ans or len(ans) > 10000:
                 continue
-            last_q = u_msgs[-1]["content"]
-            if _has_13gram_overlap(last_q, forbidden) or _has_13gram_overlap(ans, forbidden):
+            if any(_has_13gram_overlap(m["content"], forbidden) for m in u_msgs) or _has_13gram_overlap(ans, forbidden):
                 leaks_skipped += 1
                 continue
             effort = rng.choice(["medium", "low", "high"])
@@ -772,7 +777,7 @@ def cmd_targeted_v5_prompts(args) -> None:
             u_msgs = [{"role": m["role"], "content": str(m.get("content", ""))} for m in raw_u if m.get("role") in ("user", "assistant")]
             if not u_msgs or u_msgs[-1]["role"] != "user":
                 continue
-            if _has_13gram_overlap(u_msgs[-1]["content"], forbidden):
+            if any(_has_13gram_overlap(m["content"], forbidden) for m in u_msgs):
                 leaks_skipped += 1
                 continue
             effort = rng.choice(["medium", "medium", "high"])

@@ -20,9 +20,11 @@
 
 <br/>
 
-Looped Transformers reuse a shared block for *n* loops per token, even though at batch 1 parallel prompt prefill averages **<3%** of reasoning wall time (4.7% on GSM8K alone) while sequential decode takes **>97%**. **LoopBridge** decouples prefill depth (*m*) from decode depth (*n* < *m*) via a linear prompt KV bridge folded once after prefill at zero decode compute, paired with merged decode LoRA only when decode depth is out of distribution or long single-turn rollouts use uncapped sampling, and **Dual-View Shadow APC** (`Policy I-exact`) for multi-turn vLLM prefix caching.
+Looped Transformers reuse a shared block for *n* loops per token, even though at batch 1 on Ouro-2.6B parallel prompt prefill averages **<3%** of reasoning wall time (4.7% on GSM8K alone) while sequential decode takes **>97%**. **LoopBridge** decouples prefill depth (*m*) from decode depth (*n* < *m*) via a linear prompt KV bridge folded once after prefill at zero bridge FLOPs per decode token, paired with merged decode LoRA only when decode depth is out of distribution or long single-turn rollouts use uncapped sampling, and **Dual-View Shadow APC** (`Policy I-exact`) for multi-turn vLLM prefix caching.
 
-**Artifact status:** Full training, evaluation, and vLLM serving code ([`ouro/`](ouro/), [`inkling/`](inkling/)), per-item Ouro/Inkling scores and timing logs (plus the SWE-bench Verified summary archive `eval_swebench_verified.json`), the automated paper verifier (`inkling/verify_paper_numbers.py`), and **24 checkpoints + 9 datasets** (SHA256-verified) are live on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge). The 2 Stage-2 SWE-bench checkpoints (`lb_4_1_agent_v10`, `distilled_1_1_35m`), the Stage-2 on-policy mixture (`mix_agentic_v10_onpolicy.jsonl`), and the SWE-bench Phase-1 bash runner are queued for upload; exact training commands are documented in [`REPRODUCE.md`](REPRODUCE.md).
+**Artifact status — open vs. pending:**
+- **Directly verifiable today:** Full training, evaluation, and vLLM serving code ([`ouro/`](ouro/), [`inkling/`](inkling/)), per-item Ouro/Lev/single-turn/BrowseComp-Plus/τ²-bench scores and timing logs, the automated verifier (`inkling/verify_paper_numbers.py --with-ouro`, which recomputes Ouro/Lev/Inkling per-item stats and asserts SWE-bench tables against committed aggregate summaries in `eval_swebench_verified.json`), and **24 checkpoints + 9 datasets** (SHA256-verified) on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
+- **Pending release:** SWE-bench Verified per-item logs, patches, Dev-50 IDs, Stage-2 checkpoints (`lb_4_1_agent_v10`, `distilled_1_1_35m`), Stage-2 mixture (`mix_agentic_v10_onpolicy.jsonl`), upstream Stage-2 code-prefix / `v9` source names, and the custom minimal bash runner; trained Lev adapter checkpoints (in private cold archive); and the post-hoc LongBench v2 196-item overlap ID list. See [`REPRODUCE.md`](REPRODUCE.md).
 
 <p align="center">
   <picture>
@@ -40,29 +42,29 @@ Looped Transformers reuse a shared block for *n* loops per token, even though at
 
 ### Autonomous Software Engineering: SWE-bench Verified (Full 500 & Disjoint Blind-450)
 
-Evaluated on all **500 SWE-bench Verified** issues (`TML-d24-varloop-research`, official bash-only `max_steps=250`, `262K` context, `T=1.0, top_p=1.0, reasoning_effort="high"`, append-only integer token IDs sustaining **98.2%–98.9% APC**, unmodified offline `swebench==4.1.0` grader). Symmetric `Original 1/1` decodes `2.53×` faster per token than `4/4` yet spends 130.0 steps / 52.7K tokens retrying failed edits (`187.7 s`, *slower* than `2/2` at `152.4 s`). On Full 500, only `LB 4/1 (Stage-2)` and `Original 3/3` sit on the empirical Pareto frontier (on Blind-450, `4/4` edges `3/3` by one issue, forming a 3-point frontier).
+Evaluated on all **500 SWE-bench Verified** issues (`TML-d24-varloop-research`, custom minimal bash-only harness, `max_steps=250`, `262K` context, `T=1.0, top_p=1.0, reasoning_effort="high"`, append-only integer token IDs sustaining **98.2%–98.9% APC**, unmodified offline `swebench==4.1.0` grader; author-reported aggregates in `eval_swebench_verified.json`, per-item logs & patches pending release). Symmetric `Original 1/1` decodes `2.53×` faster per token than `4/4` yet spends 130.0 steps / 52.7K tokens retrying failed edits (`187.7 s`, *slower* than `2/2` at `152.4 s`). On Full 500, only `LB 4/1 (Stage-2)` and `Original 3/3` sit on the empirical Pareto frontier (on Blind-450, `4/4` edges `3/3` by one issue, forming a 3-point frontier).
 
-| Method (`m/n`) | Full 500 | Blind-450 | Δ vs. Dist. 1/1 (McNemar `p`) | Mean LLM s (vs. 3/3) | Cost/Solved (Δ vs. 4/4) | ≥128K (`N=60`) |
+| Method (`m/n`) | Full 500 | Blind-450 | Δ vs. Dist. 1/1 (McNemar `p`) | Mean LLM s (vs. 3/3) | Time/Solved (Δ vs. 4/4) | ≥128K (`N=60`) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Original `4/4` | 75.80% | **76.22%** | +10.40\* (`2.08e-8`) | 256.9 s (`0.77×`) | 338.9 s (+0.0%) | **61.67%** |
 | Original `3/3` | **76.20%** | 76.00% | +10.80\* (`6.42e-10`) | 197.9 s (`1.00×`) | 259.8 s (−23.4%) | 55.00% |
 | Original `2/2` | 72.00% | 72.22% | +6.60\* (`8.10e-4`) | 152.4 s (`1.30×`) | 211.6 s (−37.6%) | 51.67% |
 | Original `1/1` | 58.80% | 58.00% | −6.60\* (`6.10e-4`) | 187.7 s (`1.05×`) | 319.2 s (−5.8%) | 35.00% |
 | Distilled `1/1` *(35M-token equal-budget, +28% params, 137.3 vs. 26.5 GPU-h, no LR sweep)* | 65.40% | 66.00% | — | 161.5 s (`1.23×`) | 247.0 s (−27.1%) | 35.00% (+0.0 pp) |
-| LB `4/1` *(Stage-1, 24M tok, no SWE-bench; ~26% coding, <1% tool/SWE-smith)* | 71.60% | 71.56% | +6.20\* (`6.39e-4`) | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
+| LB `4/1` *(Stage-1, 24M tok, no SWE-bench; ~26% coding, ~4.6% APIGen, ~2.5% SWE-smith)* | 71.60% | 71.56% | +6.20\* (`6.39e-4`) | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
 | LB `4/1` *(Stage-2, 3-Eval-Seed Mean ± SD)* | 73.67 ± 0.42% | 73.19 ± 0.46% | +8.27\* (all `p ≤ 1.09e-5`) | **110.0 ± 2.5 s (`1.80×`)** | **149.4 ± 4.0 s (−55.9%)** | 52.78 ± 5.09% |
 
-<sub><i><b>Bold</b>: best per column. All 16 single-seed comparisons vs. <code>Distilled 1/1</code> across Full 500 and Blind-450 survive Holm–Bonferroni correction (<code>p_adj ≤ 4.65e-3</code>; paper Table 29). Relative to <code>Original 3/3</code>, 3-seed <code>LB 4/1 (Stage-2)</code> retains <b>96.7%</b> of peak native accuracy (<code>−2.53 pp [−4.73, −0.33]</code>) at <b>1.80×</b> speed (<b>2.33×</b> vs. <code>4/4</code>) and <b>−42.5%</b> lower Cost/Solved (<b>−55.9%</b> vs. <code>4/4</code>), and matches <code>Original 2/2</code> accuracy (3-seed <code>+1.67 pp [−0.54, +4.00]</code>, seed-42 <code>p=0.154</code>) at <code>1.38×</code> speed and <code>−29.4%</code> Cost/Solved. Exogenous bucket <code>≥128K</code> uses binary <code>128K = 131,072</code> tokens (<code>N=60</code>). On the descriptive <code>Common-239</code> subset (the 239 easiest issues solved by all 7 seed-42 arms, 47.8% of Full 500), <code>LB 4/1 (Stage-2)</code> cuts output from <code>37.4K</code> (<code>Orig 1/1</code>) / <code>28.7K</code> (<code>Distilled 1/1</code>) to <b>20.5K tokens (70.2 s)</b>, matching <code>Orig 4/4</code> (<code>19.6K</code>) at <code>2.56×</code> throughput. See <a href="docs/blog_swebench_v2.md">detailed SWE-bench write-up</a> and Section 5.2 / Appendix P of <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a>.</i></sub>
+<sub><i><b>Bold</b>: best per column. All 16 single-seed comparisons vs. <code>Distilled 1/1</code> across Full 500 and Blind-450 survive Holm–Bonferroni correction (<code>p_adj ≤ 4.65e-3</code>; paper Table 29). Relative to <code>Original 3/3</code>, 3-seed <code>LB 4/1 (Stage-2)</code> retains <b>96.7%</b> of peak native accuracy (<code>−2.53 pp [−4.73, −0.33]</code>) at <b>1.80×</b> speed (<b>2.33×</b> vs. <code>4/4</code>) and <b>−42.5%</b> lower model-seconds/solved (<b>−55.9%</b> vs. <code>4/4</code>), and matches <code>Original 2/2</code> accuracy (3-seed <code>+1.67 pp [−0.54, +4.00]</code>, seed-42 <code>p=0.154</code>) at <code>1.38×</code> speed and <code>−29.4%</code> time/solved. Bucket <code>≥128K</code> groups tasks by reference <code>Orig 4/4</code> prompt length (binary <code>128K = 131,072</code> tokens, <code>N=60</code>). On the descriptive <code>Common-239</code> subset (the 239 easiest issues solved by all 7 seed-42 arms, 47.8% of Full 500), <code>LB 4/1 (Stage-2)</code> cuts output from <code>37.4K</code> (<code>Orig 1/1</code>) / <code>28.7K</code> (<code>Distilled 1/1</code>) to <b>20.5K tokens (70.2 s)</b>, matching <code>Orig 4/4</code> (<code>19.6K</code>) at <code>2.56×</code> throughput. See <a href="docs/blog_swebench_v2.md">detailed SWE-bench write-up</a> and Section 5.2 / Appendix P of <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a>.</i></sub>
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="paper/figs/fig_swe_pareto_causal.png" alt="SWE-bench Verified Pareto frontier and exogenous context scaling" width="99%"><br/>
-      <sub><b>Full 500 Pareto Frontier &amp; Exogenous Context Scaling</b> (<code>Distilled 1/1</code> gains <code>+0.0 pp</code> at <code>≥128K</code>; <code>LB 4/1</code> gains <code>+17.8 pp</code>)</sub>
+      <img src="paper/figs/fig_swe_pareto_causal.png" alt="SWE-bench Verified Pareto frontier and reference 4/4 prompt-length scaling" width="99%"><br/>
+      <sub><b>Full 500 Pareto Frontier &amp; Ref. 4/4 Prompt-Length Scaling</b> (<code>Distilled 1/1</code> gains <code>+0.0 pp</code> at <code>≥128K</code>; <code>LB 4/1</code> gains <code>+17.8 pp</code>)</sub>
     </td>
     <td align="center" width="50%">
-      <img src="paper/figs/fig_swe_mechanism_decomp.png" alt="SWE-bench Verified token-inflation tax and cost per solved issue" width="99%"><br/>
-      <sub><b>Token-Inflation Tax &amp; Cost/Solved</b> (matched <code>~281 tok/s</code> row, <code>−31%</code> tokens vs. <code>Distilled 1/1</code>, <code>−55.9%</code> GPU-s/solved vs. <code>4/4</code>)</sub>
+      <img src="paper/figs/fig_swe_mechanism_decomp.png" alt="SWE-bench Verified token-inflation tax and model-seconds per solved issue" width="99%"><br/>
+      <sub><b>Token-Inflation Tax &amp; Model-Seconds/Solved</b> (matched <code>~281 tok/s</code> row, <code>−31%</code> tokens vs. <code>Distilled 1/1</code>, <code>−55.9%</code> model-s/solved vs. <code>4/4</code>)</sub>
     </td>
   </tr>
 </table>
@@ -100,7 +102,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
 | **LoopBridge** | **4/2** | **69.1** | **68.6 ± 0.4** | **62.5%** | **14.3 tok/s (`2.1×`)** |
 | Original `4/4` (ceiling) | 4/4 | 71.9 | — | 69.1% | 6.7 tok/s (`1.0×`) |
 
-- **Broad transfer & scope:** **Ouro-2.6B-Thinking `4/2`** matches `4/4` on batched GSM8K (`94.6%` vs. `94.3%`) at **2.0×** throughput (`247` vs. `122` tok/s at `B=16`); **Ouro-1.4B `4/1`** rises `34.7 → 44.5`; **Inkling-2-Mini `3/2`** rescues fixed-depth single-turn collapse (`2.2% → 57.7%`, `+5.7*` vs. Distilled `2/2`, though multi-turn agent transfer failed: paper Table 26b); and **Lev** gains across all 13/13 `m > n` pairs (4-seed mean `+3.6` to `+6.2` at 1 decision loop). Ouro's 48M open corpus was not decontaminated (overlap-free splits in paper Appendix G).
+- **Broad transfer & scope:** **Ouro-2.6B-Thinking `4/2`** matches `4/4` on batched GSM8K (`94.6%` vs. `94.3%`) at **2.0×** throughput (`247` vs. `122` tok/s at `B=16`) and beats `4/4` on all 4 real HELMET RAG tasks while trailing `4/4` on synthetic `recall_jsonkv` (`67.6%` vs. `100.0%`); **Ouro-1.4B `4/1`** rises `34.7 → 44.5`; **Inkling-2-Mini `3/2`** rescues fixed-depth single-turn collapse (`2.2% → 57.7%`, `+5.7*` vs. Distilled `2/2`, though multi-turn agent transfer failed: paper Table 26b); and **Lev** gains across all 13/13 `m > n` pairs overall (4-seed mean `+3.6` to `+6.2` at 1 decision loop), driven by in-distribution tiers (`tier=far` OOD is flat/negative, `-1.7` to `-0.1` pp; Appendix M). Ouro's 48M open corpus was not decontaminated (overlap-free splits & contamination-amplification analysis in paper Appendix G; fixed-adapter `1/1 → 4/1` raises 11-bench avg `47.0 → 58.2`).
 
 <details>
 <summary><b>More Visual Highlights</b> (Per-Benchmark Breakdown, 512K Context Decay, Test-Time Scaling &amp; Cost/Solved)</summary>
@@ -127,7 +129,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
     </td>
   </tr>
 </table>
-<p><i>All 19 figures, 31 tables, and 55 pages are compiled in <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a> and mapped 1-to-1 in <a href="REPRODUCE.md"><code>REPRODUCE.md</code></a>.</i></p>
+<p><i>All 19 figures, 31 tables, and 56 pages are compiled in <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a> and mapped 1-to-1 in <a href="REPRODUCE.md"><code>REPRODUCE.md</code></a>.</i></p>
 </details>
 
 ---
@@ -150,7 +152,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
 # 1. Clone (full repo with per-item scores & logs; or sparse code-only clone ~8.5 MB below)
 git clone https://github.com/yanghu819/loopbridge && cd loopbridge
 
-# 2. Verify 2,047 paper assertions, Ouro statistics & provenance hashes on CPU (~30s -> 0 discrepancies)
+# 2. Verify Ouro/Lev/Inkling per-item stats, SWE aggregate assertions & provenance hashes on CPU (~30s -> 0 discrepancies)
 uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro
 
 # 3. Download the 24 live SHA256-verified checkpoints & 9 datasets (Hugging Face or ModelScope)

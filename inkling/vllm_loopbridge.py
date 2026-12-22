@@ -268,8 +268,13 @@ def _fold_request_kv_maps(
     keeping raw m-pass prefill KV untouched for clean multi-turn APC) work
     with 100% exactness for any prompt length (1..1M tokens) and zero CUDA Graph interference.
     """
-    if kv_bundle is None or n not in kv_bundle["k_loop"] or prompt_len <= 0 or start_pos >= prompt_len:
+    if kv_bundle is None or prompt_len <= 0 or start_pos >= prompt_len:
         return
+    if n not in kv_bundle["k_loop"]:
+        raise KeyError(
+            f"LoopBridge checkpoint does not contain KV bridge maps for decode depth n={n} "
+            f"(available: {sorted(kv_bundle['k_loop'].keys())})."
+        )
 
     cross_pass = kv_bundle["cross_pass"]
     max_m = kv_bundle["max_prefill_passes"]
@@ -430,7 +435,11 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
         self._lb_n = n
         self._lb_kv_bundle = None
         self._lb_pass_pairing = cfg_pairing or "tail"
+        if mode in ("loopbridge", "distilled") and not ckpt_path:
+            raise ValueError(f"LoopBridge vLLM mode='{mode}' requires an explicit --checkpoint path.")
         if ckpt_path:
+            if not Path(ckpt_path).is_file():
+                raise FileNotFoundError(f"LoopBridge checkpoint not found: {ckpt_path}")
             saved = torch.load(ckpt_path, map_location="cpu", weights_only=False)
             state = saved["trainable_state"]
             sys_cfg = saved.get("system_config", {})
@@ -438,6 +447,11 @@ def install_vllm_patch(cfg_path: str | Path | None = None) -> None:
             in_place = mode == "distilled"
             info = _apply_delta_to_vllm_model(self, state, sys_cfg, in_place=in_place)
             self._lb_kv_bundle = info["kv_bundle"]
+            if mode == "loopbridge" and self._lb_kv_bundle is not None and n not in self._lb_kv_bundle["k_loop"]:
+                raise KeyError(
+                    f"Checkpoint {ckpt_path} has no KV maps for target n={n} "
+                    f"(available: {sorted(self._lb_kv_bundle['k_loop'].keys())})."
+                )
             print(
                 f"[LoopBridge-vLLM] Loaded {mode} ({m}/{n}, pairing={self._lb_pass_pairing}) from {ckpt_path} "
                 f"(in_place={in_place}, extra_vram={info['extra_mb']} MB, "
@@ -1228,13 +1242,20 @@ def ensure_sitecustomize_bootstrap(repo_root: Path) -> Path:
     hook_dir.mkdir(parents=True, exist_ok=True)
     sc_path = hook_dir / "sitecustomize.py"
     code = (
-        "import importlib.util, os, sys\n"
+        "import importlib.util, os, sys, traceback\n"
         f"_LB_REPO = {repo_str!r}\n"
         "if _LB_REPO not in sys.path:\n"
         "    sys.path.insert(0, _LB_REPO)\n"
         "if os.environ.get('LOOPBRIDGE_VLLM_CFG'):\n"
-        "    from inkling.vllm_loopbridge import install_vllm_patch\n"
-        "    install_vllm_patch()\n"
+        "    try:\n"
+        "        from inkling.vllm_loopbridge import install_vllm_patch\n"
+        "        install_vllm_patch()\n"
+        "        print(f\"[LoopBridge-vLLM] sitecustomize patch active (pid={os.getpid()})\", flush=True)\n"
+        "    except Exception:\n"
+        "        traceback.print_exc()\n"
+        "        sys.stderr.write('[LoopBridge-vLLM] FATAL: failed to install vLLM monkey-patch; aborting.\\n')\n"
+        "        sys.stderr.flush()\n"
+        "        raise SystemExit(1)\n"
         "# Chain any downstream sitecustomize.py on sys.path\n"
         "_this = os.path.abspath(__file__)\n"
         "for _p in list(sys.path):\n"
@@ -1300,6 +1321,11 @@ def main() -> None:
 
     if args.m < args.n:
         raise ValueError(f"LoopBridge requires m >= n (got m={args.m}, n={args.n})")
+    if args.mode in ("loopbridge", "distilled"):
+        if not args.checkpoint:
+            raise ValueError(f"mode='{args.mode}' requires --checkpoint (use --mode training_free for unadapted baselines)")
+        if not Path(args.checkpoint).is_file():
+            raise FileNotFoundError(f"Checkpoint not found: {args.checkpoint}")
     if args.mode == "distilled" and args.m != args.n:
         raise ValueError(f"mode='distilled' requires symmetric m == n (got m={args.m}, n={args.n})")
     if args.mode == "distilled":

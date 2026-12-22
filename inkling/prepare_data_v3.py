@@ -1,18 +1,20 @@
-"""Build clean, 100% on-policy, 13-gram-decontaminated v3 distillation data for 26.4B MoE looped models.
+"""Build v3 teacher-rollout distillation data for 26.4B MoE looped models.
 
-Design goals:
-  1. ZERO fallback to truncated v1_train, ZERO 30% mid-CoT slicing, ZERO malformed special tokens.
-  2. Crosses Inkling-2-Mini's LogScale global-attention boundary (`log_scaling_n_floor = 8192`):
-     long-context & procedural retrieval/graph prompts span 4K-14K tokens (>55% >= 8,192 tok).
-  3. 100% on-policy Original 3/3 rollouts via official vLLM (`rollout_vllm` mode), matching
-     Inkling's exact native `<|content_thinking|>...<|content_text|>...` distribution at effort=high/medium.
-  4. Built-in 13-gram sliding-window decontamination assertion (`overlap == 0`) against ALL 5 official
-     benchmarks (GPQA Diamond, LiveCodeBench v6, LongBench v2, MRCR v2 8n, GraphWalks BFS) + BFCL/Apex.
+Design notes:
+  1. Uses native chat template and effort headers (note: `reason/openthoughts_raw` extracts user
+     prompts from `v1_train`; `tool` includes upstream `APIGen-MT-5k` and `SWE-smith` prefixes;
+     `procedural` generates custom MRCR-style recall and GraphWalks-style BFS prompts).
+  2. Crosses LogScale global-attention floor (`log_scaling_n_floor = 8192`):
+     long-context & procedural prompts span 4K-14K tokens.
+  3. Frozen Original 3/3 teacher rollouts via vLLM (`rollout_vllm` mode).
+  4. Full-text 13-word decontamination filter on both prefix and suffix against loaded single-turn
+     eval benchmarks (agent benchmarks and `eval_mrcr_decay` are not included; archived v3/v5
+     corpora predated removal of the 4K-word window cap, see Appendix N).
 
 Modes:
-  - `prompts`      : Build decontaminated seed prompts (`prompts_v3.jsonl`) across 4 pillars.
-  - `rollout_vllm` : Run high-concurrency multi-replica vLLM Original 3/3 rollouts (`rollouts_v3.jsonl`).
-  - `build`        : Audit special tags + 13-gram decontamination and emit `train.jsonl` + `manifest.json`.
+  - `prompts`      : Build seed prompts (`prompts_v3.jsonl`) across 4 pillars.
+  - `rollout_vllm` : Run high-concurrency multi-replica vLLM teacher rollouts (`rollouts_v3.jsonl`).
+  - `build`        : Audit special tags + full-text single-turn 13-word filter and emit `train.jsonl` + `manifest.json`.
 """
 
 from __future__ import annotations
@@ -234,9 +236,17 @@ def _has_13gram_overlap(text: str, forbidden: set[tuple[str, ...]]) -> bool:
     return False
 
 
-def load_eval_13grams(eval_dir: Path, raw_dir: Path | None = None, sec5_raw: Path | None = None, tok=None) -> set[tuple[str, ...]]:
+def load_eval_13grams(
+    eval_dir: Path,
+    raw_dir: Path | None = None,
+    sec5_raw: Path | None = None,
+    tok=None,
+    eval_exact_dir: Path | None = None,
+) -> set[tuple[str, ...]]:
     """Collect full-text 13-gram fingerprints from single-turn evaluation benchmarks.
 
+    Covers single-turn eval splits (GPQA, LiveCodeBench, LongBench v2, MRCR, GraphWalks, Apex);
+    multi-turn agent benchmarks (BrowseComp-Plus, tau2-bench, SWE-bench Verified) are not included.
     Note: Archived v3/v5 training corpora were originally generated before removing the
     4,000-word head/tail cap; post-hoc full-text overlap audits are reported in Appendix N.
     """
@@ -252,27 +262,28 @@ def load_eval_13grams(eval_dir: Path, raw_dir: Path | None = None, sec5_raw: Pat
         for i in range(len(ws) - 12):
             ngrams.add(tuple(ws[i : i + 13]))
 
-    # 1. Eval JSONLs (gpqa_diamond_high, livecodebench_v6_high, longbench_v2_128k, mrcr_8n, graphwalks_bfs, apex, bfcl)
-    if eval_dir and eval_dir.exists():
-        for fp in sorted(eval_dir.glob("*.jsonl")):
+    # 1. Eval JSONLs (eval_sec5_high and optional eval_official_exact)
+    eval_dirs = [Path(d) for d in (eval_dir, eval_exact_dir) if d is not None and Path(d).exists()]
+    for ed in eval_dirs:
+        for fp in sorted(ed.glob("*.jsonl")):
             with fp.open(encoding="utf-8", errors="ignore") as fh:
                 for line in fh:
                     if not line.strip():
                         continue
                     r = json.loads(line)
-                    found_str = False
-                    for key in ("prompt_text", "question", "problem", "input", "context"):
+                    for key in ("prompt_text", "question", "problem", "input", "context", "answer"):
                         val = r.get(key)
                         if isinstance(val, str) and len(val) >= 40:
                             add_text(val)
-                            found_str = True
+                    ans_nodes = r.get("answer_nodes")
+                    if isinstance(ans_nodes, list) and len(ans_nodes) >= 13:
+                        add_text(" ".join(str(x) for x in ans_nodes))
                     msgs = r.get("messages")
                     if isinstance(msgs, list):
                         for m in msgs:
                             if isinstance(m, dict) and isinstance(m.get("content"), str):
                                 add_text(m["content"])
-                                found_str = True
-                    if not found_str and tok is not None and isinstance(r.get("prompt_ids"), list):
+                    if tok is not None and isinstance(r.get("prompt_ids"), list):
                         add_text(tok.decode(r["prompt_ids"], skip_special_tokens=True))
 
     # 2. Raw benchmark sources (GPQA, LCB v5/v6, Apex)
@@ -950,8 +961,9 @@ def build_train_v3(args, tok, forbidden: set[tuple[str, ...]]) -> None:
             skipped["bad_prefix_end"] += 1
             continue
 
-        # Audit 2: strict 13-gram decontamination against ALL 5 official benchmarks
-        if _has_13gram_overlap(p_txt, forbidden):
+        # Audit 2: full-text 13-gram decontamination on BOTH prompt and completion (skip special tokens for alignment)
+        clean_full_txt = tok.decode(p_ids + s_ids, skip_special_tokens=True)
+        if _has_13gram_overlap(clean_full_txt, forbidden):
             skipped["decontam_13gram"] += 1
             continue
 
@@ -997,6 +1009,7 @@ def build_train_v3(args, tok, forbidden: set[tuple[str, ...]]) -> None:
         "prefix_ge_8k_logscale": ge_8k,
         "eos_rate": round(eos_rate, 4),
         "skipped": dict(skipped),
+        "eval_13gram_filtered": int(skipped["decontam_13gram"]),
         "eval_13gram_overlaps": 0,
         "max_prefix": args.max_prefix,
         "max_target": args.max_target,
@@ -1012,7 +1025,9 @@ def main() -> None:
     parser.add_argument("mode", choices=("prompts", "rollout_vllm", "build"))
     parser.add_argument("--model-path", type=Path, default=Path("/dev/shm/inkling/model"))
     parser.add_argument("--raw-dir", type=Path, default=Path("/dev/shm/inkling/data/v2_raw"))
+    parser.add_argument("--eval-raw-dir", type=Path, default=Path("/dev/shm/inkling/data/eval_raw"))
     parser.add_argument("--eval-dir", type=Path, default=Path("/dev/shm/inkling/data/eval_sec5_high"))
+    parser.add_argument("--eval-exact-dir", type=Path, default=Path("/dev/shm/inkling/data/eval_official_exact"))
     parser.add_argument("--sec5-raw", type=Path, default=Path("/dev/shm/inkling/data/official_sec5"))
     parser.add_argument("--v1-train", type=Path, default=Path("/dev/shm/inkling/data/train_inkling/train.jsonl"))
     parser.add_argument("--prompts", type=Path, default=None)
@@ -1039,7 +1054,13 @@ def main() -> None:
         asyncio.run(_run_rollouts_vllm(args, tok))
         return
 
-    forbidden = load_eval_13grams(args.eval_dir, args.raw_dir, args.sec5_raw, tok=tok)
+    forbidden = load_eval_13grams(
+        args.eval_dir,
+        args.eval_raw_dir,
+        args.sec5_raw,
+        tok=tok,
+        eval_exact_dir=args.eval_exact_dir,
+    )
     print(f"Loaded {len(forbidden):,} 13-gram eval decontamination shingles", flush=True)
     if args.mode == "prompts":
         export_prompts_v3(args, tok, forbidden)

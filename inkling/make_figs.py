@@ -704,7 +704,7 @@ def make_multiturn_agentic_fig() -> None:
     ax1.set_xticks([1.0, 1.5, 2.0, 2.5, 3.0])
     ax1.set_xticklabels(["1.0×", "1.5×", "2.0×", "2.5×", "3.0×"])
     style_axes(ax1)
-    ax1.set_title("(a) BrowseComp-Plus (avg@2)", fontsize=7.5, fontweight="bold", pad=5)
+    ax1.set_title("(a) BrowseComp-Plus (avg@2, pre-fix)", fontsize=7.4, fontweight="bold", pad=5)
 
     # =========================================================================
     # Panel (b): tau2-bench avg@4 (External Qwen3-235B)
@@ -770,7 +770,7 @@ def make_multiturn_agentic_fig() -> None:
     ax2.set_xticks([1.0, 1.2, 1.4, 1.6, 1.8])
     ax2.set_xticklabels(["1.0×", "1.2×", "1.4×", "1.6×", "1.8×"])
     style_axes(ax2)
-    ax2.set_title("(b) τ²-bench (avg@4)", fontsize=7.5, fontweight="bold", pad=5)
+    ax2.set_title("(b) τ²-bench (avg@4, pre-fix)", fontsize=7.4, fontweight="bold", pad=5)
 
     # =========================================================================
     # Panel (c): Iso-Quality 64K Hardware Serving Pareto (B=1..8)
@@ -827,7 +827,7 @@ def make_multiturn_agentic_fig() -> None:
     ax3.set_yticks([0, 500, 1000, 1500, 2000, 2500])
     ax3.set_yticklabels(["0", "0.5k", "1.0k", "1.5k", "2.0k", "2.5k"])
     style_axes(ax3)
-    ax3.set_title("(c) 64K Serving Pareto (B=1→8)", fontsize=7.5, fontweight="bold", pad=5)
+    ax3.set_title("(c) 64K Cold Serving (0% APC, GPU-A)", fontsize=7.4, fontweight="bold", pad=5)
 
     # ONE shared frameless top legend across all three panels
     h_leg = [
@@ -1107,9 +1107,9 @@ def make_hardware_pareto_fig() -> None:
 
     va = cap80g["vram_audit"]
     badge = (
-        f"≤80 GiB GPU VRAM (quant. ckpt):\n"
+        f"≤80 GiB GPU-A startup VRAM (quant.):\n"
         f"• 1-turn 4/2: {va['lb_4_2_st_80g']['nvidia_smi_startup_gib']:.1f} GiB (128K)\n"
-        f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (+shadow KV)"
+        f"• Multi-turn: {va['lb_4_2_iex_80g']['nvidia_smi_startup_gib']:.1f} GiB (24K cap)"
     )
     ax2.text(
         0.025, 0.97, badge, transform=ax2.transAxes, fontsize=5.8, color=INK, ha="left", va="top",
@@ -1466,7 +1466,7 @@ def make_tts_pareto_fig() -> None:
     ax1.set_xlim(21.5, 122)
     ax1.set_ylim(70.5, 87.8)
     ax1.set_title("(a) GPQA Diamond (Maj@1 → @8)", fontsize=7.6, fontweight="bold", pad=5.5)
-    ax1.set_xlabel("Est. decode-only latency (s, log, †proxy)", fontsize=6.9, labelpad=2.5)
+    ax1.set_xlabel("Est. parallel decode time (s, excl. TTFT, †proxy)", fontsize=6.6, labelpad=2.5)
     ax1.set_ylabel("GPQA Diamond Acc. (%)", fontsize=7.0)
     style_axes(ax1)
 

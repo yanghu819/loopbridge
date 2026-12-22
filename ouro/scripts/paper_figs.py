@@ -235,8 +235,8 @@ def fig_tps_teaser():
     swe_v10 = swe["v10"]
     _draw_pareto(
         ax_swe, swe_ceil, swe_nat, [], [],
-        title="(a) 26.4B SWE-bench (N=500; 4/1: 3-seed)",
-        xlabel="LLM wall speedup vs. 4/4 (×)",
+        title="(a) 26.4B SWE-bench (N=500, GPU-B)",
+        xlabel="Model-time speedup vs. 4/4 (×)",
         ylabel="Resolved (%)",
         xlim=(0.86, 2.60), ylim=(54.5, 82.0),
         xticks=[1.0, 1.4, 1.8, 2.2, 2.6], yticks=[55, 60, 65, 70, 75, 80],
@@ -276,8 +276,8 @@ def fig_tps_teaser():
     mt_lb = INKL["mt_lb"]
     _draw_pareto(
         ax_mt, mt_ceil, mt_nat, mt_lb, mt_nat[1:],
-        title="(b) 26.4B Search & Tool Agents (BC+ & τ²)",
-        xlabel="Agent geom.-mean wall speedup vs. 4/4 (×)",
+        title="(b) 26.4B Agents (BC+ & τ², GPU-A)",
+        xlabel="Agent geom.-mean speedup vs. 4/4 (×)",
         ylabel="2-bench avg (%)",
         xlim=(0.88, 2.62), ylim=(33.0, 77.5),
         xticks=[1.0, 1.4, 1.8, 2.2, 2.6], yticks=[40, 50, 60, 70],
@@ -314,9 +314,9 @@ def fig_tps_teaser():
     st_lb = INKL["lb"][1:]
     _draw_pareto(
         ax_st, st_ceil, st_nat, st_lb, st_nat[2:],
-        title="(c) 26.4B Single-Turn (3-Bench, 512K)",
+        title="(c) 26.4B Single-Turn (3-Task, GPU-A)",
         xlabel="128K decode speedup vs. 4/4 (×, †proxy)",
-        ylabel="3-bench avg (%)",
+        ylabel="3-task macro (%)",
         xlim=(0.86, 2.98), ylim=(30.0, 93.0),
         xticks=[1.0, 1.5, 2.0, 2.5, 3.0], yticks=[40, 50, 60, 70, 80],
         nat_offs={"4/4": (0, 8.5, "center"), "3/3": (5, 7.5, "left"),
@@ -326,6 +326,9 @@ def fig_tps_teaser():
                fontsize=6.4, color=NAT, fontweight="bold", ha="right", va="bottom")
     ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=32, facecolor="none",
                   edgecolor=OURS, lw=1.15, zorder=4)
+    # Mark proxy-timed 4/2 (+LoRA) and 4/1 (+LoRA) with distinct white-centered proxy squares
+    ax_st.scatter([st_lb[0][0], st_lb[1][0]], [st_lb[0][1], st_lb[1][1]], marker="s", s=36,
+                  facecolor="white", edgecolor=OURS, lw=1.55, zorder=6)
     ax_st.annotate(
         f"4/3 (r=0): {st_lb_43[1]:.1f}%", (st_lb_43[0], st_lb_43[1]),
         xytext=(-10, -14), textcoords="offset points",
@@ -350,9 +353,9 @@ def fig_tps_teaser():
     # --- Panel (d): 2.6B Dense Ouro (11-Bench Avg; keep 4/1 label below 4/4 ceiling) ---
     _draw_pareto(
         ax_ou, ouro_ceil, ouro_nat, ouro_lb, ouro_nat[2:],
-        title="(d) 2.6B Dense Ouro (11-Bench)",
+        title="(d) 2.6B Dense Ouro (11-Task, GPU-A)",
         xlabel="4-bench E2E tok/s speedup vs. 4/4 (×)",
-        ylabel="11-bench avg (%)",
+        ylabel="11-task macro (%)",
         xlim=(0.76, 4.55), ylim=(38.0, 84.5),
         xticks=[1.0, 2.0, 3.0, 4.0], yticks=[40, 50, 60, 70, 80],
         nat_offs={"4/4": (2, 8.5, "left"), "3/3": (3, 7.5, "left"),
@@ -380,7 +383,7 @@ def fig_tps_teaser():
         plt.Line2D([], [], color=OURS, ls="-", lw=2.0, marker="s", mfc=OURS, mec="white", ms=5.0, label="LoopBridge 4/n"),
         plt.Line2D([], [], color="none", marker="*", mfc=OURS, mec=OURS_DARK, mew=0.65, ms=8.0, label="LB 4/1 (3-seed)"),
         plt.Line2D([], [], color="none", marker="s", mfc=DIST, mec="white", ms=5.2, label="Distilled 1/1 (35M)"),
-        plt.Line2D([], [], color=NAT, ls=":", lw=0.9, alpha=0.8, label="Original 4/4 ceiling"),
+        plt.Line2D([], [], color=NAT, ls=":", lw=0.9, alpha=0.8, label="Original 4/4 ref."),
     ]
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.51, 1.006), ncol=5,
                fontsize=6.7, handlelength=1.45, columnspacing=0.95, handletextpad=0.35, frameon=False)
@@ -474,7 +477,7 @@ def fig0():
     card(108.0, 5.8, 47.2, 39.8, fs.SOFT_BG, ec="#E5E9EF")       # Card 3: Decode
 
     # Stage headers (strictly centered inside each card)
-    ax.text(19.4, 43.2, "1. Prefill (m=4, parallel)", ha="center", va="center", fontsize=7.6, color=INK, fontweight="bold")
+    ax.text(19.4, 43.2, "1. Prefill (m=4 passes)", ha="center", va="center", fontsize=7.6, color=INK, fontweight="bold")
     ax.text(73.0, 43.2, "2. LoopBridge (folded once)", ha="center", va="center", fontsize=7.6, color=OURS_DARK, fontweight="bold")
     ax.text(131.6, 43.2, "3. Decode (n=2 / token)", ha="center", va="center", fontsize=7.6, color=INK, fontweight="bold")
 
@@ -544,8 +547,8 @@ def fig0():
     arrow(bus_x + bus_w + 0.3, 23.4, cache_x - 0.3, 23.4, c=OURS, lw=1.05)
 
     # Compact highlight pill inside bottom of Card 2 (2 crisp lines fit with generous horizontal padding)
-    rbox(68.0, 9.5, 33.4, 6.2, "Folded once\n0% decode FLOPs",
-         fc="#FFF0E8", ec=OURS, lw=0.85, size=6.3, color=OURS_DARK, weight="bold")
+    rbox(68.0, 9.5, 33.4, 6.2, "Folded once\n0% bridge FLOPs/tok",
+         fc="#FFF0E8", ec=OURS, lw=0.85, size=6.1, color=OURS_DARK, weight="bold")
 
     # --- Card 3: Shallow n=2 sequential decode + autoregressive loop-back ---
     dec_x, dec_w = 109.4, 29.2
@@ -573,10 +576,10 @@ def fig0():
             linespacing=1.06, bbox=dict(facecolor=fs.SOFT_BG, edgecolor="none", pad=0.15), zorder=5)
 
     # Clean, non-overlapping 2-line footers strictly bounded inside each card's x-span
-    ax.text(19.4, 2.5, "Frozen backbone encodes\nprompt once in parallel",
-            ha="center", va="center", fontsize=6.2, color=NAT, linespacing=1.18)
-    ax.text(73.0, 2.5, "In-place fold (single-turn)\nDual-View Shadow APC (multi-turn)",
-            ha="center", va="center", fontsize=6.2, color=NAT, linespacing=1.18)
+    ax.text(19.4, 2.5, "m sequential passes;\ntokens parallel per pass",
+            ha="center", va="center", fontsize=6.1, color=NAT, linespacing=1.18)
+    ax.text(73.0, 2.5, "Ouro: RoPE diag. j(k) · Inkling: Global-3 all-pass\nSingle-turn in-place · Multi-turn Dual-View APC",
+            ha="center", va="center", fontsize=5.8, color=NAT, linespacing=1.18)
     ax.text(131.6, 2.5, "Frozen decoder (r=0) on var-depth n≥2\n+Merged LoRA when decode depth is OOD",
             ha="center", va="center", fontsize=5.9, color=NAT, linespacing=1.18)
 

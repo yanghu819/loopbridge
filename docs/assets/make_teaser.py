@@ -116,8 +116,8 @@ def _draw_inner(c):
     swe_ceil = swe_nat[0][1]
     _draw_pareto(
         ax_swe, swe_ceil, swe_nat, [], [],
-        title="(a) 26.4B SWE-bench (N=500; 4/1: 3-seed)",
-        xlabel="LLM wall speedup vs. 4/4 (×)", ylabel="Resolved (%)",
+        title="(a) 26.4B SWE-bench (N=500, GPU-B)",
+        xlabel="Model-time speedup vs. 4/4 (×)", ylabel="Resolved (%)",
         xlim=(0.86, 2.60), ylim=(54.5, 81.5),
         xticks=[1.0, 1.4, 1.8, 2.2, 2.6], yticks=[55, 60, 65, 70, 75, 80],
         nat_offs={"4/4": (0, 9.5, "center"), "3/3": (0, 9.5, "center"),
@@ -154,8 +154,8 @@ def _draw_inner(c):
     mt_ceil, mt_nat, mt_lb = INKL["mt_nat"][0][1], INKL["mt_nat"], INKL["mt_lb"]
     _draw_pareto(
         ax_mt, mt_ceil, mt_nat, mt_lb, mt_nat[1:],
-        title="(b) 26.4B Search & Tool Agents (BC+ & τ²)",
-        xlabel="Agent geom.-mean wall speedup vs. 4/4 (×)", ylabel="2-bench avg (%)",
+        title="(b) 26.4B Agents (BC+ & τ², GPU-A)",
+        xlabel="Agent geom.-mean speedup vs. 4/4 (×)", ylabel="2-bench avg (%)",
         xlim=(0.88, 2.62), ylim=(33.0, 77.5),
         xticks=[1.0, 1.4, 1.8, 2.2, 2.6], yticks=[40, 50, 60, 70],
         nat_offs={"4/4": (0, -11.5, "center"), "3/3": (0, -11.5, "center"),
@@ -188,8 +188,8 @@ def _draw_inner(c):
     st_ceil, st_nat, st_lb_43, st_lb = INKL["nat"][0][1], INKL["nat"], INKL["lb"][0], INKL["lb"][1:]
     _draw_pareto(
         ax_st, st_ceil, st_nat, st_lb, st_nat[2:],
-        title="(c) 26.4B Single-Turn (3-Bench, 512K)",
-        xlabel="128K decode speedup vs. 4/4 (×, †proxy)", ylabel="3-bench avg (%)",
+        title="(c) 26.4B Single-Turn (3-Task, GPU-A)",
+        xlabel="128K decode speedup vs. 4/4 (×, †proxy)", ylabel="3-task macro (%)",
         xlim=(0.86, 2.98), ylim=(30.0, 92.5),
         xticks=[1.0, 1.5, 2.0, 2.5, 3.0], yticks=[40, 50, 60, 70, 80],
         nat_offs={"4/4": (0, 10.5, "center"), "3/3": (6, 9.0, "left"),
@@ -199,6 +199,8 @@ def _draw_inner(c):
                fontsize=7.6, color=c["nat"], fontweight="bold", ha="right", va="bottom")
     ax_st.scatter([st_lb_43[0]], [st_lb_43[1]], marker="s", s=44, facecolor="none",
                   edgecolor=c["ours"], lw=1.35, zorder=4)
+    ax_st.scatter([st_lb[0][0], st_lb[1][0]], [st_lb[0][1], st_lb[1][1]], marker="s", s=48,
+                  facecolor=c["bg"], edgecolor=c["ours"], lw=1.7, zorder=6)
     ax_st.annotate(
         f"4/3 (r=0): {st_lb_43[1]:.1f}%", (st_lb_43[0], st_lb_43[1]),
         xytext=(-10, -16), textcoords="offset points",
@@ -223,8 +225,8 @@ def _draw_inner(c):
     # Panel (d): 2.6B Dense Ouro (keep 4/1 label strictly below 4/4 ceiling)
     _draw_pareto(
         ax_ou, ouro_ceil, ouro_nat, ouro_lb, ouro_nat[2:],
-        title="(d) 2.6B Dense Ouro (11-Bench)",
-        xlabel="4-bench E2E tok/s speedup vs. 4/4 (×)", ylabel="11-bench avg (%)",
+        title="(d) 2.6B Dense Ouro (11-Task, GPU-A)",
+        xlabel="4-bench E2E tok/s speedup vs. 4/4 (×)", ylabel="11-task macro (%)",
         xlim=(0.76, 4.55), ylim=(38.0, 84.0),
         xticks=[1.0, 2.0, 3.0, 4.0], yticks=[40, 50, 60, 70, 80],
         nat_offs={"4/4": (2, 10.5, "left"), "3/3": (3, 9.5, "left"),
@@ -252,7 +254,7 @@ def _draw_inner(c):
         plt.Line2D([], [], color=c["ours"], ls="-", lw=2.3, marker="s", mfc=c["ours"], mec=c["bg"], ms=5.8, label="LoopBridge 4/n"),
         plt.Line2D([], [], color="none", marker="*", mfc=c["ours"], mec=c["ours_edge"], mew=0.7, ms=9.2, label="LB 4/1 (3-seed)"),
         plt.Line2D([], [], color="none", marker="s", mfc=c["dist"], mec=c["bg"], ms=6.0, label="Distilled 1/1 (35M)"),
-        plt.Line2D([], [], color=c["nat"], ls=":", lw=1.0, alpha=0.82, label="Original 4/4 ceiling"),
+        plt.Line2D([], [], color=c["nat"], ls=":", lw=1.0, alpha=0.82, label="Original 4/4 ref."),
     ]
     leg = fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.51, 1.002), ncol=5,
                      fontsize=8.2, frameon=False, handlelength=1.9, columnspacing=1.25, handletextpad=0.45)

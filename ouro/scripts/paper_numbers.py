@@ -2674,10 +2674,11 @@ def compute():
 
 def _compute(counter):
     global _TB
-    res, bad = [], 0
+    res, bad, missing = [], 0, 0
     for sec, label, ka, kb, printed in CMP:
         a, b = load(ka), load(kb)
         if a is None or b is None:
+            missing += 1
             print(f"{sec:12s} {label:52s} MISSING {ka if a is None else kb}")
             continue
         r = boot(a, b)
@@ -2694,6 +2695,7 @@ def _compute(counter):
     for sec, label, k in MEANS:
         s = load(k)
         if s is None:
+            missing += 1
             print(f"{sec:12s} {label:52s} MISSING")
             continue
         means.append(dict(section=sec, label=label, key=k, n=len(s), mean=round(100 * float(np.mean(list(s.values()))), 1)))
@@ -2744,10 +2746,10 @@ def _compute(counter):
     payload = dict(comparisons=res, means=means, e2e=e2e_rows, e2e_ratios=ratios, throughput=tput, lev=lev_rows, equal=eq, equal_aligned=eq_a, think_seeds=th_seeds, smaller=sm, throughput_context=tput_ctx, appendix=app_chk, think_frontier=th_front, repro=rep_rows, taskmap_cells=tm_cells, main_table=mt, gsm_protocol=gsm_p, same_weights=sw, same_weights_seeds=sw_seeds, time_breakdown=_TB, batch_time=bt, timing_repeat=tr, depth_sweep=ds, depth_gains=dg, main_gains=mg, lora80=l80, longctx_maps=lcm, maps_by_depth=mbd, math0_rows=m0, budget_pairs=bp, time_matched=tm_m, batched_serving=bs, batched_passes=bpas, thinking_batched=tb, depth_sweep_14=ds14, plateau_seeds=ps, prefill_trainable=pt, lr_check=lrc, think_sweep=ts, plateau=pl_wide, plateau_extrapolated=pl_ext, main_table_14=mt14, main_table_14_seeds=SEEDS14_OUT, bbh_stop=bbh_s, aligned_cells=ac, ablations=abl, overlap=ov)
     if "--check-only" not in sys.argv:
         OUT.write_text(json.dumps(payload, indent=1))
-        print(f"wrote {OUT}; {counter.flags} printed values differ ({bad} in the paired comparisons)")
+        print(f"wrote {OUT}; {counter.flags} printed values differ ({bad} in the paired comparisons, {missing} missing inputs)")
     else:
-        print(f"checked {OUT} (read-only); {counter.flags} printed values differ ({bad} in the paired comparisons)")
-        if counter.flags > 0:
+        print(f"checked {OUT} (read-only); {counter.flags} printed values differ ({bad} in the paired comparisons, {missing} missing inputs)")
+        if counter.flags > 0 or missing > 0:
             sys.exit(1)
 
 
