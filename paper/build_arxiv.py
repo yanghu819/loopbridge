@@ -128,7 +128,7 @@ Primary category: cs.CL (Computation and Language)
 Cross-list: cs.LG (Machine Learning)
 
 Comments:
-{pages} pages, {figs} figures, {tables} tables. Code, per-item results (Ouro, Lev, single-turn, BrowseComp-Plus, tau2-bench), SWE-bench Verified summary archive, and verification scripts: {url}
+{pages} pages, {figs} figures, {tables} tables. Code, per-item results (Ouro, Lev, 26.4B single-turn, BrowseComp-Plus, tau2-bench, SWE-bench Verified 4,500 rows), and verification scripts: {url}
 
 License: CC BY 4.0
 

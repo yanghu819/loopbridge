@@ -6,9 +6,9 @@
 > looped models: cache-foldable prompt KV maps + optional decoder LoRA), a lightweight adapter distilled from the
 > full-loop model that folds into the prompt cache once at prefill with zero per-token decode FLOPs.
 > Evaluated on Ouro-2.6B, Ouro-1.4B, Thinking models, Lev decision models, and 26.4B sparse-MoE looped models
-> (TML-d24-varloop-research and Inkling-2-Mini) in vLLM. Ouro, Lev, and 26.4B single-turn/agentic numbers are
-> recomputed from released per-item scores by ouro/scripts/paper_numbers.py and inkling/verify_paper_numbers.py;
-> SWE-bench Verified cells are asserted against the committed summary archive eval_swebench_verified.json.
+> (TML-d24-varloop-research and Inkling-2-Mini) in vLLM. Ouro, Lev, 26.4B single-turn/agentic, and SWE-bench Verified
+> (4,500 per-item rows in inkling/results/swebench/) numbers are recomputed directly from released per-item records by
+> ouro/scripts/paper_numbers.py, inkling/verify_paper_numbers.py (2,309 assertions), and inkling/swebench/verify_swebench_metrics.py.
 
 Main findings (95% paired bootstrap intervals in the paper):
 - At batch 1 on Ouro-2.6B, prefill is 0.3-2.6% of the wall time of a chain-of-thought request (0.1-0.3% on Thinking models).
@@ -30,10 +30,11 @@ Main findings (95% paired bootstrap intervals in the paper):
   RAG tasks while trailing on synthetic recall_jsonkv at 67.6% vs 100.0%; served in batches, matches
   Original 4/4 on all 1,319 GSM8K problems at 2.0x throughput and 0.47-0.57x wall time), and Lev decision models
   (gains across 13/13 m>n pairs overall, driven by in-distribution tiers; tier=far OOD is flat/negative, -1.7 to -0.1 pp, Appendix M).
-- Autonomous Software Engineering on SWE-bench Verified (author-reported aggregate archive eval_swebench_verified.json, per-item
-  logs/patches pending release: Full 500 + disjoint Blind-450, TML-d24-varloop-research, custom minimal bash-only harness,
-  max_steps=250, 262K ctx, Policy I-exact append-only integer token IDs with PIECEWISE/twin-G_full CUDA-graph prefill guards
-  sustaining 98.23-98.86% APC, unmodified offline swebench==4.1.0):
+- Autonomous Software Engineering on SWE-bench Verified (per-item CSV-verified across 4,500 rows in inkling/results/swebench/
+  + dev50_ids.json + holm16_mcnemar.csv + verbatim grader_offset_and_errors.md, cross-checked against eval_swebench_verified.json;
+  Full 500 + disjoint Blind-450, TML-d24-varloop-research, custom minimal bash-only harness inkling/swebench/eval_swebench_minimal.py,
+  max_steps=250, 262K ctx, Stage-2 prefixes from MIT-licensed zgcagi/ZGCM-1.5-Data [arXiv:2612.09708], Policy I-exact append-only
+  integer token IDs with PIECEWISE/twin-G_full CUDA-graph prefill guards sustaining 98.23-98.86% APC, unmodified offline swebench==4.1.0):
   * Token-Inflation Tax: symmetric Orig 1/1 decodes 2.53x faster/tok than 4/4 (280.6 vs 110.9 tok/s) yet spends
     130.0 steps / 52.7K tokens retrying failed edits -> 187.7s (slower than Orig 2/2's 152.4s) at 58.8% resolved (319.2s/solved).
   * Full-500 Two-Point Pareto Frontier (all 7 arms): only LB 4/1 (Stage-2, 3-seed: 73.67 +- 0.42% @ 110.03 +- 2.47s, Cost/Solved
@@ -146,12 +147,13 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 - THIRD_PARTY_NOTICES.md: third-party attributions and upstream licenses
 - paper/loopbridge.pdf: the compiled arXiv paper (56 pages, 19 figures, 31 tables; SWE-bench Verified in Fig. 1a & Sec. 5.2 + App. P)
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (2,047 checks + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
+- inkling/verify_paper_numbers.py: single-command automated verifier (2,309 checks incl. 4,500 SWE per-item CSV rows + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
+- inkling/swebench/: custom minimal bash-only runner (eval_swebench_minimal.py), ZGCM-1.5-Data prefix & 4-pass teacher continuation builders (build_agentic_data.py, generate_onpolicy_suffixes.py), chunked-JSD trainer (train_chunked_jsd_oom.py), Dual-Graph wrapper (vllm_loopbridge_dualgraph.py), standalone SWE verifier (verify_swebench_metrics.py), reproduce_commands.sh, and cluster_export_remaining.sh
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit
-- inkling/results/: eval_swebench_verified.json (Full 500, Blind-450, 3-seed, exogenous binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 live checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs
+- inkling/results/: swebench/ (4,500 per-item rows across 9 Full-500 runs, dev50_ids.json, holm16_mcnemar.csv, verbatim grader_offset_and_errors.md), eval_swebench_verified.json (Full 500, Blind-450, 3-seed, ref-4/4 binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 live checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs
 - ouro/results/provenance/: Ouro run manifests (`runs/`), training configs/logs (`training/`), BBH early-stop traces (`outputs/`), and checkpoint hashes
 - docs/ARCHIVE.md: public Hugging Face & ModelScope checkpoints/data (`yanghu819/LoopBridge` / `torushy/LoopBridge`, `yanghu819/LoopBridge-Data` / `torushy/LoopBridge-Data`) and cold-archive notes
-- Checkpoints (24 live SHA256-verified adapters: 8 Ouro + 16 26.4B MoE; 2 SWE Stage-2 checkpoints pending release; Lev adapter checkpoints in private cold archive): https://huggingface.co/yanghu819/LoopBridge (ModelScope mirror: https://modelscope.cn/models/torushy/LoopBridge)
-- Data (9 live SHA256-verified archives: 6 GPQA-free 26.4B corpora screened at build time with pre-patch 4K-window 13-gram filter [post-hoc full-text audit found 196/503 LBv2 overlaps; not agent-benchmark filtered; Stage-1 mixes include 1.95-7.21% APIGen-MT-5k rows / 0.2-0.6% tokens and ~32-41% custom MRCR/BFS templates except nosynth] + 1 un-decontaminated Ouro 48M mix + 2 Ouro eval sets; 1 Stage-2 SWE mix, SWE per-item logs/patches/Dev-50 IDs/bash runner, upstream Stage-2 code-prefix & v9 source names, and LBv2 196-item overlap IDs pending release): https://huggingface.co/datasets/yanghu819/LoopBridge-Data (ModelScope mirror: https://modelscope.cn/datasets/torushy/LoopBridge-Data)
+- Checkpoints (24 live SHA256-verified adapters: 8 Ouro + 16 26.4B MoE; 2 SWE Stage-2 checkpoints queued for cluster upload [lb_4_1_agent_v10 732.8 MB, distilled_1_1_35m]; Lev adapter checkpoints in private cold archive): https://huggingface.co/yanghu819/LoopBridge (ModelScope mirror: https://modelscope.cn/models/torushy/LoopBridge)
+- Data (9 live SHA256-verified archives: 6 GPQA-free 26.4B corpora screened at build time with pre-patch 4K-window 13-gram filter [post-hoc full-text audit found 196/503 LBv2 overlaps; not agent-benchmark filtered; Stage-1 mixes include 1.95-7.21% APIGen-MT-5k rows / 0.2-0.6% tokens and ~32-41% custom MRCR/BFS templates except nosynth] + 1 un-decontaminated Ouro 48M mix + 2 Ouro eval sets; raw Stage-2 SWE mix [reconstructible from MIT-licensed zgcagi/ZGCM-1.5-Data], 9-arm patch tarball, and LBv2 196-item overlap IDs pending release): https://huggingface.co/datasets/yanghu819/LoopBridge-Data (ModelScope mirror: https://modelscope.cn/datasets/torushy/LoopBridge-Data)
 - docs/DEPRECATED.md: pruned legacy scripts/arms and remaining optional branches
 - The tag paper-arxiv points to the exact commit the arXiv PDF and all figures/tables were built from.

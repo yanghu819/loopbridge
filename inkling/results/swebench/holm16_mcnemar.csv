@@ -1,0 +1,17 @@
+split,pair_key,arm_a,seed_a,arm_b,seed_b,n,resolved_a,resolved_b,delta_pp,b_n10,c_n01,mcnemar_p,p_adj_holm16
+full500,orig44_vs_dist11,orig_4_4,42,distilled_1_1_35m,42,500,379,327,10.4,70,18,2.078355e-08,3.117532e-07
+full500,orig33_vs_dist11,orig_3_3,42,distilled_1_1_35m,42,500,381,327,10.8,67,13,6.415141e-10,1.026423e-08
+full500,orig22_vs_dist11,orig_2_2,42,distilled_1_1_35m,42,500,360,327,6.6,63,30,8.100088e-04,3.051295e-03
+full500,dist11_vs_orig11,distilled_1_1_35m,42,orig_1_1,42,500,327,294,6.6,61,28,6.102591e-04,3.051295e-03
+full500,v8_vs_dist11,lb_4_1_stage1,42,distilled_1_1_35m,42,500,358,327,6.2,55,24,6.393978e-04,3.051295e-03
+full500,v10_vs_dist11,lb_4_1_stage2_s42,42,distilled_1_1_35m,42,500,370,327,8.6,61,18,1.269697e-06,1.523637e-05
+full500,v10s43_vs_dist11,lb_4_1_stage2_s43,43,distilled_1_1_35m,42,500,369,327,8.4,66,24,1.090205e-05,1.090205e-04
+full500,v10s44_vs_dist11,lb_4_1_stage2_s44,44,distilled_1_1_35m,42,500,366,327,7.8,57,18,7.244157e-06,7.968572e-05
+blind450,orig44_vs_dist11,orig_4_4,42,distilled_1_1_35m,42,450,343,297,10.22,61,15,9.842847e-08,1.279570e-06
+blind450,orig33_vs_dist11,orig_3_3,42,distilled_1_1_35m,42,450,342,297,10.0,57,12,3.742249e-08,5.239149e-07
+blind450,orig22_vs_dist11,orig_2_2,42,distilled_1_1_35m,42,450,325,297,6.22,54,26,2.324541e-03,4.649083e-03
+blind450,dist11_vs_orig11,distilled_1_1_35m,42,orig_1_1,42,450,297,261,8.0,58,22,7.010574e-05,5.608459e-04
+blind450,v8_vs_dist11,lb_4_1_stage1,42,distilled_1_1_35m,42,450,322,297,5.56,46,21,3.065318e-03,4.649083e-03
+blind450,v10_vs_dist11,lb_4_1_stage2_s42,42,distilled_1_1_35m,42,450,331,297,7.56,50,16,3.328235e-05,2.995412e-04
+blind450,v10s43_vs_dist11,lb_4_1_stage2_s43,43,distilled_1_1_35m,42,450,330,297,7.33,55,22,2.168039e-04,1.300823e-03
+blind450,v10s44_vs_dist11,lb_4_1_stage2_s44,44,distilled_1_1_35m,42,450,327,297,6.67,46,16,1.763271e-04,1.234290e-03

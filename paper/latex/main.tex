@@ -258,8 +258,9 @@ model families. On 26.4B sparse-MoE Inkling-2~\citep{inkling2}---variable-depth
 8-bit last four layers, BF16 non-expert projections), while PyTorch training uses a BF16 text-only copy. Our primary
 coding-agent benchmark is SWE-bench Verified~\citep{swebench,swebench_verified}, evaluated using a custom minimal
 bash-only harness with unmodified offline \texttt{swebench\allowbreak ==4.1.0} grading on all 500 issues (Full~500) and
-the 450-issue holdout excluding our 50-issue development set (Blind-450); SWE-bench is reported from author aggregate
-records while per-item logs, patches, and Stage-2 weights await release (Appendix~\ref{app:repro}). We also evaluate
+the 450-issue holdout excluding our 50-issue development set (Blind-450); per-item Full-500/Blind-450 CSVs, Dev-50 IDs,
+16-test McNemar tables, verbatim grader excerpts, and runner/data scripts ship in the repository while Stage-2 weights
+and raw patches await cluster upload (Appendix~\ref{app:repro}). We also evaluate
 BrowseComp-Plus~\citep{browsecomp_plus} (offline BM25, blinded \texttt{Qwen3-32B-FP8} judge; \citealp{qwen3}) and
 $\tau^2$-bench~\citep{tau2bench} (external \texttt{Qwen3-235B} user simulator and judge), alongside single-turn
 \texttt{top\_p=1.0} evaluation (with per-task output caps of 131K/196K tokens) on GPQA Diamond~\citep{gpqa},
@@ -289,7 +290,7 @@ LoopBridge 4/1 (Stage-1, no SWE-b.) & 71.6\rlap{$^\ast$} & 71.6\rlap{$^\ast$} & 
 LoopBridge 4/1 (Stage-2, 3-seed) & 73.7 $\pm$ 0.4\rlap{$^\ast$} & 73.2 $\pm$ 0.5\rlap{$^\ast$} & \textbf{110.0 $\pm$ 2.5} & \textbf{2.33}$\times$ & \textbf{149.4} ($-56\%$) & 86.7 \\
 \bottomrule
 \end{tabular}
-\caption{\textbf{SWE-bench Verified on Full 500 and the 450-issue holdout excluding Dev-50 (Blind-450)} (26.4B \texttt{TML-d24-varloop}, custom minimal bash-only harness, single GPU-B; author-reported aggregates; shaded: LoopBridge; \textbf{bold}: best per column).
+\caption{\textbf{SWE-bench Verified on Full 500 and the 450-issue holdout excluding Dev-50 (Blind-450)} (26.4B \texttt{TML-d24-varloop}, custom minimal bash-only harness, single GPU-B; per-item CSV-verified; shaded: LoopBridge; \textbf{bold}: best per column).
 Stage-2 LoopBridge~4/1 reports mean$\pm$SD over 3 evaluation seeds of one checkpoint on the same 500 issues (other arms: Seed~42). Distilled~1/1 consumes the identical 35M supervised tokens (78.2M vs.\ 61.0M params, 137.3 vs.\ 26.5 GPU-h).
 Speedup is vs.\ Original~4/4; Time/Solved is expected model-seconds per resolution including failures (vs.\ 3/3: $-2.53$~pp [$-4.73, -0.33$], $1.80\times$, $-42.5\%$ Time/Solved; vs.\ 2/2: $+1.67$~pp [$-0.54, +4.00$], no detected difference). $^\ast$Exact two-sided McNemar $p{<}0.005$ strictly vs.\ Distilled~1/1 (full metrics: Table~\ref{tab:swe_full}).}
 \label{tab:swe_main}
@@ -344,10 +345,10 @@ with inference timing decoupled from offline \texttt{swebench\allowbreak ==4.1.0
 LoopBridge~4/1} (\texttt{v8}) is distilled on 24M tokens (${\sim}26\%$ coding, ${\sim}32\%$ custom MRCR/BFS templates,
 ${\sim}4.6\%$ \texttt{APIGen-MT-5k} rows, ${\sim}2.5\%$ \texttt{SWE-smith} rows [$<1\%$ tokens], and zero SWE-bench
 Verified data); \textbf{Stage-2} (\texttt{Agent-v10}) adapts for ${\sim}0.98$ epochs (11.02M supervised tokens) via
-Generalized JSD~\citep{gkd} on a 50/50 mix of Stage-1 prefixes and 9,647 coding-agent prefixes whose continuations are
-sampled from the frozen 4/4 teacher (replacing those continuations with an external model's trajectories scored lower
-on our 50-issue dev screen; upstream prefix/external-model source names and per-item logs await release,
-Appendices~\ref{app:swe_ablations}, \ref{app:repro}). Our token-matched \textbf{Distilled~1/1} control consumes the
+Generalized JSD~\citep{gkd} on a 50/50 mix of Stage-1 prefixes and 9,647 decontaminated coding-agent prefixes from
+\texttt{ZGCM-1.5-Data} (\citealp{zgcm2026}; DeepSWE, SWE-Atlas-QnA, NL2Repo, MIT) whose continuations are sampled from
+the frozen 4/4 teacher (replacing those continuations with \texttt{ZGCM-1.5-Data}'s external teacher trajectories scored
+lower on Dev-50; Appendix~\ref{app:swe_ablations}). Our token-matched \textbf{Distilled~1/1} control consumes the
 identical 35.04M supervised tokens (with $+28.2\%$ more trainable parameters from pre-loop LoRA, 137.3 vs.\
 26.5~GPU-h, matched serving speed, and the same optimizer/LR schedule without a separate sweep;
 Appendix~\ref{app:swe_details}), comparing complete systems at matched supervised-token budget. Because a stratified
@@ -671,10 +672,10 @@ Timings are single-GPU within each device class (GPU-A; GPU-B for SWE-bench); mu
 remain unmeasured. Under cold prefill-dominated batching (240K $B{=}32$, 64 outputs), latency approaches 4/4 while
 preserving accuracy (Table~\ref{tab:mt_systems}).
 
-On SWE-bench Verified, Stage-2 LoopBridge~4/1 trails Original~3/3 by 2.53~pp, ships as author-reported aggregates
-(per-item logs, patches, Stage-2 weights, prefix/external-model provenance, and bash runner await release;
-Appendix~\ref{app:repro}), and uses offline \texttt{swebench\allowbreak ==4.1.0} (10 uniform 0/9 tasks;
-Appendix~\ref{app:swe_offset}); 1-pass draft probes (92.0--95.3\%) lack end-to-end timing. BrowseComp-Plus and
+On SWE-bench Verified, Stage-2 LoopBridge~4/1 trails Original~3/3 by 2.53~pp, uses offline
+\texttt{swebench\allowbreak ==4.1.0} (10 uniform 0/9 tasks; Appendix~\ref{app:swe_offset}), and while per-item CSVs,
+Dev-50 IDs, runner/data scripts, and grader logs are released, Stage-2 weights and raw patches await cluster upload
+(Appendix~\ref{app:repro}); 1-pass draft probes (92.0--95.3\%) lack end-to-end timing. BrowseComp-Plus and
 $\tau^2$-bench preceded our \texttt{PIECEWISE} fix, 4-seed BrowseComp-Plus $n{=}2$ is non-significant ($p{=}0.11$), and
 \texttt{Inkling-2-Mini} LB~3/2 failed multi-turn transfer.
 
@@ -2443,8 +2444,9 @@ the released multi-turn systems logs.}
 
 \subsection{Full 2-Decimal Tables and Protocol Audit}
 
-Tables~\ref{tab:swe_full} and~\ref{tab:swe_buckets_full} provide the complete 2-decimal author-reported aggregate metrics behind
-Section~\ref{sec:swe_bench}, including exact resolved counts, TML card reference scores, paired bootstrap 95\% CIs (5,000
+Tables~\ref{tab:swe_full} and~\ref{tab:swe_buckets_full} provide the complete 2-decimal metrics behind
+Section~\ref{sec:swe_bench} (independently recomputed from the 4,500 released per-item CSV rows and
+\path{dev50_ids.json}), including exact resolved counts, TML card reference scores, paired bootstrap 95\% CIs (5,000
 resamples), exact two-sided McNemar $p$-values, per-seed Stage-2 numbers, server-level APC hit rates, empty-patch rates,
 and the 5-bucket breakdown grouped by reference Original~4/4 prompt length. All runs serve the frozen
 \texttt{TML-d24-varloop} 19~GB quantized checkpoint (mixed 4-bit/8-bit MoE with BF16 projections; adapters trained on a
@@ -2504,14 +2506,15 @@ LB 4/1 (Stg-2, Seed 42) & 73.56 (331/450) & $+7.56^{\ast}$ $[+4.22,+11.11]$ & $3
 LB 4/1 (Stg-2, 3-Seed) & 73.19$\pm$0.46 & $+7.19^{\ast}$ $[+4.07,+10.30]$ & all $\le 2.17\!\times\!10^{-4}$ & \textbf{110.02$\pm$2.83} & \textbf{$2.35\times$/$1.81\times$} & 150.34$\pm$4.50 ($-55.6\%$) & --- & 86.8/0.3\% \\
 \bottomrule
 \end{tabular}
-\caption{\textbf{Complete 2-decimal SWE-bench Verified Full~500 and Blind-450 audit table} (author-reported aggregate
-summaries from \texttt{eval\_swebench\_verified.json}; full counterpart to Table~\ref{tab:swe_main}; \textbf{bold}: best per
-column within each panel; Stage-1 = recipe \texttt{v8}, Stage-2 = recipe \texttt{Agent-v10}; server-level APC is defined
-on Full~500 only; custom minimal bash-only harness; 3-Seed rows average three evaluation seeds of one Stage-2 checkpoint
-on the same 500 issues rather than 1,500 independent issues). Published TML proprietary \texttt{bash-only} model-card
-scores for native models: 79.3\% (4/4), 78.7\% (3/3), 76.5\% (2/2), and 56.3\% (1/1). All 16 single-seed comparisons
-vs.\ Distilled~1/1 remain significant at $p_{\text{adj}} \le 4.65{\times}10^{-3} < 0.01$ after Holm--Bonferroni
-correction (per-item logs, patches, and the 16-test pairing table are pending release).}
+\caption{\textbf{Complete 2-decimal SWE-bench Verified Full~500 and Blind-450 audit table} (recomputed from 4,500
+per-item CSV rows in \texttt{inkling/results/swebench/} and cross-checked with \texttt{eval\_swebench\_verified.json};
+full counterpart to Table~\ref{tab:swe_main}; \textbf{bold}: best per column within each panel; Stage-1 = recipe
+\texttt{v8}, Stage-2 = recipe \texttt{Agent-v10}; server-level APC is defined on Full~500 only; custom minimal
+bash-only harness; 3-Seed rows average three evaluation seeds of one Stage-2 checkpoint on the same 500 issues rather
+than 1,500 independent issues). Published TML proprietary \texttt{bash-only} model-card scores for native models: 79.3\%
+(4/4), 78.7\% (3/3), 76.5\% (2/2), and 56.3\% (1/1). All 16 single-seed comparisons vs.\ Distilled~1/1 remain
+significant at $p_{\text{adj}} \le 4.65{\times}10^{-3} < 0.01$ after Holm--Bonferroni correction (exact 16-test
+contingency tables in \texttt{holm16\_mcnemar.csv}; raw patch tarballs pending cluster upload).}
 \label{tab:swe_full}
 \end{table*}
 
@@ -2542,7 +2545,7 @@ LB 4/1 (Stage-2, 3-Seed) & 92.38${\pm}$2.18 & 79.75${\pm}$0.62 & 67.21${\pm}$1.3
 \bottomrule
 \end{tabular}
 \caption{\textbf{Complete 5-bucket reference-4/4 prompt-length and descriptive Common-239 breakdown (Full 500)}
-(author-reported aggregates; full 2-decimal counterpart to Table~\ref{tab:swe_buckets_common}; \textbf{bold}: best per
+(recomputed from 4,500 per-item CSV rows; full 2-decimal counterpart to Table~\ref{tab:swe_buckets_common}; \textbf{bold}: best per
 column; binary $128\text{K} = 131{,}072$ tokens; Common-239 is the post-treatment intersection of the 239 easiest issues
 solved by all 7 Seed-42 arms).}
 \label{tab:swe_buckets_full}
@@ -2555,13 +2558,20 @@ Table~\ref{tab:swe_ablations} consolidates our stratified 50-task dev split (Dev
 historical short-budget Full-500 ablations. Three methodological lessons govern agentic LoopBridge deployment:
 \begin{enumerate}
 \item \emph{Degradation from offline external suffixes vs.\ frozen 4-pass teacher continuations:}
-Distilling on 8.86M tokens of offline external-model multi-turn trajectories (Off-Policy Ext., recipe \texttt{v9}, 20.02M
-total KL tokens) degraded Dev-50 accuracy to 70.0\% ($-4.0$~pp below Stage-1 LB~4/1 [\texttt{PIECEWISE}-fixed] at
-74.0\%), because frozen Original~4/4 assigned high cross-entropy (0.53--0.66) to out-of-manifold external suffixes (plus
-tool-JSON key mismatch). Keeping only decontaminated user/tool \emph{prefixes} (0/500 \texttt{instance\_id}, 0/500
-\texttt{base\_commit}, 0/12 target repositories; the upstream source dataset(s) for Stage-2's 9,647 code-agent prefixes
-and the external model behind recipe \texttt{v9} remain to be named and released, and no 13-gram text check was run
-over the \texttt{general\_v8} half) and regenerating continuations with frozen Original~4/4
+Distilling on 8.86M tokens of offline external multi-turn trajectories from \texttt{zgcagi/ZGCM-1.5-Data}
+(\citealp{zgcm2026}, MIT License; 1,705 raw trajectories across \texttt{deepswe\_train}, \texttt{swe\_atlas\_qna\_train},
+and \texttt{nl2repo\_train} generated by Qwen3.8-Max/Flash and DeepSeek teachers without per-row teacher labels;
+Off-Policy Ext., recipe \texttt{v9}, 20.02M total KL tokens) degraded Dev-50 accuracy to 70.0\% ($-4.0$~pp below Stage-1
+LB~4/1 [\texttt{PIECEWISE}-fixed] at 74.0\%), because frozen Original~4/4 assigned high cross-entropy (0.53--0.66) to
+out-of-manifold external suffixes (plus initial \texttt{"arguments"} vs.\ \texttt{"args"} tool-JSON key mismatch).
+Keeping only decontaminated user/tool \emph{prefixes} (9,647 turns / 5.62M suffix tokens from the same three
+\texttt{ZGCM-1.5-Data} subsets mixed 1:1 with 4,175 \texttt{general\_v8} rows / 5.62M suffix tokens; 4-layer decoded
+decontamination over \emph{both} halves checking all 500 \texttt{instance\_id}s, \texttt{base\_commit[:12]}, dual
+100-char \texttt{problem\_statement} anchors, and \texttt{/testbed/<12 repos>/}; post-hoc full-token audit confirmed
+0/500 \texttt{instance\_id} and 0/500 8+ char \texttt{base\_commit} hits, 0 target-repo mentions in \texttt{general\_v8}
+[1 incidental non-SWE \texttt{django/django} mention in \texttt{nl2repo}], 0 patched-file hits across 979 code/tool
+rows, and 0 genuine SWE-bench Verified overlaps on manual inspection of 6-/7-gram matches; automated 13-gram JSON counter
+staged in \path{cluster_export_remaining.sh}) and regenerating continuations with frozen Original~4/4
 (Stage-2 / \texttt{Agent-v10}, ${\sim}0.98$ epochs, 11.02M KL tokens, 3.4~GPU-h, final teacher CE 0.4384, student CE 0.4658, and Forward-KL
 0.0309 vs.\ Distilled~1/1's student CE 0.4752 and Forward-KL 0.0423 with matching logged-step teacher CE, $\max|\Delta| = 0.00000000$)
 raised Dev-50 by $+10.0$~pp to 80.0\%. Because $N{=}50$ single-seed runs have a minimum two-sided exact paired
@@ -2612,8 +2622,9 @@ Orig 4/4 / 2/2 / 1/1 / Stage-1 ($s=60$, $180\text{K}$) & Full 500 & 64.8 / 62.2 
 \bottomrule
 \end{tabular}
 \caption{\textbf{SWE-bench Verified ablations on stratified 50-task dev split (Dev-50, $N{=}50$) and historical
-short-budget Full~500 ($N{=}500$).} Here \texttt{minimal} denotes our custom minimal bash-only harness (pending release;
-Dev-50 task IDs also pending release). On Dev-50, native baselines (Original~4/4, 2/2, 1/1), LB~4/2 ($r{=}0$), and
+short-budget Full~500 ($N{=}500$).} Here \texttt{minimal} denotes our custom minimal bash-only harness
+(\texttt{inkling/swebench/eval\_swebench\_minimal.py}; Dev-50 task IDs in \texttt{dev50\_ids.json}, Dev-50 per-item rows
+pending cluster export). On Dev-50, native baselines (Original~4/4, 2/2, 1/1), LB~4/2 ($r{=}0$), and
 unfixed Stage-1 LB~4/1 used coupled inline grading, whereas LB~4/2 (V-only +LoRA), \texttt{PIECEWISE}-fixed Stage-1,
 Off-Policy Ext., Stage-2, Adapt-64K, and \texttt{mini-swe-agent v2.4.6}~\citep{minisweagent} used decoupled grading; on
 decoupled Full~500 minus Blind-450, the same 50 tasks score 72.0\% (244.7~s) for 4/4, 70.0\% (155.9~s) for 2/2, and
@@ -2659,7 +2670,7 @@ We document two extensions that failed exploratory screening criteria on SWE-ben
 promising systems direction:
 
 \paragraph{Context-threshold adaptive switching ($L_{\text{th}}{=}64\text{K}$).}
-Using a prototype branch of our shared-pool Dual-Graph server (not shipped in the public CLI) to switch dynamically
+Using our shared-pool Dual-Graph wrapper (\path{inkling/swebench/vllm_loopbridge_dualgraph.py}) to switch dynamically
 from LB~4/1 to native Original~4/4 once $\text{prompt\_tokens} \ge 65{,}536$ failed on Dev-50: mean LLM latency rose
 by 50.1\% to 169.56~s (slower than uniform decoupled Original~2/2 at 155.9~s on the same 50 tasks and 152.4~s on
 Full~500). The cause is \emph{bandwidth inversion}: 39.4\% (572,006 / 1,452,495) of generated tokens occur at $\ge$64K
@@ -2695,24 +2706,30 @@ benchmarks remain future work.
 {\sloppy
 \paragraph{Directly verifiable from the current release.}
 Training/evaluation/serving code, provenance manifests, and per-item scores for Ouro, Lev, 26.4B single-turn,
-BrowseComp-Plus, and $\tau^2$-bench are available in the anonymous supplementary material alongside 24 SHA256-verified
+BrowseComp-Plus, $\tau^2$-bench, and SWE-bench Verified (4,500 per-item rows across all 9 Full-500 runs,
+\path{dev50_ids.json}, \path{holm16_mcnemar.csv}, verbatim \texttt{swebench==4.1.0} grader/error excerpts in
+\path{inkling/results/swebench/}, and sanitized runner, data-building, chunked-JSD training, and Dual-Graph serving
+scripts in \path{inkling/swebench/}) are available in the anonymous supplementary material alongside 24 SHA256-verified
 adapter checkpoints and 9 dataset archives on Hugging Face and ModelScope (\path{ouro/results/provenance/},
 \path{inkling/results/provenance.json}). \path{ouro/scripts/paper_numbers.py} and \path{ouro/lev/levbench_compare.py}
 recompute all Ouro/Lev tables into \path{paper_numbers.json} (drawn via \path{paper_figs.py});
-\path{inkling/verify_paper_numbers.py} checks 2,047 printed assertions across Inkling, SWE-bench aggregates, and
-Table~\ref{tab:main} (plus \path{inkling/audit_dark_memory_and_geometry.py}, \path{inkling/make_figs.py}, and
-\path{paper/make_swe_figs.py} to redraw SWE figures from aggregates). From-scratch Ouro re-runs match $\ge 99.6\%$ of
-GSM8K/MMLU items and 94.4--96.2\% across most RULER-16K configurations, with 443/520 (85.2\% coverage, 100\% agreement
-on covered items) on 4/2 RULER-16K (means within 0.9~pp, \path{ouro/results/verify_rerun.txt}).
+\path{inkling/verify_paper_numbers.py} checks 2,309 printed and per-item assertions across Inkling, SWE-bench Verified,
+and Table~\ref{tab:main} (plus \path{inkling/swebench/verify_swebench_metrics.py},
+\path{inkling/audit_dark_memory_and_geometry.py}, \path{inkling/make_figs.py}, and \path{paper/make_swe_figs.py}).
+From-scratch Ouro re-runs match $\ge 99.6\%$ of GSM8K/MMLU items and 94.4--96.2\% across most RULER-16K configurations,
+with 443/520 (85.2\% coverage, 100\% agreement on covered items) on 4/2 RULER-16K (means within 0.9~pp,
+\path{ouro/results/verify_rerun.txt}).
 
 \paragraph{Pending release / external prerequisites.}
-SWE-bench Verified currently ships as author-reported aggregate summaries (\path{inkling/results/eval_swebench_verified.json});
-per-item logs, patches, the 16-test pairing table, Dev-50 task IDs, Stage-2 checkpoints
-(\texttt{lb\_4\_1\_agent\_v10}, \texttt{distilled\_1\_1\_35m}), Stage-2 mix (\texttt{mix\_agentic\_v10\_onpolicy.jsonl}),
-upstream dataset/model names for Stage-2's 9,647 code prefixes and \texttt{v9}, and the custom minimal bash runner are
-pending release. Likewise, trained Lev adapter checkpoints (retained in private cold storage), the 196-item post-hoc
-LongBench v2 13-word overlap ID list, the local BF16 text-only weight conversion recipe for \texttt{TML-d24-varloop},
-and the exact upstream vLLM commit/wheel remain external prerequisites documented in \texttt{REPRODUCE.md}.\par}
+Queued for upload once the SWE-bench remote storage node is online (automated via \path{cluster_export_remaining.sh}):
+the two Stage-2 checkpoints (\path{lb_4_1_agent_v10/checkpoint-11m.pt} [732.8~MB],
+\path{distilled_1_1_35m/stage2/checkpoint-11m.pt}), raw tokenized \path{mix_agentic_v10_onpolicy.jsonl}
+(reconstructible from MIT-licensed \path{zgcagi/ZGCM-1.5-Data}, \citealp{zgcm2026}, via \path{inkling/swebench/}), the
+9-arm patch tarball (${\sim}3$~MB compressed), per-turn cumulative \texttt{input\_tokens} and Dev-50 per-item rows, and
+exact \texttt{vllm 0.35.0.dev0} commit / minor \texttt{torch}/\texttt{transformers} versions. Trained Lev adapter
+checkpoints remain in private cold storage, the post-hoc LongBench~v2 196-item overlap ID list is not on the SWE-bench
+node, and PyTorch training uses a pre-staged ${\sim}49$~GB BF16 text-only conversion of \texttt{TML-d24-varloop}
+without a local conversion script (\texttt{REPRODUCE.md}).\par}
 
 \end{document}
 

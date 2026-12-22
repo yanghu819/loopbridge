@@ -1159,9 +1159,183 @@ def verify_table5_mechanism(tex: str, v: Verifier) -> None:
         v.eq(f"tab5:{ak}:longctx", _floats(row[5])[0], r_hu(avg_b(src, ak, k_long), 1))
 
 
+def verify_swebench_per_item_csvs(swe: dict[str, Any], v: Verifier) -> None:
+    """Independently recompute Full-500, Blind-450, 3-Seed, 5-Bucket, Common-239, Holm-16, and CIs from 4,500 CSV rows."""
+    import csv
+    from math import comb
+    from statistics import mean, stdev
+    import numpy as np
+
+    swe_dir = RES_DIR / "swebench"
+    base_csv = swe_dir / "swebench_per_item_baselines.csv"
+    lb_csv = swe_dir / "swebench_per_item_loopbridge.csv"
+    dev50_path = swe_dir / "dev50_ids.json"
+    holm_path = swe_dir / "holm16_mcnemar.csv"
+    for p in (base_csv, lb_csv, dev50_path, holm_path):
+        v.check_true(f"swe_csv_exists:{p.name}", p.exists(), f"Missing {p}")
+    if not all(p.exists() for p in (base_csv, lb_csv, dev50_path, holm_path)):
+        return
+
+    dev50 = set(json.loads(dev50_path.read_text(encoding="utf-8"))["instance_ids"])
+    v.eq("swe_csv:dev50_n", len(dev50), 50)
+    by_arm: dict[str, dict[str, dict[str, Any]]] = {}
+    for p in (base_csv, lb_csv):
+        with p.open("r", encoding="utf-8", newline="") as fh:
+            for row in csv.DictReader(fh):
+                by_arm.setdefault(row["arm"], {})[row["instance_id"]] = {
+                    "in_dev50": row["in_dev50"].lower() == "true",
+                    "resolved": int(row["resolved"]),
+                    "status": row["status"],
+                    "steps": int(row["steps"]),
+                    "output_tokens": int(row["output_tokens"]),
+                    "max_prompt_tokens": int(row["max_prompt_tokens"]),
+                    "llm_seconds": float(row["llm_seconds"]),
+                }
+    csv_to_json_arm = {
+        "orig_4_4": "orig_4_4",
+        "orig_3_3": "orig_3_3",
+        "orig_2_2": "orig_2_2",
+        "orig_1_1": "orig_1_1",
+        "distilled_1_1_35m": "distilled_1_1_35m",
+        "lb_4_1_stage1": "lb_4_1_v8",
+        "lb_4_1_stage2_s42": "lb_4_1_agent_v10_s42",
+    }
+    all_arms = list(csv_to_json_arm.keys()) + ["lb_4_1_stage2_s43", "lb_4_1_stage2_s44"]
+    for a in all_arms:
+        v.eq(f"swe_csv:rows:{a}", len(by_arm.get(a, {})), 500)
+    all_ids = sorted(by_arm["orig_4_4"].keys())
+    blind_ids = sorted(set(all_ids) - dev50)
+    v.eq("swe_csv:blind_n", len(blind_ids), 450)
+
+    # Full-500 & Blind-450 arm-by-arm exact recomputation vs eval_swebench_verified.json
+    for split, ids in (("full500", all_ids), ("blind450", blind_ids)):
+        for ca, ja in csv_to_json_arm.items():
+            rows = [by_arm[ca][k] for k in ids]
+            res = sum(r["resolved"] for r in rows)
+            res_pct = 100.0 * res / len(rows)
+            m_llm = mean(r["llm_seconds"] for r in rows)
+            cps = m_llm / (res / len(rows))
+            m_stp = mean(r["steps"] for r in rows)
+            exp = swe[split]["arms"][ja]
+            v.eq(f"swe_csv:{split}:{ca}:cnt", res, exp["resolved_count"])
+            v.eq(f"swe_csv:{split}:{ca}:pct", round(res_pct, 2), exp["resolved_pct"])
+            v.eq(f"swe_csv:{split}:{ca}:llm", round(m_llm, 2), exp["mean_llm_s"])
+            v.eq(f"swe_csv:{split}:{ca}:cps", round(cps, 2), exp["cost_per_solved_s"], tol=0.02)
+            v.eq(f"swe_csv:{split}:{ca}:stp", round(m_stp, 1), exp["mean_steps"], tol=0.11)
+
+    # 3-Seed Stage-2 exact recomputation
+    s3_arms = ("lb_4_1_stage2_s42", "lb_4_1_stage2_s43", "lb_4_1_stage2_s44")
+    for split, ids in (("full500", all_ids), ("blind450", blind_ids)):
+        res_s = [100.0 * sum(by_arm[a][k]["resolved"] for k in ids) / len(ids) for a in s3_arms]
+        llm_s = [mean(by_arm[a][k]["llm_seconds"] for k in ids) for a in s3_arms]
+        cps_s = [l / (r / 100.0) for l, r in zip(llm_s, res_s)]
+        exp = swe[split]["arms"]["lb_4_1_agent_v10_3seed"]
+        v.eq(f"swe_csv:{split}:3seed:res", round(mean(res_s), 2), exp["resolved_pct"])
+        v.eq(f"swe_csv:{split}:3seed:res_sd", round(stdev(res_s), 2), exp["resolved_sd"])
+        v.eq(f"swe_csv:{split}:3seed:llm", round(mean(llm_s), 2), exp["mean_llm_s"])
+        v.eq(f"swe_csv:{split}:3seed:llm_sd", round(stdev(llm_s), 2), exp["mean_llm_sd"])
+        v.eq(f"swe_csv:{split}:3seed:cps", round(mean(cps_s), 2), exp["cost_per_solved_s"], tol=0.02)
+        v.eq(f"swe_csv:{split}:3seed:cps_sd", round(stdev(cps_s), 2), exp["cost_per_solved_sd"], tol=0.02)
+
+    # 5 reference-4/4 prompt-length buckets (binary KiB thresholds)
+    bkt_defs = [
+        ("lt32k", 0, 32768),
+        ("32_64k", 32768, 65536),
+        ("64_128k", 65536, 131072),
+        ("lt128k", 0, 131072),
+        ("ge128k", 131072, 10**9),
+    ]
+    for bk, lo, hi in bkt_defs:
+        bids = [k for k in all_ids if lo <= by_arm["orig_4_4"][k]["max_prompt_tokens"] < hi]
+        v.eq(f"swe_csv:bkt_n:{bk}", len(bids), swe["exogenous_buckets"]["n_by_bucket"][bk])
+        for ca, ja in csv_to_json_arm.items():
+            pct = round(100.0 * sum(by_arm[ca][k]["resolved"] for k in bids) / len(bids), 2)
+            v.eq(f"swe_csv:bkt:{bk}:{ca}", pct, swe["exogenous_buckets"]["arms"][ja][bk])
+        s3_b = [100.0 * sum(by_arm[a][k]["resolved"] for k in bids) / len(bids) for a in s3_arms]
+        v.eq(f"swe_csv:bkt:{bk}:3seed", round(mean(s3_b), 2), swe["exogenous_buckets"]["arms"]["lb_4_1_agent_v10_3seed"][bk])
+        v.eq(f"swe_csv:bkt:{bk}:3seed_sd", round(stdev(s3_b), 2), swe["exogenous_buckets"]["arms"]["lb_4_1_agent_v10_3seed"][f"{bk}_sd"])
+
+    # Common-239 intersection
+    common_ids = sorted(
+        set.intersection(*[{k for k in all_ids if by_arm[ca][k]["resolved"] == 1} for ca in csv_to_json_arm])
+    )
+    v.eq("swe_csv:common239_n", len(common_ids), 239)
+    for ca, ja in csv_to_json_arm.items():
+        rows = [by_arm[ca][k] for k in common_ids]
+        exp = swe["common_239"]["arms"][ja]
+        v.eq(f"swe_csv:c239:{ca}:tok", round(mean(r["output_tokens"] for r in rows)), exp["gen_tok"], tol=1.0)
+        v.eq(f"swe_csv:c239:{ca}:stp", round(mean(r["steps"] for r in rows), 1), exp["steps"], tol=0.11)
+        tps = sum(r["output_tokens"] for r in rows) / sum(r["llm_seconds"] for r in rows)
+        v.eq(f"swe_csv:c239:{ca}:tps", round(tps, 1), exp["tps"], tol=0.11)
+        v.eq(f"swe_csv:c239:{ca}:llm", round(mean(r["llm_seconds"] for r in rows), 2), exp["llm_s"])
+
+    # 16-test Holm-Bonferroni exact two-sided McNemar verification vs holm16_mcnemar.csv
+    pairs16 = [
+        ("orig_4_4", "distilled_1_1_35m"),
+        ("orig_3_3", "distilled_1_1_35m"),
+        ("orig_2_2", "distilled_1_1_35m"),
+        ("distilled_1_1_35m", "orig_1_1"),
+        ("lb_4_1_stage1", "distilled_1_1_35m"),
+        ("lb_4_1_stage2_s42", "distilled_1_1_35m"),
+        ("lb_4_1_stage2_s43", "distilled_1_1_35m"),
+        ("lb_4_1_stage2_s44", "distilled_1_1_35m"),
+    ]
+    holm_calc = []
+    for split, ids in (("full500", all_ids), ("blind450", blind_ids)):
+        for a, b in pairs16:
+            n10 = sum(1 for k in ids if by_arm[a][k]["resolved"] == 1 and by_arm[b][k]["resolved"] == 0)
+            n01 = sum(1 for k in ids if by_arm[a][k]["resolved"] == 0 and by_arm[b][k]["resolved"] == 1)
+            m = n10 + n01
+            kk = min(n10, n01)
+            p = 1.0 if m == 0 else min(1.0, 2.0 * sum(comb(m, i) for i in range(kk + 1)) / (2 ** m))
+            holm_calc.append({"split": split, "arm_a": a, "arm_b": b, "b_n10": n10, "c_n01": n01, "p": p})
+    order = sorted(range(len(holm_calc)), key=lambda i: holm_calc[i]["p"])
+    rmax = 0.0
+    for rnk, idx in enumerate(order):
+        rmax = max(rmax, min(1.0, holm_calc[idx]["p"] * (len(holm_calc) - rnk)))
+        holm_calc[idx]["p_adj"] = rmax
+    holm_rows = list(csv.DictReader(holm_path.open("r", encoding="utf-8")))
+    v.eq("swe_csv:holm16_rows", len(holm_rows), 16)
+    for hr, hc in zip(holm_rows, holm_calc):
+        v.eq(f"swe_csv:holm:{hr['split']}:{hr['arm_a']}:b", int(hr["b_n10"]), hc["b_n10"])
+        v.eq(f"swe_csv:holm:{hr['split']}:{hr['arm_a']}:c", int(hr["c_n01"]), hc["c_n01"])
+        v.eq(f"swe_csv:holm:{hr['split']}:{hr['arm_a']}:p", float(hr["mcnemar_p"]), hc["p"], tol=1e-8)
+        v.eq(f"swe_csv:holm:{hr['split']}:{hr['arm_a']}:padj", float(hr["p_adj_holm16"]), hc["p_adj"], tol=1e-7)
+    v.eq("swe_csv:holm16_max_padj", round(max(h["p_adj"] for h in holm_calc) * 1e3, 2), 4.65)
+
+    # 3-seed paired bootstrap 95% CIs (5,000 resamples, seed 0) + uniform 10 offline/parser 0/9 tasks + s43 sandbox error
+    s3 = np.mean([[by_arm[a][k]["resolved"] for k in all_ids] for a in s3_arms], axis=0)
+    for tag, ref_arm, exp_mean, exp_lo, exp_hi in [
+        ("3seed_vs_33", "orig_3_3", -2.53, -4.73, -0.33),
+        ("3seed_vs_22", "orig_2_2", 1.67, -0.54, 4.00),
+        ("3seed_vs_dist11", "distilled_1_1_35m", 8.27, 5.13, 11.27),
+    ]:
+        ref = np.array([by_arm[ref_arm][k]["resolved"] for k in all_ids], dtype=float)
+        arr = (s3 - ref) * 100.0
+        idx = np.random.default_rng(0).integers(0, len(all_ids), size=(5000, len(all_ids)))
+        boots = arr[idx].mean(axis=1)
+        v.eq(f"swe_csv:boot:{tag}:mean", round(float(arr.mean()), 2), exp_mean)
+        v.eq(f"swe_csv:boot:{tag}:lo", round(float(np.percentile(boots, 2.5)), 2), exp_lo)
+        v.eq(f"swe_csv:boot:{tag}:hi", round(float(np.percentile(boots, 97.5)), 2), exp_hi)
+
+    offline_10 = (
+        "psf__requests-1724", "psf__requests-1766", "psf__requests-1921", "psf__requests-2317",
+        "sphinx-doc__sphinx-7985", "sphinx-doc__sphinx-8269", "sphinx-doc__sphinx-8475", "sphinx-doc__sphinx-10435",
+        "matplotlib__matplotlib-20488", "astropy__astropy-7606",
+    )
+    for iid in offline_10:
+        v.eq(f"swe_csv:zero9:{iid}", sum(by_arm[a][iid]["resolved"] for a in all_arms), 0)
+    v.check_true(
+        "swe_csv:s43_sandbox_err",
+        by_arm["lb_4_1_stage2_s43"]["psf__requests-2317"]["status"] == "sandbox_error",
+        "Expected sandbox_error on lb_4_1_stage2_s43 psf__requests-2317",
+    )
+
+
 def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
     """Verify every numeric cell across SWE-bench Verified Tables (tab:swe_main, tab:swe_buckets_common, tab:swe_full, tab:swe_buckets_full, tab:swe_ablations)."""
     swe = _load_json(RES_DIR / "eval_swebench_verified.json")
+    verify_swebench_per_item_csvs(swe, v)
 
     arm_order = [
         "orig_4_4", "orig_3_3", "orig_2_2", "orig_1_1",
