@@ -191,7 +191,7 @@ cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' '!inklin
 
 ```bibtex
 @misc{hu2026loopbridge,
-  title  = {{LoopBridge}: Deep Prefill and Shallow Decoding for Looped Transformers},
+  title  = {{LoopBridge}: Deep Prefill, Shallow Decode for Efficient Looped Transformers},
   author = {Hu, Yang},
   year   = {2026},
   url    = {https://github.com/yanghu819/loopbridge}
