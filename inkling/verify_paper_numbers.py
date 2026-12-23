@@ -592,7 +592,7 @@ def verify_tables_26_27_28(tex: str, v: Verifier) -> None:
     v.eq("tab23_core_row_count", len(t23_core), len(core_keys))
     for row, ak in zip(t23_core, core_keys):
         a = bc2[ak]
-        if row[2] != "--":
+        if row[2] not in ("--", "on"):
             v.eq(f"tab23:{ak}:apc", _floats(row[2])[0], r_hu(a["apc_hit_rate_pct"], 1))
         v.eq(f"tab23:{ak}:acc", _floats(row[3])[0], round(a["avg2_judge_acc_pct"], 2))
         v.eq(f"tab23:{ak}:em", _floats(row[4])[0], round(a["avg2_em_pct"], 2))
@@ -601,6 +601,21 @@ def verify_tables_26_27_28(tex: str, v: Verifier) -> None:
         v.eq(f"tab23:{ak}:lat", _floats(row[7])[0], round(a["mean_llm_s"], 2))
         if row[8] != "--":
             v.eq(f"tab23:{ak}:spd", _floats(row[8])[0], round(bc_lat44 / a["mean_llm_s"], 2))
+    # Table 26 Panel (c): Expanded 3-4 seed audit rows (2,490 / 3,320 eps)
+    bc_tts = _load_json(RES_DIR / "eval_browsecomp_agent_tts.json")["arms"]
+    t23_c = [r for r in t23_rows if r[1] in ("2,490", "3,320")]
+    c_keys = [
+        "vl_orig_4_4_apc", "vl_orig_2_2_apc",
+        "vl_lb_4_3_kv_policy_iex", "vl_lb_4_2_kv_policy_iex", "vl_lb_4_1_v8_policy_iex",
+    ]
+    v.eq("tab23_panelc_row_count", len(t23_c), len(c_keys))
+    c_lat44 = bc_tts["vl_orig_4_4_apc"]["by_k"]["1"]["parallel_wall_s"]
+    for row, ak in zip(t23_c, c_keys):
+        k1 = bc_tts[ak]["by_k"]["1"]
+        v.eq(f"tab23_c:{ak}:eps", int(row[1].replace(",", "")), 830 * bc_tts[ak]["n_seeds"])
+        v.eq(f"tab23_c:{ak}:acc", _floats(row[3])[0], round(k1["symconf_pct"], 2))
+        v.eq(f"tab23_c:{ak}:lat", _floats(row[7])[0], round(k1["parallel_wall_s"], 2))
+        v.eq(f"tab23_c:{ak}:spd", _floats(row[8])[0], round(c_lat44 / k1["parallel_wall_s"], 2))
     bcv2_arms = _load_json(RES_DIR / "eval_browsecomp_plus_v2.json")["arms"]
     ext_specs = [
         ("vl_lb_5_3_kv_policy_iex", bcs["vl_lb_5_3_kv_policy_iex"], False),
@@ -611,7 +626,7 @@ def verify_tables_26_27_28(tex: str, v: Verifier) -> None:
     for row, (ak, a, is_v2) in zip(t23_ext, ext_specs):
         gs = a["graded_summary"] if is_v2 else a
         lat = a["summary"]["mean_llm_s"] if is_v2 else a["mean_llm_s"]
-        if row[2] != "--":
+        if row[2] not in ("--", "on"):
             v.eq(f"tab23_ext:{ak}:apc", _floats(row[2])[0], r_hu(a["apc_hit_rate_pct"], 1))
         v.eq(f"tab23_ext:{ak}:acc", _floats(row[3])[0], round(gs["judge_acc_pct"], 2))
         v.eq(f"tab23_ext:{ak}:em", _floats(row[4])[0], round(gs["exact_match_pct"], 2))
@@ -635,7 +650,7 @@ def verify_tables_26_27_28(tex: str, v: Verifier) -> None:
     v.eq("tab24_row_count", len(t24_data), len(t2_keys))
     for row, ak in zip(t24_data, t2_keys):
         a = t2[ak]
-        if row[1] != "--":
+        if row[1] not in ("--", "on"):
             v.eq(f"tab24:{ak}:apc", _floats(row[1])[0], round(a["apc_hit_rate_pct"], 1))
         v.eq(f"tab24:{ak}:avg4", _floats(row[2])[0], round(a["avg4_pass_all_pct"], 2))
         v.eq(f"tab24:{ak}:det", _floats(row[3])[0], round(a["avg4_pass_det_pct"], 2))
@@ -909,34 +924,42 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
     # 3b. BrowseComp-Plus 4-seed non-significance & provenance recipe checks (anti-blindspot guards)
     t26 = _extract_table_block(tex, "tab:browsecomp")
     bc_tts = _load_json(RES_DIR / "eval_browsecomp_agent_tts.json")["arms"]
-    v.check_true("tab26_4seed_lb42_ns", f"{bc_tts['vl_lb_4_2_kv_policy_iex']['by_k']['1']['symconf_pct']:.2f}\\%" in t26 and f"{bc_tts['vl_orig_2_2_apc']['by_k']['1']['symconf_pct']:.2f}\\%" in t26, "Missing 4-seed LB 4/2 vs 2/2 disclosure in Table 26")
-    v.check_true("tab26_4seed_lb43", f"{bc_tts['vl_lb_4_3_kv_policy_iex']['by_k']['1']['symconf_pct']:.2f}\\%" in t26, "Missing 4-seed LB 4/3 disclosure in Table 26")
+    v.check_true("tab26_4seed_lb42_ns", f"{bc_tts['vl_lb_4_2_kv_policy_iex']['by_k']['1']['symconf_pct']:.2f}" in t26 and f"{bc_tts['vl_orig_2_2_apc']['by_k']['1']['symconf_pct']:.2f}" in t26, "Missing 4-seed LB 4/2 vs 2/2 disclosure in Table 26")
+    v.check_true("tab26_4seed_lb43", f"{bc_tts['vl_lb_4_3_kv_policy_iex']['by_k']['1']['symconf_pct']:.2f}" in t26, "Missing 4-seed LB 4/3 disclosure in Table 26")
     prov_all = _load_json(RES_DIR / "provenance.json")["training_runs"]
     v.eq("prov_v8_vonly_43_jsd0", prov_all["vl_lb_4_3_v8_vonly_fkl"]["setup.json"]["system_config"]["jsd_beta"], 0.0)
     v.eq("prov_v7_vonly_42_32m", prov_all["vl_lb_4_2_v7_vonly_fkl"]["setup.json"]["planned_tokens"], 32000000)
 
-    # 3c. Ouro Table 4 (tab_main_pareto.tex) cell-for-cell check incl. Distilled 1/1 & 2/2 rows
+    # 3c. Ouro Table 4 (tab_main_pareto.tex) cell-for-cell check incl. LoopBridge 1/1 & Distilled 1/1, 2/2 rows
     tab4_tex = (REPO_ROOT / "paper" / "figs" / "tab_main_pareto.tex").read_text()
     tab4_rows = _parse_rows("\\begin{tabular}{l}\\toprule\n" + tab4_tex + "\n\\bottomrule\\end{tabular}")
-    ouro_mt = _load_json(REPO_ROOT / "ouro" / "results" / "paper_numbers.json")["main_table"]
+    ouro_pn = _load_json(REPO_ROOT / "ouro" / "results" / "paper_numbers.json")
+    ouro_mt = ouro_pn["main_table"]
+    ouro_ac = {r["bench"]: r for r in ouro_pn["aligned_cells"]}
     t4_cols = [
         ("Original", "1/1", "native 1/1"),
+        ("LoopBridge", "1/1", "aligned adapter 1/1"),
         ("Training-free", "4/1", "training-free 4/1"),
-        ("Distilled", "1/1", "LoRA-distilled 1/1"),
+        ("Distilled (r=16)", "1/1", "LoRA-distilled 1/1"),
         ("LoopBridge", "4/1", "aligned adapter 4/1"),
         ("Original", "2/2", "native 2/2"),
         ("Training-free", "4/2", "training-free 4/2"),
-        ("Distilled", "2/2", "LoRA-distilled 2/2"),
+        ("Distilled (r=16)", "2/2", "LoRA-distilled 2/2"),
         ("LoopBridge", "4/2", "aligned adapter 4/2"),
         ("Original", "4/4", "native 4/4"),
     ]
     v.eq("tab4_row_count", len(tab4_rows), len(t4_cols))
     for row, (m_lbl, mn, col_k) in zip(tab4_rows, t4_cols):
-        v.eq_str(f"tab4:{col_k}:label", row[0], m_lbl)
+        row_lbl = re.sub(r"\{\\scriptsize\s*([^}]*)\}", r"\1", row[0]).replace("{", "").replace("}", "")
+        row_lbl = re.sub(r"\s+", " ", row_lbl).strip()
+        v.eq_str(f"tab4:{col_k}:label", row_lbl, m_lbl)
         v.eq_str(f"tab4:{col_k}:mn", row[1], mn)
+        vals_b = []
         for bi, b_rec in enumerate(ouro_mt):
-            v.eq(f"tab4:{col_k}:{b_rec['bench']}", _floats(row[2 + bi])[0], r_hu(b_rec[col_k], 1))
-        exp_avg = sum(float(f"{b_rec[col_k]:.1f}") for b_rec in ouro_mt) / len(ouro_mt)
+            val = ouro_ac[b_rec["bench"]]["a11"] if col_k == "aligned adapter 1/1" else b_rec[col_k]
+            vals_b.append(val)
+            v.eq(f"tab4:{col_k}:{b_rec['bench']}", _floats(row[2 + bi])[0], r_hu(val, 1))
+        exp_avg = sum(float(f"{x:.1f}") for x in vals_b) / len(vals_b)
         v.eq(f"tab4:{col_k}:avg", _floats(row[2 + len(ouro_mt)])[0], round(exp_avg, 1))
 
     # 4. Multiturn Policy R (0.52x) & Policy I-exact 8-turn APC (83.74%)
@@ -1348,7 +1371,7 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
 
     # 1a. Main-Body Table 1 tab:swe_main (7 rows x 7 cols, 1-decimal summary)
     t_main_compact = _parse_rows(_extract_table_block(tex, "tab:swe_main"))
-    mc_rows = [r for r in t_main_compact if not r[0].startswith("Method")]
+    mc_rows = [r for r in t_main_compact if not r[0].startswith("Method") and r[0] != ""]
     v.eq("swe_main_compact_row_count", len(mc_rows), 7)
     for row, ak in zip(mc_rows, main_7_order):
         ef = swe["full500"]["arms"][ak]
@@ -1452,7 +1475,7 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
             v.eq(f"swe_bkt_c:{ak}:ge128k_sd", ge_nums[1], r_hu(eb["ge128k_sd"], 1))
         c_key = "lb_4_1_agent_v10_s42" if ak == "lb_4_1_agent_v10_3seed" else ak
         ec = c_arms[c_key]
-        v.eq(f"swe_c239_c:{ak}:gen_tok", float(row[3].replace(",", "").replace("$^\\dagger$", "").replace("^\\dagger", "").strip()), ec["gen_tok"])
+        v.eq(f"swe_c239_c:{ak}:gen_tok", _floats(row[3].replace(",", ""))[0], ec["gen_tok"])
         v.eq(f"swe_c239_c:{ak}:steps", _floats(row[4])[0], ec["steps"])
         v.eq(f"swe_c239_c:{ak}:tps", _floats(row[5])[0], ec["tps"])
         v.eq(f"swe_c239_c:{ak}:llm_s", _floats(row[6])[0], r_hu(ec["llm_s"], 1))

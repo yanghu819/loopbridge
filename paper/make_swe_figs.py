@@ -42,7 +42,7 @@ def make_pareto_causal(d: dict) -> None:
     ba = bkt["arms"]
     bn = bkt["n_by_bucket"]
 
-    fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(6.55, 2.72), gridspec_kw={"width_ratios": [1.18, 1.0]})
+    fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(6.55, 2.52), gridspec_kw={"width_ratios": [1.18, 1.0]})
 
     # --- Panel (a): Full 500 Pareto Frontier & Equal-Budget Causal Control ---
     o44 = arms["orig_4_4"]
@@ -82,52 +82,54 @@ def make_pareto_causal(d: dict) -> None:
         ecolor=fs.OURS_DARK, elinewidth=0.95, capsize=2.2, zorder=6,
     )
 
-    # Causal arrows: Orig 1/1 -> Distilled 1/1 (data only) and Distilled 1/1 -> LB 4/1 (bridge)
+    # Arrows: Orig 1/1 -> Distilled 1/1 (data only) and Distilled 1/1 -> LB 4/1 (bridge, curved clear of Stage-1)
     ax0.annotate("", xy=(d11["mean_llm_s"] + 3.2, d11["resolved_pct"] - 0.8),
                  xytext=(o11["mean_llm_s"] - 3.2, o11["resolved_pct"] + 0.8),
                  arrowprops=dict(arrowstyle="-|>", color=fs.DIST, ls="--", lw=1.1, mutation_scale=8.0), zorder=4)
-    ax0.annotate("", xy=(v10["mean_llm_s"] + 5.5, v10["resolved_pct"] - 0.8),
-                 xytext=(d11["mean_llm_s"] - 4.0, d11["resolved_pct"] + 1.0),
-                 arrowprops=dict(arrowstyle="-|>", color=fs.OURS_DARK, lw=1.55, mutation_scale=9.0), zorder=5)
+    ax0.annotate("", xy=(v10["mean_llm_s"] + 4.5, v10["resolved_pct"] - 1.2),
+                 xytext=(d11["mean_llm_s"] - 4.5, d11["resolved_pct"] + 0.3),
+                 arrowprops=dict(arrowstyle="-|>", color=fs.OURS_DARK, lw=1.55, mutation_scale=9.0,
+                                 connectionstyle="arc3,rad=-0.16"), zorder=5)
 
-    # Clean direct labels (no bordered callout boxes, >=6.5 pt)
-    ax0.text(91.0, 78.6,
+    # Clean direct labels (no bordered callout boxes, >=6.4 pt, opaque halos over lines)
+    ax0.text(90.0, 78.8,
              f"LB 4/1 (3-seed): {v10['resolved_pct']:.1f}±{v10['resolved_sd']:.1f}% ({v10['mean_llm_s']:.0f}s)\n"
              f"{v10['spd_vs_33']:.2f}× vs. 3/3 · {v10['spd_vs_44']:.2f}× vs. 4/4",
-             fontsize=6.5, color=fs.OURS_DARK, fontweight="bold", ha="left", va="bottom", linespacing=1.15,
-             bbox=fs.HALO_TIGHT)
-    ax0.annotate("", xy=(v10["mean_llm_s"], v10["resolved_pct"] + 1.1),
-                 xytext=(113.0, 78.5),
-                 arrowprops=dict(arrowstyle="-", color=fs.OURS_DARK, lw=0.6))
+             fontsize=6.4, color=fs.OURS_DARK, fontweight="bold", ha="left", va="bottom", linespacing=1.14,
+             bbox=fs.HALO_TIGHT, zorder=7)
+    ax0.annotate("", xy=(v10["mean_llm_s"], v10["resolved_pct"] + 1.15),
+                 xytext=(112.0, 78.6),
+                 arrowprops=dict(arrowstyle="-", color=fs.OURS_DARK, lw=0.6), zorder=6)
 
-    ax0.text(v8["mean_llm_s"] - 4.0, v8["resolved_pct"] - 0.6,
+    ax0.text(v8["mean_llm_s"] + 2.2, v8["resolved_pct"] - 1.2,
              f"Stage-1\n({v8['resolved_pct']:.1f}%)",
-             fontsize=6.2, color=fs.OURS_DARK, ha="right", va="top", linespacing=1.08, bbox=fs.HALO_TIGHT)
+             fontsize=6.0, color=fs.OURS_DARK, ha="left", va="top", linespacing=1.05, bbox=fs.HALO_TIGHT, zorder=7)
     ax0.text(o33["mean_llm_s"] + 1.5, o33["resolved_pct"] + 1.3,
              f"Orig 3/3: {o33['resolved_pct']:.1f}% ({o33['mean_llm_s']:.0f}s)",
-             fontsize=6.4, color=fs.INK, fontweight="bold", ha="left", va="bottom")
+             fontsize=6.4, color=fs.INK, fontweight="bold", ha="left", va="bottom", bbox=fs.HALO_TIGHT, zorder=7)
     ax0.text(o44["mean_llm_s"], o44["resolved_pct"] - 1.4,
              f"Orig 4/4\n{o44['resolved_pct']:.1f}%",
-             fontsize=6.2, color=fs.NAT, ha="center", va="top", linespacing=1.08)
+             fontsize=6.2, color=fs.NAT, ha="center", va="top", linespacing=1.08, bbox=fs.HALO_TIGHT, zorder=7)
     ax0.text(o22["mean_llm_s"] + 4.5, o22["resolved_pct"] - 0.1,
              f"Orig 2/2: {o22['resolved_pct']:.1f}%",
-             fontsize=6.2, color=fs.NAT, ha="left", va="center")
+             fontsize=6.2, color=fs.NAT, ha="left", va="center", bbox=fs.HALO_TIGHT, zorder=7)
     ax0.text(d11["mean_llm_s"] + 5.5, d11["resolved_pct"] + 0.3,
              f"Distilled 1/1 (35M)\n{d11['resolved_pct']:.1f}% ({d11['mean_llm_s']:.0f}s)",
-             fontsize=6.2, color=fs.DIST_DARK, fontweight="bold", ha="left", va="center", linespacing=1.08)
+             fontsize=6.2, color=fs.DIST_DARK, fontweight="bold", ha="left", va="center", linespacing=1.08,
+             bbox=fs.HALO_TIGHT, zorder=7)
     ax0.text(o11["mean_llm_s"] + 5.0, o11["resolved_pct"] + 0.2,
              f"Orig 1/1: {o11['resolved_pct']:.1f}% ({o11['mean_llm_s']:.0f}s)",
-             fontsize=6.1, color=fs.NAT, ha="left", va="center", linespacing=1.08)
+             fontsize=6.1, color=fs.NAT, ha="left", va="center", linespacing=1.08, bbox=fs.HALO_TIGHT, zorder=7)
 
-    # Place causal delta cleanly in open space beside the Distilled -> LB 4/1 arrow (clear of y-axis)
+    # Place delta cleanly in open space beside the curved Distilled -> LB 4/1 arrow
     assert float(v10["mcnemar_p_max_vs_dist11"]) < 1e-4, f"Unexpected McNemar p: {v10['mcnemar_p_max_vs_dist11']}"
-    ax0.text(124.0, 64.5,
+    ax0.text(122.0, 64.2,
              f"+{v10['delta_vs_dist11_pp']:.1f} pp* ($p < 10^{{-4}}$)\n{v10['spd_vs_dist11']:.2f}× faster",
-             fontsize=6.3, color=fs.OURS_DARK, fontweight="bold", ha="center", va="top", linespacing=1.12,
-             bbox=fs.HALO_TIGHT)
+             fontsize=6.2, color=fs.OURS_DARK, fontweight="bold", ha="center", va="top", linespacing=1.12,
+             bbox=fs.HALO_TIGHT, zorder=7)
 
-    ax0.set_title("(a) Full 500 Pareto Frontier & Causal Control", fontsize=8.0, fontweight="bold", color=fs.INK, pad=6)
-    ax0.set_xlabel("Mean LLM wall latency per task (s, ← faster)", fontsize=7.3, labelpad=3)
+    ax0.set_title("(a) Full 500 Resolution vs. Model Time", fontsize=8.0, fontweight="bold", color=fs.INK, pad=5.5)
+    ax0.set_xlabel("Mean model seconds per attempt (s, ← faster)", fontsize=7.2, labelpad=2.8)
     ax0.set_ylabel("SWE-bench Verified resolved (%)", fontsize=7.3, labelpad=2.5)
     ax0.set_xlim(78, 278)
     ax0.set_ylim(55.0, 84.5)
@@ -160,36 +162,36 @@ def make_pareto_causal(d: dict) -> None:
     lb3 = ba["lb_4_1_agent_v10_3seed"]
     ys_lb = [lb3[k] for k in keys]
     sd_lb = [lb3[f"{k}_sd"] for k in keys]
-    ax1.errorbar(xs, ys_lb, yerr=sd_lb, color=fs.OURS, lw=2.0, marker="*", ms=8.0,
-                 mfc=fs.OURS, mec=fs.OURS_DARK, mew=0.6, ecolor=fs.OURS_DARK, elinewidth=0.9, capsize=2.0,
+    ax1.errorbar(xs, ys_lb, yerr=sd_lb, color=fs.OURS, lw=1.95, marker="*", ms=6.8,
+                 mfc=fs.OURS, mec=fs.OURS_DARK, mew=0.55, ecolor=fs.OURS_DARK, elinewidth=0.9, capsize=2.0,
                  label="LB 4/1 (3-seed)", zorder=5)
 
-    # Clean >=128K gap annotation (no peach border)
+    # Clean >=128K gap annotation shifted strictly clear of x=3.0 SD whisker
     y_dist_128 = ba["distilled_1_1_35m"]["ge128k"]
     y_orig11_128 = ba["orig_1_1"]["ge128k"]
     y_lb_128 = lb3["ge128k"]
-    ax1.annotate("", xy=(3.08, y_lb_128 - 1.2), xytext=(3.08, y_dist_128 + 1.2),
+    ax1.annotate("", xy=(3.18, y_lb_128 - 1.0), xytext=(3.18, y_dist_128 + 1.0),
                  arrowprops=dict(arrowstyle="<->", color=fs.OURS_DARK, lw=1.1, mutation_scale=7.5), zorder=6)
-    ax1.text(3.15, 0.5 * (y_lb_128 + y_dist_128),
+    ax1.text(3.25, 0.5 * (y_lb_128 + y_dist_128),
              f"+{y_lb_128 - y_dist_128:.1f} pp",
              fontsize=6.4, color=fs.OURS_DARK, fontweight="bold", ha="left", va="center",
-             bbox=fs.HALO_TIGHT)
+             bbox=fs.HALO_TIGHT, zorder=7)
 
-    ax1.set_title("(b) Accuracy by Exogenous Context", fontsize=8.0, fontweight="bold", color=fs.INK, pad=6)
-    ax1.set_xlabel("Exogenous max prompt length (Orig 4/4)", fontsize=7.1, labelpad=3)
+    ax1.set_title("(b) Resolution by Reference Prompt Length", fontsize=8.0, fontweight="bold", color=fs.INK, pad=5.5)
+    ax1.set_xlabel("Max prompt length under Original 4/4", fontsize=7.1, labelpad=2.8)
     ax1.set_ylabel("Resolved (%)", fontsize=7.3, labelpad=2.5)
     ax1.set_xticks(xs)
     ax1.set_xticklabels(xlabels, fontsize=6.5)
-    ax1.set_xlim(-0.22, 3.78)
+    ax1.set_xlim(-0.22, 3.96)
     ax1.set_ylim(28, 100)
     ax1.set_yticks([30, 50, 70, 90])
     fs.style_axes(ax1)
     ax1.tick_params(axis="y", labelsize=6.8)
-    ax1.legend(loc="lower left", ncol=2, fontsize=6.1, frameon=True, facecolor="white",
-               edgecolor="none", framealpha=0.94, handlelength=1.45, columnspacing=1.25,
-               handletextpad=0.35, markerscale=0.72)
+    ax1.legend(loc="lower left", ncol=2, fontsize=6.0, frameon=True, facecolor="white",
+               edgecolor="none", framealpha=0.94, handlelength=1.40, columnspacing=1.05,
+               handletextpad=0.32, markerscale=0.72)
 
-    fig.subplots_adjust(left=0.075, right=0.99, top=0.89, bottom=0.19, wspace=0.24)
+    fig.subplots_adjust(left=0.075, right=0.99, top=0.88, bottom=0.20, wspace=0.24)
     _save(fig, "fig_swe_pareto_causal")
 
 
@@ -197,7 +199,7 @@ def make_mechanism_decomp(d: dict) -> None:
     arms = d["full500"]["arms"]
     c239 = d["common_239"]["arms"]
 
-    fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(6.55, 2.68), gridspec_kw={"width_ratios": [1.14, 1.0]})
+    fig, (ax0, ax1) = plt.subplots(1, 2, figsize=(6.55, 2.46), gridspec_kw={"width_ratios": [1.14, 1.0]})
 
     # --- Panel (a): Token-Inflation Tax (Tokens vs. Effective Throughput + Iso-Latency Rays) ---
     o44 = arms["orig_4_4"]
@@ -210,10 +212,10 @@ def make_mechanism_decomp(d: dict) -> None:
 
     x_grid = np.linspace(24.0, 56.5, 160)
     ray_specs = [
-        (round(v10["mean_llm_s"]), 27.0, 245),
-        (round(o22["mean_llm_s"]), 36.2, 238),
-        (round(o33["mean_llm_s"]), 44.5, 224),
-        (round(o44["mean_llm_s"]), 53.5, 208),
+        (round(v10["mean_llm_s"]), 26.8, 244),
+        (round(o22["mean_llm_s"]), 32.5, 214),
+        (round(o33["mean_llm_s"]), 43.8, 221),
+        (round(o44["mean_llm_s"]), 53.0, 206),
     ]
     for lat, lx, ly in ray_specs:
         y_ray = x_grid * 1000.0 / lat
@@ -249,7 +251,7 @@ def make_mechanism_decomp(d: dict) -> None:
     pct_cut = (1.0 - v10["mean_gen_tok_k"] / d11["mean_gen_tok_k"]) * 100.0
     halo_solid = dict(facecolor="white", edgecolor="none", alpha=0.96, pad=0.20)
     ax0.text(40.5, 319.0,
-             f"1-pass decode (~{mean_1p_tps:.0f} tok/s): −{pct_cut:.0f}% generated tokens vs. Distilled 1/1",
+             f"1-pass (~{mean_1p_tps:.0f} tok/s): −{pct_cut:.0f}% tokens vs. Distilled 1/1",
              fontsize=6.2, color=fs.OURS_DARK, fontweight="bold", ha="center", va="center",
              bbox=halo_solid, zorder=7)
 
@@ -296,8 +298,8 @@ def make_mechanism_decomp(d: dict) -> None:
         if sd > 0:
             ax1.errorbar([val], [i], xerr=[[sd], [sd]], fmt="none", ecolor=fs.OURS_DARK, elinewidth=1.0, capsize=2.2, zorder=5)
             delta_str = f"{v10['delta_cost_vs_44_pct']:.1f}%".replace("-", "−")
-            txt = f"{val:.1f}s ({delta_str})"
-            ax1.text(val + sd + 9.0, i, txt, fontsize=6.5, color=fs.OURS_DARK, fontweight="bold", va="center", ha="left")
+            txt = f"{val:.1f}s ({delta_str} vs. 4/4)"
+            ax1.text(val + sd + 8.0, i, txt, fontsize=6.2, color=fs.OURS_DARK, fontweight="bold", va="center", ha="left")
         else:
             tcol = fs.DIST_DARK if "Distilled" in lab else (fs.OURS_DARK if "LB" in lab else fs.NAT)
             ax1.text(val + 6.0, i, f"{val:.1f}s", fontsize=6.4, color=tcol,
@@ -305,14 +307,14 @@ def make_mechanism_decomp(d: dict) -> None:
 
     ax1.set_yticks(ys)
     ax1.set_yticklabels([b[0] for b in bar_spec], fontsize=6.8)
-    ax1.set_title("(b) Cost per Solved Issue (Full 500)", fontsize=8.0, fontweight="bold", color=fs.INK, pad=6)
-    ax1.set_xlabel("Expected LLM GPU-s per solved (← lower)", fontsize=7.1, labelpad=3)
-    ax1.set_xlim(0, 435)
+    ax1.set_title("(b) Model Time per Resolution (Full 500)", fontsize=8.0, fontweight="bold", color=fs.INK, pad=5.5)
+    ax1.set_xlabel("Expected model seconds per resolution (← lower)", fontsize=7.0, labelpad=2.8)
+    ax1.set_xlim(0, 485)
     ax1.set_xticks([0, 100, 200, 300, 400])
     fs.style_axes(ax1, grid_axis="x")
     ax1.tick_params(axis="x", labelsize=6.8)
 
-    fig.subplots_adjust(left=0.075, right=0.99, top=0.89, bottom=0.19, wspace=0.31)
+    fig.subplots_adjust(left=0.075, right=0.99, top=0.88, bottom=0.20, wspace=0.31)
     _save(fig, "fig_swe_mechanism_decomp")
 
 

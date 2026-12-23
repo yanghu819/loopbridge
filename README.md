@@ -23,7 +23,7 @@
 Looped Transformers reuse a shared block for *n* loops per token, even though at batch 1 on Ouro-2.6B parallel prompt prefill averages **<3%** of reasoning wall time (4.7% on GSM8K alone) while sequential decode takes **>97%**. **LoopBridge** decouples prefill depth (*m*) from decode depth (*n* < *m*) via a linear prompt KV bridge folded once after prefill at zero bridge FLOPs per decode token, paired with merged decode LoRA only when decode depth is out of distribution or long single-turn rollouts use uncapped sampling, and **Dual-View Shadow APC** (`Policy I-exact`) for multi-turn vLLM prefix caching.
 
 **Artifact status — open vs. pending:**
-- **Directly verifiable today:** Full training, evaluation, and vLLM serving code ([`ouro/`](ouro/), [`inkling/`](inkling/), [`inkling/swebench/`](inkling/swebench/) including the custom minimal bash-only SWE runner, `ZGCM-1.5-Data` prefix/teacher rollout scripts, chunked-JSD trainer, and Dual-Graph wrapper), per-item scores and timing logs for **Ouro, Lev, 26.4B single-turn, BrowseComp-Plus, τ²-bench, and SWE-bench Verified** (4,500 per-item rows across all 9 Full-500 runs, `dev50_ids.json`, `holm16_mcnemar.csv`, and verbatim `swebench==4.1.0` grader/error logs in [`inkling/results/swebench/`](inkling/results/swebench/)), the exact LongBench v2 196/503 full-text 13-word overlap ID audit ([`inkling/results/longbench_v2_overlap_audit.json`](inkling/results/longbench_v2_overlap_audit.json)), the automated verifier (`inkling/verify_paper_numbers.py --with-ouro`, recomputing 2,324 assertions + Ouro statistics from per-item files), and **24 checkpoints + 9 datasets** (SHA256-verified) on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
+- **Directly verifiable today:** Full training, evaluation, and vLLM serving code ([`ouro/`](ouro/), [`inkling/`](inkling/), [`inkling/swebench/`](inkling/swebench/) including the custom minimal bash-only SWE runner, `ZGCM-1.5-Data` prefix/teacher rollout scripts, chunked-JSD trainer, and Dual-Graph wrapper), per-item scores and timing logs for **Ouro, Lev, 26.4B single-turn, BrowseComp-Plus, τ²-bench, and SWE-bench Verified** (4,500 per-item rows across all 9 Full-500 runs, `dev50_ids.json`, `holm16_mcnemar.csv`, and verbatim `swebench==4.1.0` grader/error logs in [`inkling/results/swebench/`](inkling/results/swebench/)), the exact LongBench v2 196/503 full-text 13-word overlap ID audit ([`inkling/results/longbench_v2_overlap_audit.json`](inkling/results/longbench_v2_overlap_audit.json)), the automated verifier (`inkling/verify_paper_numbers.py --with-ouro`, recomputing 2,359 assertions + Ouro statistics from per-item files), and **24 checkpoints + 9 datasets** (SHA256-verified) on [Hugging Face](https://huggingface.co/yanghu819/LoopBridge) and [ModelScope](https://modelscope.cn/models/torushy/LoopBridge).
 - **Pending release approval / cluster export:** The 2 Stage-2 SWE checkpoints (`lb_4_1_agent_v10/checkpoint-11m.pt` [732.8 MB], `distilled_1_1_35m/stage2/checkpoint-11m.pt`), raw tokenized `mix_agentic_v10_onpolicy.jsonl` (reconstructible from MIT-licensed `zgcagi/ZGCM-1.5-Data` via `inkling/swebench/`), the 9-arm patch tarball (`~3 MB` compressed), per-turn cumulative `input_tokens` & Dev-50 per-item rows, and trained Lev adapter checkpoints (in private cold archive). See [`REPRODUCE.md`](REPRODUCE.md).
 
 <p align="center">
@@ -152,7 +152,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
 # 1. Clone (full repo with per-item scores & logs; or sparse code-only clone ~8.5 MB below)
 git clone https://github.com/yanghu819/loopbridge && cd loopbridge
 
-# 2. Verify 2,324 assertions across Ouro/Lev/Inkling/LBv2-clean/SWE-bench per-item CSVs & provenance hashes on CPU (~30s -> 0 discrepancies)
+# 2. Verify 2,359 assertions across Ouro/Lev/Inkling/LBv2-clean/SWE-bench per-item CSVs & provenance hashes on CPU (~30s -> 0 discrepancies)
 uv run --with numpy --with math-verify python inkling/verify_paper_numbers.py --with-ouro
 
 # 3. Download the 24 live SHA256-verified checkpoints & 9 datasets (Hugging Face or ModelScope)
@@ -191,7 +191,7 @@ cd loopbridge && git sparse-checkout set --no-cone '/*' '!ouro/results' '!inklin
 
 ```bibtex
 @misc{hu2026loopbridge,
-  title  = {{LoopBridge}: Deep Prefill, Shallow Decode for Efficient Looped Transformers},
+  title  = {{LoopBridge}: Deep Prefill and Shallow Decoding for Looped Transformers},
   author = {Hu, Yang},
   year   = {2026},
   url    = {https://github.com/yanghu819/loopbridge}
