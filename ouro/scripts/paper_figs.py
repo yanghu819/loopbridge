@@ -391,159 +391,290 @@ def fig_tps_teaser():
     save(fig, "fig_tps_teaser")
 
 
+def fig_motivation():
+    """Figure 1 (Introduction P2): Motivation chart deriving the Deep Prefill, Shallow Decode (4/2) hypothesis from
+    measured symmetric baselines on the same 800 batch-1 Ouro-2.6B requests (ouro/results/e2e: native4st, native2st,
+    native1st; GSM8K, MATH-500 0-shot, BBH, MMLU-Pro, 200 each; 2-pass mean times, identical greedy outputs)."""
+    from matplotlib.patches import FancyBboxPatch
+    from matplotlib.gridspec import GridSpec
+
+    # Exact joint means verified directly from ouro/results/e2e (re-checked in inkling/verify_paper_numbers.py)
+    pts = {
+        "4/4": (40.013376, 69.125, 0.293508, 39.719869),
+        "2/2": (20.361356, 57.125, 0.162442, 20.198915),
+        "1/1": (10.583448, 27.750, 0.098326, 10.485122),
+    }
+    dtot = pts["4/4"][0] - pts["2/2"][0]   # 19.652020 s
+    dpf = pts["4/4"][2] - pts["2/2"][2]    # 0.131066 s (0.667%)
+    ddc = pts["4/4"][3] - pts["2/2"][3]    # 19.520954 s (99.333%)
+    dacc = pts["4/4"][1] - pts["2/2"][1]   # 12.000 pp
+
+    # Distinct phase colors (used ONLY in panels b & c; panel a uses charcoal/grey for configs)
+    PF_COL, PF_BG = "#1D6FA5", "#E4F1FA"
+    DC_COL, DC_BG = "#D95F2B", "#FCEAE2"
+    MUTED_BG, MUTED_EC = "#EEF2F6", "#C8D0DA"
+
+    fig = plt.figure(figsize=(6.75, 2.75))
+    gs = GridSpec(2, 2, figure=fig, width_ratios=[1.08, 1.06], height_ratios=[0.92, 1.18],
+                  wspace=0.25, hspace=0.46)
+    ax_a = fig.add_subplot(gs[:, 0])
+    ax_b = fig.add_subplot(gs[0, 1])
+    ax_c = fig.add_subplot(gs[1, 1])
+
+    # =========================================================================
+    # PANEL (a): Symmetric-depth accuracy vs. latency trade-off (Original n/n)
+    # =========================================================================
+    x4, y4 = pts["4/4"][0], pts["4/4"][1]
+    x2, y2 = pts["2/2"][0], pts["2/2"][1]
+    x1, y1 = pts["1/1"][0], pts["1/1"][1]
+
+    # Reference connector 2/2 -> 1/1 (direction only, no fitted curve)
+    ax_a.plot([x2, x1], [y2, y1], color="#B5BEC8", ls="--", lw=1.05, zorder=2)
+
+    # Orthogonal delta guides for 4/4 -> 2/2 so horizontal (-19.65 s) & vertical (-12.0 pp) jump out
+    ax_a.plot([x4, x2], [y4, y4], color="#7B8794", ls=":", lw=0.95, zorder=2)
+    ax_a.plot([x2, x2], [y4, y2], color="#7B8794", ls=":", lw=0.95, zorder=2)
+    ax_a.annotate("", xy=(x2 + 0.9, y2 + 0.55), xytext=(x4 - 0.9, y4 - 0.55),
+                  arrowprops=dict(arrowstyle="-|>", color=INK, lw=1.45, mutation_scale=10.0), zorder=4)
+
+    # Points: dark charcoal for primary pair (4/4, 2/2); light grey for reference (1/1)
+    ax_a.scatter([x4, x2], [y4, y2], s=42, color=INK, edgecolors="white", linewidths=0.8, zorder=5)
+    ax_a.scatter([x1], [y1], s=34, color="#9AA5B1", edgecolors="white", linewidths=0.7, zorder=4)
+
+    # Labels right beside each point (zero overlap with lines or arrows)
+    ax_a.annotate("Original 4/4\n(40.0 s, 69.1%)", (x4, y4), xytext=(4, -14), textcoords="offset points",
+                  ha="center", va="top", fontsize=6.7, color=INK, fontweight="bold", linespacing=1.12,
+                  bbox=fs.HALO_TIGHT, zorder=6)
+    ax_a.annotate("Original 2/2\n(20.4 s, 57.1%)", (x2, y2), xytext=(11, -9), textcoords="offset points",
+                  ha="left", va="top", fontsize=6.7, color=INK, fontweight="bold", linespacing=1.12,
+                  bbox=fs.HALO_TIGHT, zorder=6)
+    ax_a.annotate("Original 1/1\n(10.6 s, 27.8%)", (x1, y1), xytext=(9, 0), textcoords="offset points",
+                  ha="left", va="center", fontsize=6.4, color=fs.MUTED, linespacing=1.12,
+                  bbox=fs.HALO_TIGHT, zorder=5)
+
+    # Delta callouts on orthogonal legs
+    ax_a.text((x4 + x2) / 2, y4 + 1.6, f"−{dtot:.2f} s / req", ha="center", va="bottom",
+              fontsize=6.9, color=INK, fontweight="bold", bbox=fs.HALO_TIGHT, zorder=6)
+    ax_a.text(x2 - 1.1, (y4 + y2) / 2 + 0.3, f"−{dacc:.1f} pp", ha="right", va="center",
+              fontsize=6.9, color=INK, fontweight="bold", bbox=fs.HALO_TIGHT, zorder=6)
+
+    ax_a.set_xlim(4.0, 46.5)
+    ax_a.set_ylim(21.0, 79.0)
+    ax_a.set_xticks([10, 20, 30, 40])
+    ax_a.set_yticks([25, 40, 55, 70])
+    ax_a.set_xlabel("Mean end-to-end time (s / request)", fontsize=7.4)
+    ax_a.set_ylabel("Accuracy on 800 requests (%)", fontsize=7.4)
+    ax_a.set_title("(a) Symmetric-depth trade-off (Original $n/n$)", fontsize=7.8, fontweight="bold", pad=6)
+    ax_a.grid(True, color="#E6EAF0", lw=0.6, zorder=0)
+    ax_a.spines["top"].set_visible(False); ax_a.spines["right"].set_visible(False)
+
+    # =========================================================================
+    # PANEL (b): Decomposing the exact 19.65 s time savings (4/4 -> 2/2)
+    # =========================================================================
+    bar_h = 0.44
+    ax_b.barh([0], [dpf], left=0.0, height=bar_h, color=PF_COL, edgecolor=PF_COL, linewidth=0.5, zorder=4)
+    ax_b.barh([0], [ddc], left=dpf, height=bar_h, color=DC_COL, edgecolor="none", zorder=3)
+    ax_b.barh([0], [dtot], left=0.0, height=bar_h, facecolor="none", edgecolor=INK, linewidth=0.6, zorder=5)
+
+    ax_b.text(dpf + ddc / 2, 0.0, f"Decode: {ddc:.2f} s ({ddc / dtot * 100:.1f}%)",
+              ha="center", va="center", fontsize=7.0, color="white", fontweight="bold", zorder=6)
+    ax_b.annotate(f"Prefill: {dpf:.2f} s ({dpf / dtot * 100:.1f}%)",
+                  xy=(dpf * 0.5, bar_h / 2 + 0.02), xytext=(4.8, 0.52),
+                  ha="left", va="center", fontsize=6.7, color=PF_COL, fontweight="bold",
+                  arrowprops=dict(arrowstyle="-|>", color=PF_COL, lw=0.95, mutation_scale=7.5,
+                                  connectionstyle="arc3,rad=0.14"),
+                  zorder=6)
+
+    ax_b.text(0.0, -0.44, "Time savings split cleanly; −12.0 pp accuracy loss not yet attributed.",
+              ha="left", va="top", fontsize=5.95, color=fs.MUTED, style="italic")
+
+    ax_b.set_xlim(-0.4, 21.0)
+    ax_b.set_ylim(-0.75, 0.78)
+    ax_b.set_yticks([])
+    ax_b.set_xticks([0, 5, 10, 15, 19.65])
+    ax_b.set_xticklabels(["0", "5", "10", "15", "19.65 s"], fontsize=6.6)
+    ax_b.set_title("(b) Decomposition of 19.65 s saved (4/4 → 2/2)", fontsize=7.8, fontweight="bold", pad=5)
+    ax_b.spines["top"].set_visible(False); ax_b.spines["right"].set_visible(False); ax_b.spines["left"].set_visible(False)
+    ax_b.grid(axis="x", color="#E6EAF0", lw=0.6, zorder=0)
+
+    # =========================================================================
+    # PANEL (c): Hypothesis to test — Deep Prefill, Shallow Decode (4/2)
+    # =========================================================================
+    ax_c.set_xlim(0, 100); ax_c.set_ylim(0, 52); ax_c.axis("off")
+    ax_c.set_title("(c) Strategy to test: Deep Prefill, Shallow Decode", fontsize=7.8, fontweight="bold", pad=3)
+
+    def pill(cx, cy, w, h, text, fc, ec, tc, lw=0.9, ls="-"):
+        ax_c.add_patch(FancyBboxPatch((cx - w / 2, cy - h / 2), w, h,
+                                      boxstyle="round,pad=0.12,rounding_size=1.4",
+                                      fc=fc, ec=ec, lw=lw, ls=ls, zorder=4))
+        ax_c.text(cx, cy, text, ha="center", va="center", fontsize=7.2, color=tc, fontweight="bold", zorder=5)
+
+    x_lbl, x_pf, x_dc = 17.5, 50.0, 81.5
+    pw, ph = 18.0, 8.2
+
+    ax_c.text(x_lbl, 48.2, "Config", ha="center", va="center", fontsize=6.5, color=fs.MUTED, fontweight="bold")
+    ax_c.text(x_pf, 48.2, "Prefill ($m$)", ha="center", va="center", fontsize=6.5, color=PF_COL, fontweight="bold")
+    ax_c.text(x_dc, 48.2, "Decode / tok ($n$)", ha="center", va="center", fontsize=6.5, color=DC_COL, fontweight="bold")
+
+    y_r1 = 38.2
+    ax_c.text(x_lbl, y_r1, "Original 4/4", ha="center", va="center", fontsize=6.8, color=INK, fontweight="bold")
+    pill(x_pf, y_r1, pw, ph, "4", PF_COL, PF_COL, "white")
+    pill(x_dc, y_r1, pw, ph, "4", MUTED_BG, MUTED_EC, fs.MUTED, lw=0.7)
+
+    y_r2 = 24.8
+    ax_c.text(x_lbl, y_r2, "Original 2/2", ha="center", va="center", fontsize=6.8, color=INK, fontweight="bold")
+    pill(x_pf, y_r2, pw, ph, "2", MUTED_BG, MUTED_EC, fs.MUTED, lw=0.7)
+    pill(x_dc, y_r2, pw, ph, "2", DC_COL, DC_COL, "white")
+
+    y_r3 = 8.0
+    ax_c.add_patch(FancyBboxPatch((1.5, y_r3 - 5.6), 96.5, 11.2,
+                                  boxstyle="round,pad=0.15,rounding_size=1.8",
+                                  fc="#F8FAFC", ec=INK, lw=0.95, ls="--", zorder=2))
+    ax_c.text(x_lbl, y_r3 + 1.8, "4/2", ha="center", va="center", fontsize=7.3, color=INK, fontweight="bold", zorder=4)
+    ax_c.text(x_lbl, y_r3 - 2.4, "(hypothesis)", ha="center", va="center", fontsize=5.8, color=fs.MUTED, style="italic", zorder=4)
+    pill(x_pf, y_r3, pw, ph, "4", PF_BG, PF_COL, PF_COL, lw=1.15, ls="--")
+    pill(x_dc, y_r3, pw, ph, "2", DC_BG, DC_COL, DC_COL, lw=1.15, ls="--")
+
+    x_elbow = x_pf - pw / 2 - 4.2
+    ax_c.plot([x_pf - pw / 2 - 0.3, x_elbow, x_elbow], [y_r1, y_r1, y_r3], color=PF_COL, lw=1.15, zorder=5)
+    ax_c.annotate("", xy=(x_pf - pw / 2 - 0.5, y_r3), xytext=(x_elbow, y_r3),
+                  arrowprops=dict(arrowstyle="-|>", color=PF_COL, lw=1.15, mutation_scale=7.5), zorder=5)
+    ax_c.annotate("", xy=(x_dc, y_r3 + ph / 2 + 0.6), xytext=(x_dc, y_r2 - ph / 2 - 0.4),
+                  arrowprops=dict(arrowstyle="-|>", color=DC_COL, lw=1.2, mutation_scale=8.0), zorder=5)
+
+    save(fig, "fig_motivation")
+
+
 def fig0():
-    """Figure 2 (Boss-aligned 3-panel architecture & runtime figure at exact 1.0\\textwidth):
-      (a) Zoomed 0-3% prefill time share bars on Ouro-2.6B (batch 1, n=1: 1.6%, 2.0%, 2.3%);
-      (b) Base cache pairing on a 4/2 example showing BOTH Tail (P3->D1, P4->D2) and
-          Anchored (P1->D1, P4->D2) with sequential loop arrows P1->P2->P3->P4 and D1->D2;
-      (c) One-time residual Eq. (1) update folded once after prefill (0% bridge FLOPs/tok)
-          and reused across every decode token y_t."""
+    """Figure 2 (Section 3 Method): Streamlined 2-panel technical diagram on the 4/2 example:
+      (a) Base cache pairing — Tail (Ouro: D1<-P3, D2<-P4) vs. Anchored (Inkling-2: D1<-P1, D2<-P4), showing both
+          base cache selection (solid) and cross-pass residual eligibility (dashed);
+      (b) One-time post-prefill KV mapping (Eq. 1) & per-token reuse across decode passes with explicit phase boundary
+          and optional statically merged decode LoRA."""
     from matplotlib.patches import Circle, FancyBboxPatch
 
-    def _stats(cond):
-        rs = [r for t in TIMED if (r := _time(t, cond)) is not None]
-        if not rs:
-            return (0.0, 0.0, 0.0)
-        return (
-            float(np.mean([r["prefill_share"] for r in rs])),
-            float(max(r["prefill_share"] for r in rs)),
-            float(np.mean([r["prefill_s"] for r in rs])),
-        )
-
-    m1_mean, _, m1_s = _stats("native1st")
-    m3_mean, _, m3_s = _stats("a3x1pm")
-    m4_mean, _, m4_s = _stats("a4x1pm")
-
-    fig, ax = plt.subplots(figsize=(6.55, 2.72))
+    fig, ax = plt.subplots(figsize=(6.55, 2.58))
     ax.set_xlim(0, 156)
-    ax.set_ylim(0, 64.5)
+    ax.set_ylim(0, 64)
     ax.axis("off")
 
-    def rbox(x, y, w, h, text, fc="white", ec="#C4CBD4", lw=0.85, size=6.8, color=INK, weight="normal", zo=3):
-        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.15,rounding_size=1.0", fc=fc, ec=ec, lw=lw, zorder=zo))
+    def rbox(x, y, w, h, text, fc="white", ec="#C4CBD4", lw=0.85, ls="-", size=6.8, color=INK, weight="normal", zo=3):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.15,rounding_size=1.0",
+                                    fc=fc, ec=ec, lw=lw, ls=ls, zorder=zo))
         ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=size, color=color,
                 fontweight=weight, linespacing=1.15, zorder=zo + 1)
 
-    def arrow(x0, y0, x1, y1, c=NAT, lw=1.0, ls="-", rad=0.0, ms=8.0):
+    def arrow(x0, y0, x1, y1, c=NAT, lw=1.0, ls="-", rad=0.0, ms=8.0, zo=5):
         kw = dict(arrowstyle="-|>", lw=lw, ls=ls, color=c, mutation_scale=ms, shrinkA=1, shrinkB=1)
         if rad != 0.0:
             kw["connectionstyle"] = f"arc3,rad={rad}"
-        ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=kw, zorder=5)
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=kw, zorder=zo)
 
-    # Vertical panel separators
-    ax.plot([45.0, 45.0], [2.0, 62.5], color="#D8DEE6", lw=0.8)
-    ax.plot([105.5, 105.5], [2.0, 62.5], color="#D8DEE6", lw=0.8)
+    ax.plot([76.5, 76.5], [2.0, 62.5], color="#D8DEE6", lw=0.85)
 
     # =========================================================================
-    # PANEL (a): Prefill time share (0..3% zoomed bar chart, Ouro-2.6B b=1 n=1)
+    # PANEL (a): Base cache pairing (4/2 example: Tail vs. Anchored)
     # =========================================================================
-    ax.text(1.2, 61.5, "(a) Prefill time share", ha="left", va="center", fontsize=7.9, color=INK, fontweight="bold")
-    ax.text(1.2, 56.2, "Ouro-2.6B · batch 1 · n = 1", ha="left", va="center", fontsize=6.6, color=fs.MUTED)
+    ax.text(1.5, 61.2, "(a) Base cache pairing (4/2 example)", ha="left", va="center",
+            fontsize=8.0, color=INK, fontweight="bold")
+    ax.text(1.5, 56.0, "Tail (Ouro) vs. Anchored (Inkling-2)", ha="left", va="center",
+            fontsize=6.6, color=fs.MUTED)
 
-    base_y, max_h = 15.5, 31.0  # y=15.5 is 0%, y=46.5 is 3%
-    for pct_tick in (0, 1, 2, 3):
-        yt = base_y + (pct_tick / 3.0) * max_h
-        ax.plot([8.2, 42.2], [yt, yt], color="#E4E8EE" if pct_tick > 0 else "#4A5568", lw=0.7 if pct_tick > 0 else 0.9, zorder=1)
-        ax.text(7.2, yt, f"{pct_tick}%", ha="right", va="center", fontsize=6.5, color=NAT)
+    ax.text(18.5, 50.6, "Tail", ha="center", va="center", fontsize=7.2, color=INK, fontweight="bold")
+    ax.text(56.5, 50.6, "Anchored", ha="center", va="center", fontsize=7.2, color=INK, fontweight="bold")
+    ax.plot([37.5, 37.5], [12.0, 52.0], color="#E4E8EE", lw=0.8)
 
-    bars_a = [
-        (13.2, m1_mean, f"{m1_mean:.1f}%", "1/1", "#2B3A4A", m1_s),
-        (24.4, m3_mean, f"{m3_mean:.1f}%", "3/1", OURS_LIGHT, m3_s),
-        (35.6, m4_mean, f"{m4_mean:.1f}%", "4/1", OURS, m4_s),
-    ]
-    bw_a = 7.2
-    for cx, val, plab, xlab, fc, secs in bars_a:
-        bh = (val / 3.0) * max_h
-        ax.add_patch(FancyBboxPatch((cx - bw_a / 2, base_y + 0.1), bw_a, bh,
-                                    boxstyle="round,pad=0.0,rounding_size=0.6", fc=fc, ec="none", zorder=3))
-        ax.text(cx, base_y + bh + 1.8, plab, ha="center", va="bottom", fontsize=7.0,
-                color=INK if xlab == "1/1" else OURS_DARK, fontweight="bold", zorder=4)
-        ax.text(cx, base_y - 3.6, xlab, ha="center", va="center", fontsize=7.0,
-                color=INK if xlab == "1/1" else OURS_DARK, fontweight="bold")
-        ax.text(cx, base_y - 7.5, f"({secs:.2f}s)", ha="center", va="center", fontsize=6.0, color=fs.MUTED)
+    py_slots = [14.0, 23.0, 32.0, 41.0]
+    pw_b, ph_b = 10.2, 5.6
+    dw_b, dh_b = 10.4, 6.2
+    dy_slots = [20.6, 36.2]
 
-    ax.text(13.2, 3.2, "Orig.", ha="center", va="center", fontsize=6.3, color=NAT)
-    ax.plot([20.6, 39.4], [5.4, 5.4], color=OURS, lw=0.95)
-    ax.text(30.0, 3.2, "LB (+0.7 pp)", ha="center", va="center", fontsize=6.3, color=OURS_DARK, fontweight="bold")
-
-    # =========================================================================
-    # PANEL (b): Base cache pairing (4/2 example: Tail vs. Anchored + seq arrows)
-    # =========================================================================
-    ax.text(47.6, 61.5, "(b) Base cache pairing (4/2)", ha="left", va="center", fontsize=7.9, color=INK, fontweight="bold")
-    ax.text(47.6, 56.2, "Tail (Ouro) vs. Anchored (Inkling-2)", ha="left", va="center", fontsize=6.6, color=fs.MUTED)
-
-    ax.text(60.6, 50.6, "Tail", ha="center", va="center", fontsize=7.1, color=INK, fontweight="bold")
-    ax.text(90.0, 50.6, "Anchored", ha="center", va="center", fontsize=7.1, color=INK, fontweight="bold")
-    ax.plot([75.3, 75.3], [11.5, 52.0], color="#E4E8EE", lw=0.8)
-
-    # P1 (bottom) -> P4 (top) sequential stack so vertical arrows show P1->P2->P3->P4
-    py_slots = [13.5, 22.8, 32.1, 41.4]  # P1, P2, P3, P4
-    pw_b, ph_b = 8.4, 5.6
-    dw_b, dh_b = 8.8, 6.2
-    dy_slots = [20.5, 36.2]  # D1 (bottom), D2 (top)
-
-    def _draw_pair_col(x_p, x_d, active_map):
+    def _draw_pair_col(x_p, x_d, active_map, draw_cross=False):
         for idx, yp in enumerate(py_slots, start=1):
+            lbl = f"$P_{idx}$"
             if idx in active_map:
                 _, ec_p, fc_p, tc_p = active_map[idx]
-                rbox(x_p, yp, pw_b, ph_b, f"P{idx}", fc=fc_p, ec=ec_p, lw=1.0, size=6.9, color=tc_p, weight="bold")
+                rbox(x_p, yp, pw_b, ph_b, lbl, fc=fc_p, ec=ec_p, lw=1.05, size=7.1, color=tc_p, weight="bold")
             else:
-                rbox(x_p, yp, pw_b, ph_b, f"P{idx}", fc="#EEF2F6", ec="#D2D8E0", lw=0.7, size=6.8, color=fs.MUTED)
+                rbox(x_p, yp, pw_b, ph_b, lbl, fc="#EEF2F6", ec="#C8D0DA", lw=0.75, size=7.0, color=fs.MUTED)
             if idx < 4:
-                arrow(x_p + pw_b / 2, yp + ph_b + 0.35, x_p + pw_b / 2, py_slots[idx] - 0.35, c="#8B95A1", lw=0.85, ms=6.2)
+                arrow(x_p + pw_b / 2, yp + ph_b + 0.35, x_p + pw_b / 2, py_slots[idx] - 0.35,
+                      c="#8B95A1", lw=0.85, ms=6.2)
 
-        rbox(x_d, dy_slots[0], dw_b, dh_b, "D1", fc="white", ec=fs.DIST_DARK, lw=1.05, size=6.9, color=fs.DIST_DARK, weight="bold")
-        rbox(x_d, dy_slots[1], dw_b, dh_b, "D2", fc="white", ec=OURS_DARK, lw=1.05, size=6.9, color=OURS_DARK, weight="bold")
-        arrow(x_d + dw_b / 2, dy_slots[0] + dh_b + 0.45, x_d + dw_b / 2, dy_slots[1] - 0.45, c="#8B95A1", lw=0.9, ms=6.8)
+        rbox(x_d, dy_slots[0], dw_b, dh_b, "$D_1$", fc="white", ec=fs.DIST_DARK, lw=1.1, size=7.1, color=fs.DIST_DARK, weight="bold")
+        rbox(x_d, dy_slots[1], dw_b, dh_b, "$D_2$", fc="white", ec=OURS_DARK, lw=1.1, size=7.1, color=OURS_DARK, weight="bold")
+        arrow(x_d + dw_b / 2, dy_slots[0] + dh_b + 0.45, x_d + dw_b / 2, dy_slots[1] - 0.45,
+              c="#8B95A1", lw=0.9, ms=6.8)
+
+        if draw_cross:
+            for p_idx in (2, 3):
+                yp_mid = py_slots[p_idx - 1] + ph_b / 2
+                for d_idx in (1, 2):
+                    yd_mid = dy_slots[d_idx - 1] + dh_b / 2
+                    arrow(x_p + pw_b + 0.4, yp_mid, x_d - 0.5, yd_mid,
+                          c="#B2BCC7", lw=0.7, ls="--", ms=5.5, zo=3)
 
         for p_idx, (d_idx, ec_p, _, _) in active_map.items():
             yp_mid = py_slots[p_idx - 1] + ph_b / 2
             yd_mid = dy_slots[d_idx - 1] + dh_b / 2
-            arrow(x_p + pw_b + 0.5, yp_mid, x_d - 0.5, yd_mid, c=ec_p, lw=1.25, ms=7.8)
+            arrow(x_p + pw_b + 0.5, yp_mid, x_d - 0.5, yd_mid, c=ec_p, lw=1.35, ms=8.0, zo=6)
 
-    _draw_pair_col(48.6, 63.8, {
+    _draw_pair_col(3.6, 22.8, {
         3: (1, fs.DIST_DARK, "#EAF3FC", fs.DIST_DARK),
         4: (2, OURS_DARK, fs.WARM_BG, OURS_DARK),
-    })
-    _draw_pair_col(78.2, 93.4, {
+    }, draw_cross=False)
+    _draw_pair_col(41.8, 61.0, {
         1: (1, fs.DIST_DARK, "#EAF3FC", fs.DIST_DARK),
         4: (2, OURS_DARK, fs.WARM_BG, OURS_DARK),
-    })
+    }, draw_cross=True)
 
-    ax.text(75.3, 7.6, "P = prefill pass  ·  D = decode pass", ha="center", va="center", fontsize=6.3, color=NAT)
-    ax.text(75.3, 3.2, "Gray passes feed cross-pass Δ (Global-3)", ha="center", va="center", fontsize=6.0, color=fs.MUTED)
+    ax.text(37.5, 7.8, "$P_p$ = prefill pass   ·   $D_k$ = decode pass", ha="center", va="center", fontsize=6.4, color=NAT)
+    ax.text(37.5, 3.2, "Solid: base cache  ·  Dashed: cross-pass $\\Delta$ (Global-3)",
+            ha="center", va="center", fontsize=6.0, color=fs.MUTED)
 
     # =========================================================================
-    # PANEL (c): One-time Eq. (1) update & reuse per token
+    # PANEL (b): One-time Eq. (1) update & per-token reuse (4/2)
     # =========================================================================
-    ax.text(108.2, 61.5, "(c) One-time map & reuse", ha="left", va="center", fontsize=7.9, color=INK, fontweight="bold")
-    ax.text(108.2, 56.2, "Folded once after prefill (Eq. 1)", ha="left", va="center", fontsize=6.6, color=fs.MUTED)
+    ax.text(80.0, 61.2, "(b) One-time KV map & per-token reuse", ha="left", va="center",
+            fontsize=8.0, color=INK, fontweight="bold")
+    ax.text(80.0, 56.0, "Folded once after frozen $m$-pass prefill (Eq. 1)", ha="left", va="center",
+            fontsize=6.6, color=fs.MUTED)
 
-    rbox(108.2, 42.2, 21.6, 8.6, "Base KV\n$(K_{j(k)}, V_{j(k)})$", fc="#EEF2F6", ec="#C4CBD4", lw=0.85, size=6.6, color=INK, weight="bold")
-    rbox(132.4, 42.2, 22.4, 8.6, "Learned $\\Delta$\nRoPE / Global-3", fc=fs.WARM_BG, ec=OURS, lw=0.85, size=6.5, color=OURS_DARK, weight="bold")
+    rbox(80.0, 44.5, 33.5, 8.4, "Base prompt KV\n$(K_{j(k)},\\, V_{j(k)})$",
+         fc="#EEF2F6", ec="#C4CBD4", lw=0.85, size=6.6, color=INK, weight="bold")
+    rbox(118.5, 44.5, 35.5, 8.4, "Learned residual $\\Delta$\nRoPE / Global-3",
+         fc=fs.WARM_BG, ec=OURS, lw=0.9, size=6.5, color=OURS_DARK, weight="bold")
 
-    px_c, py_c = 131.2, 35.6
+    px_c, py_c = 116.0, 38.4
     ax.add_patch(Circle((px_c, py_c), 2.3, fc=INK, ec="none", zorder=5))
     ax.text(px_c, py_c - 0.1, "+", ha="center", va="center", fontsize=9.2, color="white", fontweight="bold", zorder=6)
 
-    ax.plot([119.0, 119.0, px_c - 2.6], [42.0, py_c, py_c], color=INK, lw=0.95, zorder=4)
+    ax.plot([96.8, 96.8, px_c - 2.6], [44.3, py_c, py_c], color=INK, lw=0.95, zorder=4)
     ax.annotate("", xy=(px_c - 2.2, py_c), xytext=(px_c - 4.0, py_c),
                 arrowprops=dict(arrowstyle="-|>", color=INK, lw=0.95, mutation_scale=7.0), zorder=5)
-    ax.plot([143.6, 143.6, px_c + 2.6], [42.0, py_c, py_c], color=OURS_DARK, lw=0.95, zorder=4)
+    ax.plot([136.2, 136.2, px_c + 2.6], [44.3, py_c, py_c], color=OURS_DARK, lw=0.95, zorder=4)
     ax.annotate("", xy=(px_c + 2.2, py_c), xytext=(px_c + 4.0, py_c),
                 arrowprops=dict(arrowstyle="-|>", color=OURS_DARK, lw=0.95, mutation_scale=7.0), zorder=5)
 
-    arrow(px_c, py_c - 2.4, px_c, 29.5, c=INK, lw=1.0, ms=7.5)
+    arrow(px_c, py_c - 2.4, px_c, 32.5, c=INK, lw=1.0, ms=7.5)
 
-    rbox(108.2, 21.6, 46.6, 7.6, "Mapped KV $(\\tilde{K}_k, \\tilde{V}_k)$\n0% bridge FLOPs per token",
-         fc="#FFF0E8", ec=OURS, lw=1.0, size=6.7, color=OURS_DARK, weight="bold")
-    arrow(px_c, 21.4, px_c, 17.5, c=OURS_DARK, lw=1.05, ms=7.5)
+    rbox(80.0, 25.0, 74.0, 7.2, "Mapped prompt KV cache $(\\tilde{K}_k,\\, \\tilde{V}_k)$",
+         fc="#FFF0E8", ec=OURS, lw=1.05, size=6.8, color=OURS_DARK, weight="bold")
 
-    rbox(108.2, 10.6, 46.6, 6.6, "Decode pass $k$ ($1\\!\\to\\!n$)",
-         fc="white", ec=INK, lw=0.95, size=6.9, color=INK, weight="bold")
+    ax.plot([79.2, 154.5], [21.0, 21.0], color="#7B8794", lw=0.9, ls="--", zorder=2)
+    ax.text(154.2, 21.8, "Once after prefill", ha="right", va="bottom", fontsize=5.8, color=fs.MUTED, style="italic")
+    ax.text(154.2, 19.9, "0% bridge FLOPs / token", ha="right", va="top", fontsize=5.8, color=OURS_DARK, fontweight="bold")
 
-    ax.text(131.5, 7.4, "Reused for every generated token $y_t$", ha="center", va="center", fontsize=6.3, color=NAT)
-    ax.text(131.5, 3.2, "Multi-turn: Shadow APC · +LoRA if OOD", ha="center", va="center", fontsize=6.0, color=fs.MUTED)
+    arrow(102.0, 24.8, 102.0, 16.0, c=OURS_DARK, lw=1.1, ms=7.8)
+    rbox(80.0, 8.6, 44.0, 7.0, "Decode pass $k$ ($1\\!\\to\\!2$)\nreuses $(\\tilde{K}_k, \\tilde{V}_k)$",
+         fc="white", ec=INK, lw=1.0, size=6.6, color=INK, weight="bold")
+
+    rbox(128.5, 8.6, 25.5, 7.0, "Optional merged\ndecode LoRA",
+         fc="#F8FAFC", ec="#7B8794", lw=0.85, ls="--", size=6.1, color=NAT, weight="normal")
+    arrow(128.3, 12.1, 124.3, 12.1, c="#7B8794", lw=0.9, ls="--", ms=6.8)
+
+    ax.text(117.0, 3.4, "Reused across every token $y_t$  ·  Multi-turn: Shadow APC",
+            ha="center", va="center", fontsize=6.0, color=fs.MUTED)
 
     save(fig, "fig0_method")
 
@@ -1235,8 +1366,8 @@ def tab_build():
     (OUT / "tab_build.tex").write_text("\n".join(lines) + "\n")
 
 if __name__ == "__main__":
-    # Zero-duplication Ouro figure set (Figs. 1-2 + Appendix Figs. 7-9, 11-13) + 17 generated tables
-    fig_tps_teaser(); fig0(); fig_aligned(); fig_tbatched(); fig_lev()
+    # Zero-duplication Ouro figure set (Figs. 1-3 + Appendix Figs. 8-14) + 17 generated tables
+    fig_motivation(); fig_tps_teaser(); fig0(); fig_aligned(); fig_tbatched(); fig_lev()
     fig_depth(); fig_equal(); fig_batched()
     tab_main(include_distilled=False, name="tab_main_pareto"); tab_main(include_distilled=True, name="tab_main"); tab_build(); tab_tokens(); tab_lr(); tab_time(); tab_prefilltrn(); tab_plateau(); tab_depthwide()
     tab_depth14(); tab_aligned(); tab_repro(); tab_main("main_table_14", "tab_main14"); tab_equal("2.6B-T")

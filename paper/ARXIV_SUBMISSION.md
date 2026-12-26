@@ -14,7 +14,7 @@ Primary category: cs.CL (Computation and Language)
 Cross-list: cs.LG (Machine Learning)
 
 Comments:
-56 pages, 19 figures, 31 tables. Code, per-item results (Ouro, Lev, 26.4B single-turn, BrowseComp-Plus, tau2-bench, SWE-bench Verified 4,500 rows), and verification scripts: https://github.com/yanghu819/loopbridge
+58 pages, 20 figures, 31 tables. Code, per-item results (Ouro, Lev, 26.4B single-turn, BrowseComp-Plus, tau2-bench, SWE-bench Verified 4,500 rows), and verification scripts: https://github.com/yanghu819/loopbridge
 
 License: CC BY 4.0
 

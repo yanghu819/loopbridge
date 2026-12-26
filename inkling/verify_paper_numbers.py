@@ -1600,6 +1600,84 @@ def verify_longbench_v2_overlap(v: Verifier) -> None:
             v.eq(f"lbv2_audit:{tag}:p", round(pval, 4), exp_p)
 
 
+def verify_motivation_figure(tex: str, v: Verifier) -> None:
+    """Independently recompute the 800-request joint Ouro-2.6B table (Figure 1 / Intro P2) directly from
+    ouro/results/e2e/ raw logs and cross-check every printed number in fig:motivation + Intro P5 bidirectional control."""
+    import numpy as np
+    if str(REPO_ROOT / "ouro" / "scripts") not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT / "ouro" / "scripts"))
+    import paper_numbers as pn
+
+    def load_joint(cond: str):
+        out = {}
+        for task in pn.TIME_TASKS:
+            for block in pn.TIME_BLOCKS:
+                use = [pn._e2e_file(f"{p}-{cond}-{task}") for p in block]
+                passes = [pn._read_e2e_jsonl(f) for f in use if f.exists()]
+                passes = [p for p in passes if len(p) >= 100]
+                v.eq(f"fig1_passes:{cond}:{task}:{block[0]}", len(passes), 2)
+                if len(passes) != 2:
+                    continue
+                by_id = [{r["id"]: r for r in p} for p in passes]
+                for r in passes[0]:
+                    rid = r["id"]
+                    pf = float(np.mean([b[rid]["prefill_s"] for b in by_id]))
+                    dc = float(np.mean([b[rid]["decode_s"] for b in by_id]))
+                    tt = float(np.mean([b[rid]["total_s"] for b in by_id]))
+                    sc = pn.replay_score(rid, r["text"], r["target"])
+                    ot = float(r.get("new_tokens", 0))
+                    out[f"{task}/{rid}"] = (sc, pf, dc, tt, ot)
+        return out
+
+    d4, d2, d1 = load_joint("native4st"), load_joint("native2st"), load_joint("native1st")
+    v.eq("fig1_n800_44", len(d4), 800)
+    v.eq("fig1_n800_22", len(d2), 800)
+    v.eq("fig1_n800_11", len(d1), 800)
+    v.check_true("fig1_keys_match", set(d4) == set(d2) == set(d1), "Mismatched 800-request IDs across 4/4, 2/2, 1/1")
+    a4 = np.array(list(d4.values()))
+    a2 = np.array(list(d2.values()))
+    a1 = np.array(list(d1.values()))
+
+    acc4, pf4, dc4, tt4, ot4 = a4[:, 0].mean() * 100, a4[:, 1].mean(), a4[:, 2].mean(), a4[:, 3].mean(), a4[:, 4].mean()
+    acc2, pf2, dc2, tt2, ot2 = a2[:, 0].mean() * 100, a2[:, 1].mean(), a2[:, 2].mean(), a2[:, 3].mean(), a2[:, 4].mean()
+    acc1 = a1[:, 0].mean() * 100
+    dtot, dpf, ddc, dacc = tt4 - tt2, pf4 - pf2, dc4 - dc2, acc4 - acc2
+
+    v.eq("fig1_acc4", round(acc4, 3), 69.125)
+    v.eq("fig1_acc2", round(acc2, 3), 57.125)
+    v.eq("fig1_acc1", round(acc1, 3), 27.750)
+    v.eq("fig1_dtot", round(dtot, 2), 19.65)
+    v.eq("fig1_dpf", round(dpf, 2), 0.13)
+    v.eq("fig1_ddc", round(ddc, 2), 19.52)
+    v.eq("fig1_dpf_pct", round(dpf / dtot * 100, 1), 0.7)
+    v.eq("fig1_ddc_pct", round(ddc / dtot * 100, 1), 99.3)
+    v.eq("fig1_dacc", round(dacc, 1), 12.0)
+
+    fig_m = _extract_figure_block(tex, "fig:motivation")
+    for tag, needle in [
+        ("fig1_tex:dtot", f"{dtot:.2f}~s"),
+        ("fig1_tex:dacc", f"{dacc:.1f}~percentage points"),
+        ("fig1_tex:tt4_tt2", f"{tt4:.2f} to {tt2:.2f}~s"),
+        ("fig1_tex:acc4_acc2", f"{acc4:.1f}\\% to {acc2:.1f}\\%"),
+        ("fig1_tex:ddc", f"{ddc:.2f}~s ({ddc / dtot * 100:.1f}\\%)"),
+        ("fig1_tex:dpf", f"{dpf:.2f}~s ({dpf / dtot * 100:.1f}\\%)"),
+        ("fig1_tex:ot", f"{ot4:.1f} vs.\\ {ot2:.1f} tokens"),
+    ]:
+        v.check_true(tag, needle in fig_m, f"Expected {needle!r} in fig:motivation caption")
+
+    # Intro P5 bidirectional control (same shared adapter on Ouro-2.6B from aligned_cells)
+    ouro_pn = _load_json(REPO_ROOT / "ouro" / "results" / "paper_numbers.json")
+    ac = ouro_pn["aligned_cells"]
+    m22 = round(sum(r["a22"] for r in ac) / len(ac), 1)
+    m42 = round(sum(r["a42"] for r in ac) / len(ac), 1)
+    m24 = round(sum(r["a24"] for r in ac) / len(ac), 1)
+    v.eq("intro_p5:a22", m22, 65.1)
+    v.eq("intro_p5:a42", m42, 69.1)
+    v.eq("intro_p5:a24", m24, 66.3)
+    v.check_true("intro_p5:tex_bidir", "65.1\\%" in tex and "$+4.0$" in tex and "$+1.2$" in tex and "66.3\\%" in tex,
+                 "Missing P5 bidirectional 2/2 -> 4/2 vs 2/4 numbers in main.tex")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-ouro", action="store_true", help="Also invoke ouro/scripts/paper_numbers.py compute")
@@ -1619,6 +1697,7 @@ def main() -> None:
     verify_mini_sse_parity_and_mt_logs(tex, v)
     verify_swebench_tables_and_claims(tex, v)
     verify_longbench_v2_overlap(v)
+    verify_motivation_figure(tex, v)
 
     print(f"[verify_paper_numbers] Checked {v.checked} paper assertions across main.tex -> {len(v.errors)} discrepancies.")
     if v.errors:
