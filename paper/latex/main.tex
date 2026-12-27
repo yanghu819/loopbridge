@@ -194,8 +194,8 @@ Separate-network acceleration methods include encoder--decoder NMT splits~\citep
 pruning~\citep{overfill}, shallow prefill~\citep{swiftkv}, large-prefill/small-decode dual
 models~\citep{llm2slm,tandem}, speculative decoding~\citep{specdecoding,specsampling}, and phase
 disaggregation~\citep{distserve,splitwise}. Concurrent \emph{KV-Lingo}~\citep{kvlingo2026} and
-\emph{BridgeKV}~\citep{bridgekv} (alongside cache-transfer designs~\citealp{yoco,kite,platoskey}) translate single-turn
-KV caches across \emph{distinct} models or fixed layer partitions, requiring a second model's weights. LoopBridge
+\emph{BridgeKV}~\citep{bridgekv} (alongside cache-transfer designs~\citealp{yoco,kite,platoskey}) translate KV caches
+across \emph{distinct non-looped models} or fixed layer partitions, requiring a second model's weights. LoopBridge
 instead operates strictly within one looped backbone---requiring no smaller sister model---and solves both intra-model
 pass pairing (RoPE commutation and un-gated loop-1 anchoring) and multi-turn asymmetric APC prefix retention
 (Appendix~\ref{app:related}).
