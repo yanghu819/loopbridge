@@ -54,7 +54,7 @@ Evaluated on all **500 SWE-bench Verified** issues (`TML-d24-varloop-research`, 
 | LB `4/1` *(Stage-1, 24M tok, no SWE-bench; ~26% coding, ~4.6% APIGen, ~2.5% SWE-smith)* | 71.60% | 71.56% | +6.20\* (`6.39e-4`) | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
 | LB `4/1` *(Stage-2, 3-Eval-Seed Mean ± SD)* | 73.67 ± 0.42% | 73.19 ± 0.46% | +8.27\* (all `p ≤ 1.09e-5`) | **110.0 ± 2.5 s (`1.80×`)** | **149.4 ± 4.0 s (−55.9%)** | 52.78 ± 5.09% |
 
-<sub><i><b>Bold</b>: best per column. All 16 single-seed comparisons vs. <code>Distilled 1/1</code> across Full 500 and Blind-450 survive Holm–Bonferroni correction (<code>p_adj ≤ 4.65e-3</code>; paper Table 29). Relative to <code>Original 3/3</code>, 3-seed <code>LB 4/1 (Stage-2)</code> retains <b>96.7%</b> of peak native accuracy (<code>−2.53 pp [−4.73, −0.33]</code>) at <b>1.80×</b> speed (<b>2.33×</b> vs. <code>4/4</code>) and <b>−42.5%</b> lower model-seconds/solved (<b>−55.9%</b> vs. <code>4/4</code>), and matches <code>Original 2/2</code> accuracy (3-seed <code>+1.67 pp [−0.54, +4.00]</code>, seed-42 <code>p=0.154</code>) at <code>1.38×</code> speed and <code>−29.4%</code> time/solved. Bucket <code>≥128K</code> groups tasks by reference <code>Orig 4/4</code> prompt length (binary <code>128K = 131,072</code> tokens, <code>N=60</code>). On the descriptive <code>Common-239</code> subset (the 239 easiest issues solved by all 7 seed-42 arms, 47.8% of Full 500), <code>LB 4/1 (Stage-2)</code> cuts output from <code>37.4K</code> (<code>Orig 1/1</code>) / <code>28.7K</code> (<code>Distilled 1/1</code>) to <b>20.5K tokens (70.2 s)</b>, matching <code>Orig 4/4</code> (<code>19.6K</code>) at <code>2.56×</code> throughput. See <a href="docs/blog_swebench_v2.md">detailed SWE-bench write-up</a> and Section 5.2 / Appendix P of <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a>.</i></sub>
+<sub><i><b>Bold</b>: best per column. All 16 single-seed comparisons vs. <code>Distilled 1/1</code> across Full 500 and Blind-450 survive Holm–Bonferroni correction (<code>p_adj ≤ 4.65e-3</code>; paper Table 30). Relative to <code>Original 3/3</code>, 3-seed <code>LB 4/1 (Stage-2)</code> retains <b>96.7%</b> of peak native accuracy (<code>−2.53 pp [−4.73, −0.33]</code>) at <b>1.80×</b> speed (<b>2.33×</b> vs. <code>4/4</code>) and <b>−42.5%</b> lower model-seconds/solved (<b>−55.9%</b> vs. <code>4/4</code>), and matches <code>Original 2/2</code> accuracy (3-seed <code>+1.67 pp [−0.54, +4.00]</code>, seed-42 <code>p=0.154</code>) at <code>1.38×</code> speed and <code>−29.4%</code> time/solved. Bucket <code>≥128K</code> groups tasks by reference <code>Orig 4/4</code> prompt length (binary <code>128K = 131,072</code> tokens, <code>N=60</code>). On the descriptive <code>Common-239</code> subset (the 239 easiest issues solved by all 7 seed-42 arms, 47.8% of Full 500), <code>LB 4/1 (Stage-2)</code> cuts output from <code>37.4K</code> (<code>Orig 1/1</code>) / <code>28.7K</code> (<code>Distilled 1/1</code>) to <b>20.5K tokens (70.2 s)</b>, matching <code>Orig 4/4</code> (<code>19.6K</code>) at <code>2.56×</code> throughput. See <a href="docs/blog_swebench_v2.md">detailed SWE-bench write-up</a> and Section 5.2 / Appendix P of <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a>.</i></sub>
 
 <table>
   <tr>
@@ -71,7 +71,7 @@ Evaluated on all **500 SWE-bench Verified** issues (`TML-d24-varloop-research`, 
 
 ### 26.4B Sparse-MoE Single-Turn & Search/Tool Agents (`TML-d24-varloop`, vLLM)
 
-Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full **BrowseComp-Plus avg@2** (`16,600` episodes, `Qwen3-32B-FP8` judge), and external **`Qwen3-235B` τ²-bench avg@4** (`13,344` episodes) under live **Policy I-exact** APC serving (paper Table 3; `3/1` row in Tables 22, 26, 27):
+Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full **BrowseComp-Plus avg@2** (`16,600` episodes, `Qwen3-32B-FP8` judge), and external **`Qwen3-235B` τ²-bench avg@4** (`13,344` episodes) under live **Policy I-exact** APC serving (paper Table 3; `3/1` row in Tables 23, 27, 28):
 
 | Model (`TML-d24-varloop`) | *m*/*n* | GPQA | GW 256K | MRCR 512K | 3-Bench Avg [128K Dec.] | BrowseComp-Plus avg@2 | τ²-bench avg@4 |
 | :--- | :---: | ---: | ---: | ---: | :---: | :---: | :---: |
@@ -84,7 +84,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
 | Original | 1/1 | 69.6 | 20.2 | 21.5 | 37.1 [2.68×] | 27.0% (`2.49×`) | 50.4% (**`1.76×`**) |
 | **LoopBridge (+merged LoRA, 0.23%)** | **4/1** | **72.7** | **50.0\*** | **36.8\*** | **53.2\*** [**2.72×†**] | **39.5%\*** (**`2.66×`**) | **60.6%\*** (`1.64×`) |
 
-<sub><i>*95% task-clustered paired bootstrap CI excludes zero vs. equal-<i>n</i> Original (note: extending BrowseComp-Plus to all 4 evaluated seeds narrows <code>r=0 4/2</code> vs. <code>2/2</code> from <code>+3.3*</code> to non-significant <code>+1.45 pp, p=0.11</code>; paper Table 26). †Merged-LoRA 128K decode-speed proxy (measured on <code>r=0 4/2</code> and <code>v3 4/1</code>; merged LoRA matches <code>r=0</code> within <code>≤1.2%</code> on decode-bound Table 28 workloads, though <code>+4.4–4.7%</code> higher TPOT on short cold 8K/32K <code>B=1</code>). BrowseComp-Plus and τ²-bench ran prior to our <code>PIECEWISE</code> prefill guard (Table 6 &amp; Section 5.4).</i></sub>
+<sub><i>*95% task-clustered paired bootstrap CI excludes zero vs. equal-<i>n</i> Original (note: extending BrowseComp-Plus to all 4 evaluated seeds narrows <code>r=0 4/2</code> vs. <code>2/2</code> from <code>+3.3*</code> to non-significant <code>+1.45 pp, p=0.11</code>; paper Table 27). †Merged-LoRA 128K decode-speed proxy (measured on <code>r=0 4/2</code> and <code>v3 4/1</code>; merged LoRA matches <code>r=0</code> within <code>≤1.2%</code> on decode-bound Table 29 workloads, though <code>+4.4–4.7%</code> higher TPOT on short cold 8K/32K <code>B=1</code>). BrowseComp-Plus and τ²-bench ran prior to our <code>PIECEWISE</code> prefill guard (Table 6 &amp; Section 5.4).</i></sub>
 
 <p align="center">
   <img src="paper/figs/fig_multiturn_agentic.png" alt="Multi-turn agentic Pareto frontier on BrowseComp-Plus, tau2-bench, and 64K hardware serving" width="98%">
@@ -102,7 +102,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
 | **LoopBridge** | **4/2** | **69.1** | **68.6 ± 0.4** | **62.5%** | **14.3 tok/s (`2.1×`)** |
 | Original `4/4` (ceiling) | 4/4 | 71.9 | — | 69.1% | 6.7 tok/s (`1.0×`) |
 
-- **Broad transfer & scope:** **Ouro-2.6B-Thinking `4/2`** matches `4/4` on batched GSM8K (`94.6%` vs. `94.3%`) at **2.0×** throughput (`247` vs. `122` tok/s at `B=16`) and beats `4/4` on all 4 real HELMET RAG tasks while trailing `4/4` on synthetic `recall_jsonkv` (`67.6%` vs. `100.0%`); **Ouro-1.4B `4/1`** rises `34.7 → 44.5`; **Inkling-2-Mini `3/2`** rescues fixed-depth single-turn collapse (`2.2% → 57.7%`, `+5.7*` vs. Distilled `2/2`, though multi-turn agent transfer failed: paper Table 26b); and **Lev** gains across all 13/13 `m > n` pairs overall (4-seed mean `+3.6` to `+6.2` at 1 decision loop), driven by in-distribution tiers (`tier=far` OOD is flat/negative, `-1.7` to `-0.1` pp; Appendix M). Ouro's 48M open corpus was not decontaminated (overlap-free splits & contamination-amplification analysis in paper Appendix G; fixed-adapter `1/1 → 4/1` raises 11-bench avg `47.0 → 58.2`).
+- **Broad transfer & scope:** **Ouro-2.6B-Thinking `4/2`** matches `4/4` on batched GSM8K (`94.6%` vs. `94.3%`) at **2.0×** throughput (`247` vs. `122` tok/s at `B=16`) and beats `4/4` on all 4 real HELMET RAG tasks while trailing `4/4` on synthetic `recall_jsonkv` (`67.6%` vs. `100.0%`); **Ouro-1.4B `4/1`** rises `34.7 → 44.5`; **Inkling-2-Mini `3/2`** rescues fixed-depth single-turn collapse (`2.2% → 57.7%`, `+5.7*` vs. Distilled `2/2`, though multi-turn agent transfer failed: paper Table 27b); and **Lev** gains across all 13/13 `m > n` pairs overall (4-seed mean `+3.6` to `+6.2` at 1 decision loop), driven by in-distribution tiers (`tier=far` OOD is flat/negative, `-1.7` to `-0.1` pp; Appendix M). Ouro's 48M open corpus was not decontaminated (overlap-free splits & contamination-amplification analysis in paper Appendix G; fixed-adapter `1/1 → 4/1` raises 11-bench avg `47.0 → 58.2`).
 
 <details>
 <summary><b>More Visual Highlights</b> (Per-Benchmark Breakdown, 512K Context Decay, Test-Time Scaling &amp; Cost/Solved)</summary>
@@ -129,7 +129,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
     </td>
   </tr>
 </table>
-<p><i>All 20 figures, 31 tables, and 59 pages are compiled in <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a> and mapped 1-to-1 in <a href="REPRODUCE.md"><code>REPRODUCE.md</code></a>.</i></p>
+<p><i>All 20 figures, 32 tables, and 60 pages are compiled in <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a> and mapped 1-to-1 in <a href="REPRODUCE.md"><code>REPRODUCE.md</code></a>.</i></p>
 </details>
 
 ---
@@ -141,7 +141,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
 </p>
 
 1. **Foldable Prompt KV Bridge (`r=0`).** The frozen backbone runs *m* prefill loops; lightweight cross-loop KV projections map deep prompt caches into the *n*-loop decode space and **fold once after prefill** at zero decode compute ([`ouro/adapter_model.py`](ouro/adapter_model.py), [`inkling/model.py`](inkling/model.py)).
-2. **Optional Merged Decode LoRA.** When decode depth is out of distribution (fixed-depth models or un-gated `n=1`) or long single-turn rollouts use uncapped sampling, decode-only LoRA is **statically merged** before serving (`≤1.2%` latency difference across decode-bound Table 28 workloads; `≤0.3%` on `B=1` 5-turn sessions).
+2. **Optional Merged Decode LoRA.** When decode depth is out of distribution (fixed-depth models or un-gated `n=1`) or long single-turn rollouts use uncapped sampling, decode-only LoRA is **statically merged** before serving (`≤1.2%` latency difference across decode-bound Table 29 workloads; `≤0.3%` on `B=1` 5-turn sessions).
 3. **Policy I-exact (`inc_exact`) Multi-Turn APC & `PIECEWISE` / Twin-<i>G</i><sub>full</sub> Guards.** In vLLM ([`inkling/vllm_loopbridge.py`](inkling/vllm_loopbridge.py)), raw *m*-loop prompt blocks stay cached in Automatic Prefix Caching (`98–99%` on 80–130 turn SWE-bench coding trajectories with `PIECEWISE` / twin-<i>G</i><sub>full</sub> prefill guards restoring `0.0000` logprob parity; earlier BrowseComp-Plus and τ²-bench runs achieved `94–96%` APC prior to the `PIECEWISE` guard, see paper Table 6 & Section 5.4) while decode reads a parallel folded shadow view.
 
 ---
