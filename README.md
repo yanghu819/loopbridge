@@ -129,7 +129,7 @@ Unified official uncapped `T=1.0, top_p=1.0, avg@4` single-turn benchmarks, full
     </td>
   </tr>
 </table>
-<p><i>All 19 figures, 31 tables, and 56 pages are compiled in <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a> and mapped 1-to-1 in <a href="REPRODUCE.md"><code>REPRODUCE.md</code></a>.</i></p>
+<p><i>All 20 figures, 31 tables, and 59 pages are compiled in <a href="paper/loopbridge.pdf"><code>paper/loopbridge.pdf</code></a> and mapped 1-to-1 in <a href="REPRODUCE.md"><code>REPRODUCE.md</code></a>.</i></p>
 </details>
 
 ---

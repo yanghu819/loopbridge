@@ -8,8 +8,9 @@
 
 @inproceedings{overfill,
   title = {{OverFill: Two-Stage Models for Efficient Language Model Decoding}},
-  author = {Woojeong Kim and Junxiong Wang and Jing Nathan Yan and Mohamed S. Abdelfattah and Alexander M. Rush},
+  author = {Woojeong Kim and Junxiong Wang and Jing Nathan Yan and Mohamed Abdelfattah and Alexander M. Rush},
   booktitle = {Conference on Language Modeling (COLM)},
+  note = {{arXiv:2508.08446}},
   year = {2025}
 }
 
@@ -117,19 +118,18 @@
 }
 
 
-@misc{platoskey,
-  title = {{Plato's Key}},
-  author = {Vivien Cheng and Jerry Liu and Stuart Sul and Yasa Baig and Morris Yau and Christopher R{\'e}},
-  howpublished = {Hazy Research Blog, Stanford University, \url{https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key}},
-  month = nov,
+@article{platoskey,
+  title = {{Plato's Key: The Shared Geometry of Language Models}},
+  author = {Vivien Cheng and Jerry Liu and Stuart H. Sul and Yasa Baig and Morris Yau and Christopher R{\'e}},
+  journal = {arXiv preprint arXiv:2612.33762},
   year = {2026}
 }
-
 
 @inproceedings{c2c,
   title = {{Cache-to-Cache: Direct Semantic Communication Between Large Language Models}},
   author = {Tianyu Fu and Zihan Min and Hanling Zhang and Jichao Yan and Guohao Dai and Wanli Ouyang and Yu Wang},
   booktitle = {International Conference on Learning Representations (ICLR)},
+  note = {{arXiv:2510.03215}},
   year = {2026}
 }
 
@@ -675,6 +675,7 @@
   title = {{SwiftKV: Fast Prefill-Optimized Inference with Knowledge-Preserving Model Transformation}},
   author = {Aurick Qiao and Zhewei Yao and Samyam Rajbhandari and Yuxiong He},
   booktitle = {Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing (EMNLP)},
+  note = {{arXiv:2410.03960}},
   year = {2025}
 }
 
@@ -689,6 +690,7 @@
   title = {{Think Big, Generate Quick: LLM-to-SLM for Fast Autoregressive Decoding}},
   author = {Benjamin Bergner and Andrii Skliar and Amelie Royer and Tijmen Blankevoort and Yuki Asano and Babak Ehteshami Bejnordi},
   journal = {arXiv preprint arXiv:2402.16844},
+  note = {ES-FoMo II Workshop at ICML 2024},
   year = {2024}
 }
 
@@ -781,7 +783,7 @@
 }
 
 @misc{inkling2,
-  title = {{Inkling-2-Mini} and {TML-d24-varloop-research}: {26.4B} Sparse-{MoE} Looped Transformers},
+  title = {{Inkling-2-Mini and TML-d24-varloop-research: 26.4B Sparse-MoE Looped Transformers}},
   author = {{Thinking Machines Lab}},
   year = {2026},
   howpublished = {\url{https://thinkingmachines.ai}; checkpoints at \url{https://huggingface.co/thinkingmachines/TML-d24-varloop-research} and \url{https://huggingface.co/thinkingmachines/Inkling-2-Mini}}
@@ -860,9 +862,58 @@
 @misc{loopbehind2026,
   title = {{Loop Behind: Rethinking Where Extra Loops Pay Off in Looped Language Models}},
   author = {Xijie Gong and Tonghan Wang},
-  month = nov,
+  month = dec,
   year = {2026},
-  howpublished = {Preprints.org preprint; code at \url{https://github.com/XijieGo/LoopBehind}}
+  howpublished = {Preprints.org, doi:10.20944/preprints202612.0250.v1; code at \url{https://github.com/XijieGo/LoopBehind}}
+}
+
+@article{sinkloop,
+  title = {{SinkLoop: Aligned Shallow-Prefill KV Reuse for Long-Context Recurrent-Depth Language Models}},
+  author = {Zuowei Zhang and Xiaotian Li and Siyuan Li and Te Sun and Shipeng Luo and Chenghao Sun and Hanbo Song},
+  journal = {arXiv preprint arXiv:2612.26528},
+  year = {2026}
+}
+
+@article{loopexit,
+  title = {{LoopExit: Prefill Early Exit with Cache Sharing for Looped Transformers}},
+  author = {Jiayu Qin and Shipeng Bai and You Wu and Hong Liu and Xili Wang and Pingwei Sun and Jianchao Tan and Jiacheng Li and He Zhang and Yifan Lu and Jiaqi Zhang and Kefeng Zhang and Yuchen Xie and Xunliang Cai},
+  journal = {arXiv preprint arXiv:2612.17080},
+  year = {2026}
+}
+
+@article{loopahead,
+  title = {{LoopAhead: Speculating Ahead for Faster Decoding in Looped Language Models}},
+  author = {Zixuan Liu and Nan Xue and Rui Bao and Yuhang Xu and Xiaofeng Cao and Jiangchao Yao and Zhiyong Chen},
+  journal = {arXiv preprint arXiv:2610.21594},
+  year = {2026}
+}
+
+@article{loopfill,
+  title = {{LoopFill: Pipelined Multi-Token Speculative Decoding for Looped Transformers}},
+  author = {Siqi Zhu and Suozhi Huang and Yi Zhao and Jiaxuan You},
+  journal = {arXiv preprint arXiv:2611.19649},
+  year = {2026}
+}
+
+@article{loopskim,
+  title = {{LoopSkim: Lossless Multi-Depth Speculative Decoding for Looped Language Models}},
+  author = {Muhan Xiao and Shijian Li},
+  journal = {arXiv preprint arXiv:2611.19896},
+  year = {2026}
+}
+
+@article{loopflash,
+  title = {{LoopFlash: Multi-Token Self-Drafting and History Reuse for Looped Language Models}},
+  author = {Wenshuai Yao and Yuannuo Feng and Yizhe Chen and Wenyong Zhou},
+  journal = {arXiv preprint arXiv:2612.26350},
+  year = {2026}
+}
+
+@article{gaugerope,
+  title = {{GaugeRoPE: RoPE-Compatible Executable Latent Attention}},
+  author = {Yuanhang Gao and Xiangrui Yang and Lingyuan Meng and Yuanfeng Chen and Dongsheng Li},
+  journal = {arXiv preprint arXiv:2611.20524},
+  year = {2026}
 }
 
 @article{kvlingo2026,
@@ -898,7 +949,7 @@
   author = {Wasi Uddin Ahmad and Sean Narenthiran and Somshubra Majumdar and Aleksander Ficek and Siddhartha Jain and Jocelyn Huang and Vahid Noroozi and Boris Ginsburg},
   booktitle = {Conference on Language Modeling (COLM)},
   year = {2025},
-  note = {arXiv:2504.01943}
+  note = {{arXiv:2504.01943}}
 }
 
 @inproceedings{longalign,
@@ -906,7 +957,7 @@
   author = {Yushi Bai and Xin Lv and Jiajie Zhang and Yuze He and Ji Qi and Lei Hou and Jie Tang and Yuxiao Dong and Juanzi Li},
   booktitle = {Findings of the Association for Computational Linguistics: EMNLP 2024},
   year = {2024},
-  note = {arXiv:2401.18058}
+  note = {{arXiv:2401.18058}}
 }
 
 @article{apigenmt,
@@ -921,7 +972,7 @@
   author = {John Yang and Kilian Lieret and Carlos E. Jimenez and Alexander Wettig and Kabir Khandpur and Yanzhe Zhang and Binyuan Hui and Ofir Press and Ludwig Schmidt and Diyi Yang},
   booktitle = {Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track},
   year = {2025},
-  note = {arXiv:2504.21798}
+  note = {{arXiv:2504.21798}}
 }
 
 @article{zgcm2026,

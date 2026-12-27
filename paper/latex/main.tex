@@ -55,9 +55,10 @@ computational costs of these two phases. We find that much of the benefit of dee
 processing the prompt deeply while generating subsequent tokens with substantially fewer loops.
 
 A key obstacle to this asymmetric computation is that shallow decoders struggle to interpret the key-value (KV)
-representations produced by deeper prefill. We introduce \emph{LoopBridge}, a lightweight linear transformation that
-aligns deep prefill representations with shallow decoding. The transformation is applied once after prefill and
-introduces no additional per-token decoding computation.
+representations produced by deeper prefill. We introduce \emph{LoopBridge}, a lightweight post-prefill linear KV
+transformation---paired, when the target decode depth lies outside variable-depth pretraining, with a statically merged
+low-rank decoder update---that aligns deep prefill caches with shallow decoding without adding per-token decoding
+computation.
 
 Across dense and mixture-of-experts Looped Transformers ranging from 1.4B to 26.4B parameters, LoopBridge improves the
 accuracy--efficiency trade-off over symmetric looping, particularly at low decoding depths. On SWE-bench Verified, using
@@ -86,8 +87,8 @@ practical way to accelerate looped language models.
 Autoregressive Transformer inference splits into two phases with fundamentally different costs: \emph{prefill} processes
 all prompt tokens in parallel through each layer, whereas \emph{decode} repeats every layer sequentially for each
 generated token~\citep{distserve,splitwise}. Prior asymmetric approaches allocate heavier computation to prompts by
-coupling \emph{two separate networks}---encoder--decoder architectures, width-pruned two-stage models, or
-large-prefill/small-decode dual-model systems~\citep{deepshallow,llm2slm,tandem,overfill}---requiring two sets of
+coupling \emph{two separate networks}---encoder--decoder architectures, two-stage models storing separate full and
+fine-tuned pruned weights, or large-prefill/small-decode dual-model systems~\citep{deepshallow,llm2slm,tandem,overfill}---requiring two sets of
 weights and complicating multi-turn prefix reuse. \emph{Looped Transformers} instead repeat one shared layer block to
 vary effective depth within a \emph{single} set of weights~\citep{ut,huginn,ouro,inkling2}, yet standard deployments tie
 prefill and decode to the same loop count. Decoupling prefill and decode depth inside one looped backbone raises three
@@ -125,7 +126,7 @@ $4/2$ example, LoopBridge keeps the backbone frozen during $m$-pass prefill, pai
 cache---using \emph{tail pairing} with RoPE-commuting key scales on homogeneous RoPE loops (Ouro), or \emph{anchored
 pairing} ($D_1{\leftarrow}P_1$) with Global-3 cross-pass residual maps to preserve un-gated loop-1 geometry on
 hybrid-NoPE MoEs (Inkling-2)---and folds the lightweight linear update once after prefill, adding zero per-token bridge
-FLOPs during decoding (paying only a one-time post-prefill cost). Depending on the backbone and target depth, we either
+FLOPs during decoding. Depending on the backbone and target depth, we either
 keep decoder weights frozen ($r{=}0$, still learning the KV maps---distinct from training-free direct reuse) or
 statically merge an optional low-rank decoder update (LoRA; \citealp{lora}). For multi-turn agents, \emph{Dual-View
 Shadow APC} retains unmodified $m$-pass prefix blocks alongside mapped $n$-pass decode views, paired with CUDA-graph
@@ -135,20 +136,19 @@ Our experiments span dense (1.4B--2.6B Ouro) and sparse-MoE (26.4B Inkling-2) ba
 holding one shared LoopBridge adapter fixed on Ouro-2.6B isolates phase contributions without changing weights
 (Table~\ref{tab:alignedcells}, Section~\ref{sec:main}): from a common $2/2$ baseline (65.1\% 11-task mean), adding two
 prefill passes ($4/2$) raises accuracy by $+4.0$~percentage points (69.1\%), whereas adding two decode passes per token
-($2/4$) adds $+1.2$~percentage points (66.3\%; at $n{=}1$, $1/1{\to}4/1$ rises from 47.0\% to 58.2\%, $+11.2$~pp; equal
-pass increments do not imply equal compute). Second, on the 800 timed Ouro-2.6B requests under continuous batching
-($B{\in}\{1, 8, 32\}$; Figure~\ref{fig:batched}, Table~\ref{tab:batched}), LoopBridge~$4/1$ beats time-matched request
-mixtures of unmodified Original~1/1 and 2/2 by $+10.5$, $+9.8$, and $+12.4$~percentage points (a system-level validation
-at $n{=}1$, distinct from Figure~\ref{fig:motivation}c's $4/2$ hypothesis), while cross-backbone ablations
-(Table~\ref{tab:mechanism_ablation}) pinpoint when base pairing suffices, when learned KV maps add long-context and
-multi-depth gains, and when decode LoRA is required. Third, on a 26.4B coding agent across 500 SWE-bench Verified issues
-(262K context, custom bash-only harness; Table~\ref{tab:swe_main}, Section~\ref{sec:swe_bench}), naive Original~1/1
-incurs a \emph{token-inflation tax} that finishes slower than Original~2/2 (187.7 vs.\ 152.4~s), and even an
-equal-supervised-token Distilled~1/1 control stalls at 35.0\% on $\ge$128K prompts. By contrast, Stage-2
-LoopBridge~$4/1$ (3 evaluation seeds) cuts output tokens by 31\% vs.\ Distilled~1/1 ($+8.3$~pp at $1.47\times$ speed;
-52.8\% on $\ge$128K) and lowers expected model time per solved issue---including failed attempts---from 259.8~s to
-149.4~s ($-42.5\%$) versus Original~3/3 at 73.7\% vs.\ 76.2\% resolved ($-2.5$~pp; multi-turn agents and boundaries
-appear in Section~\ref{sec:results}).
+($2/4$) adds $+1.2$~percentage points (66.3\%; at $n{=}1$, $1/1{\to}4/1$ rises from 47.0\% to 58.2\%, $+11.2$~pp).
+Second, on the 800 timed Ouro-2.6B requests under continuous batching ($B{\in}\{1, 8, 32\}$; Figure~\ref{fig:batched},
+Table~\ref{tab:batched}), LoopBridge~$4/1$ beats time-matched request mixtures of unmodified Original~1/1 and 2/2 by
+$+10.5$, $+9.8$, and $+12.4$~percentage points, while cross-backbone ablations (Table~\ref{tab:mechanism_ablation})
+isolate when pairing, learned KV maps, and decode LoRA each help.
+
+Third, on a 26.4B coding agent across 500 SWE-bench Verified issues (262K context, custom bash-only harness;
+Table~\ref{tab:swe_main}, Section~\ref{sec:swe_bench}), naive Original~1/1 incurs a \emph{token-inflation tax} that
+finishes slower than Original~2/2 (187.7 vs.\ 152.4~s), and even an equal-supervised-token Distilled~1/1 control stalls
+at 35.0\% on $\ge$128K prompts. By contrast, Stage-2 LoopBridge~$4/1$ (3 evaluation seeds) cuts output tokens by 31\%
+vs.\ Distilled~1/1 ($+8.3$~pp at $1.47\times$ speed; 52.8\% on $\ge$128K) and lowers expected model time per solved
+issue---including failed attempts---from 259.8~s to 149.4~s ($-42.5\%$) versus Original~3/3 at 73.7\% vs.\ 76.2\%
+resolved ($-2.5$~pp; Section~\ref{sec:results}).
 
 Our contributions are threefold:
 \begin{itemize}
@@ -179,26 +179,30 @@ KV cache across passes~\citep{elr,dory,ouro}. We instead decouple prefill and de
 backbone.
 
 \paragraph{Adaptive depth and concurrent looped schedules.}
-Token-level early-exit and depth-batching methods~\citep{calm,layerskip,cdb} vary depth per generated token. Among
-concurrent looped-LM studies, \emph{LoopDuet}~\citep{loopduet} evaluates training-free $m{\le}n$ (the opposite regime,
-reducing prefill rather than decode; we test $m{<}n$ as a negative control in Section~\ref{sec:main}); \emph{Loop
-Behind}~\citep{loopbehind2026} pipelines trailing decode passes across consecutive tokens rather than executing native
-shallow decoding; and \emph{Late Entry}~\citep{lateentry2026} skips early decode passes ($k{\to}m$) via entry-boundary
-tuning and Wake verification (distinguishing skipping from deferring in Appendix~F of that paper). LoopBridge differs
-mechanistically by running native $1{\to}n$ decode passes in order over one-time aligned prompt caches, dissecting
-pairing vs.\ KV projection vs.\ decode LoRA across dense and 26.4B MoE backbones, and adding multi-turn APC agent
-serving.
+Token-level early-exit and depth-batching methods~\citep{calm,layerskip,cdb} vary depth per generated token (excluding
+shared-prefix caching in \citealp{cdb}). Among concurrent looped-LM studies, \emph{LoopDuet}~\citep{loopduet},
+\emph{LoopExit}~\citep{loopexit}, and \emph{SinkLoop}~\citep{sinkloop} investigate the opposite $m{\le}n$ regime
+(cutting prefill while keeping deep decoding; we test $m{<}n$ as a negative control in Section~\ref{sec:main}). Other
+concurrent methods keep deep-model outputs via multi-depth self-speculative
+drafting~\citep{loopahead,loopfill,loopskim,loopflash}, pipeline trailing decode loops across consecutive tokens
+(\emph{Loop Behind}; \citealp{loopbehind2026}, where unmodified Ouro exhibits severe key drift), or skip initial decode passes to enter at the final $n$ passes via two-stage full SFT and greedy Wake verification
+(\emph{Late Entry}; \citealp{lateentry2026}). LoopBridge instead runs native $1{\to}n$ decode passes in order
+over one-time aligned prompt caches with 0.02--2.4\% trained parameters, dissects pairing vs.\ KV projection vs.\ decode
+LoRA across dense and 26.4B MoE backbones, and closes the multi-turn APC agent serving loop.
 
 \paragraph{Dual-model asymmetry and cross-model KV translation.}
-Separate-network acceleration methods include encoder--decoder NMT splits~\citep{deepshallow}, two-stage width
-pruning~\citep{overfill}, shallow prefill~\citep{swiftkv}, large-prefill/small-decode dual
+Separate-network acceleration methods include encoder--decoder NMT splits~\citep{deepshallow}, two-stage full/pruned
+weight pairs~\citep{overfill}, shallow prefill~\citep{swiftkv}, large-prefill/small-decode dual
 models~\citep{llm2slm,tandem}, speculative decoding~\citep{specdecoding,specsampling}, and phase
-disaggregation~\citep{distserve,splitwise}. Concurrent \emph{KV-Lingo}~\citep{kvlingo2026} and
-\emph{BridgeKV}~\citep{bridgekv} (alongside cache-transfer designs~\citealp{yoco,kite,platoskey}) translate KV caches
-across \emph{distinct non-looped models} or fixed layer partitions, requiring a second model's weights. LoopBridge
-instead operates strictly within one looped backbone---requiring no smaller sister model---and solves both intra-model
-pass pairing (RoPE commutation and un-gated loop-1 anchoring) and multi-turn asymmetric APC prefix retention
-(Appendix~\ref{app:related}).
+disaggregation~\citep{distserve,splitwise}. Bespoke asymmetric architectures partition one network into KV-producing
+and KV-consuming stacks~\citep{yoco,kite}, while RoPE-compatible latent compression reduces single-model KV
+memory~\citep{gaugerope}. Closer to our problem, concurrent \emph{KV-Lingo}~\citep{kvlingo2026},
+\emph{BridgeKV}~\citep{bridgekv}, and \emph{CacheLink}~\citep{cachelink} translate KV caches across \emph{distinct
+non-looped models} (complementing closed-form cross-model hidden-state alignment in \citealp{platoskey}), requiring two
+sets of pretrained weights and separate per-model cache lines without single-backbone APC prefix sharing. LoopBridge
+instead operates strictly within one frozen looped backbone---requiring no smaller sister model---and introduces exact
+RoPE-commuting key scaling (avoiding post-RoPE length collapse), un-gated loop-1 anchored pairing for hybrid-NoPE MoEs,
+and multi-turn Dual-View Shadow APC (Appendix~\ref{app:related}).
 
 \begin{figure*}[t]
 \centering
@@ -294,8 +298,10 @@ Consider a coding agent that issues a bash command $A_{t-1}$ and receives tool o
 history to $H_t = [H_{t-1}, A_{t-1}, U_t]$. Under symmetric looping, APC reuses $[H_{t-1}, A_{t-1}]$ and prefills only
 $U_t$. Under asymmetric looping ($m{>}n$), $A_{t-1}$ was decoded with $n$ passes whereas the next prefill requires an
 $m$-pass history. Re-prefilling all of $H_t$ each turn dropped throughput to $0.52\times$ of cached 4/4 in a
-short-output test (Table~\ref{tab:mt_systems}), while folding projections in place overwrites the unmodified $m$-loop
-states needed by later turns (unlike one-way cross-model handoff; \citealp{kvlingo2026}).
+64K 8-turn test ($0.35\times$ on BrowseComp-Plus; Appendix~\ref{app:multiturn}, Table~\ref{tab:browsecomp}b), while
+folding projections in place overwrites the unmodified $m$-loop
+states needed by later turns (unlike dual-model multi-turn routing that maintains separate full cache lines per model
+without shared-prefix APC; \citealp{kvlingo2026}).
 
 We address this in vLLM with \textbf{Dual-View Shadow APC} (Policy~I-exact; Appendix~\ref{app:multiturn}). In the global
 attention layers, each slot stores one layer's KV cache for one pass, so the two repeated and two single-pass global
@@ -450,7 +456,8 @@ Dev-50 (Appendix~\ref{app:swe_ablations}).
 
 To test whether distillation tokens alone explain the gain, \textbf{Distilled~1/1} trains on the identical 35.04M
 supervised-token stream, optimizer, and learning-rate schedule (not separately tuned), while adapting pre-loop layers as
-well (78.2M vs.\ 61.0M trainable parameters; 137.3 vs.\ 26.5~GPU-h; matched decode throughput;
+well (78.2M vs.\ 61.0M trainable parameters; 137.3 vs.\ 26.5~GPU-h, $5.18\times$ more compute from pre-loop gradient
+checkpointing; matched decode throughput;
 Appendix~\ref{app:swe_details}). This compares complete systems at matched supervised tokens while changing prompt
 depth, cache mapping, and adapter placement. Because Dev-50 (initially inline-graded) guided configuration selection,
 Table~\ref{tab:swe_main} reports both Full~500 and Blind-450 under uniform decoupled timing (only Blind-450 excludes
@@ -638,7 +645,7 @@ accuracy falls faster than latency, whereas LoopBridge reduces model-seconds per
 \paragraph{Scope caveats.}
 Three caveats bound these multi-turn sweeps. First, both suites ran \emph{prior} to our \texttt{PIECEWISE} guard
 (Section~\ref{sec:mt_method}), misrouting $\le 512$-token follow-up turns into $n$-loop decode; the net bias on speed
-and accuracy cannot be bounded without re-running under the fixed path (Table~\ref{tab:impl}). Second, Stage-1 mixtures
+and accuracy cannot be bounded without re-running under the fixed path (Table~\ref{tab:impl}). Second, 26.4B general mixtures
 include \texttt{APIGen-MT-5k}~\citep{apigenmt} (synthesized on $\tau$-bench Airline/Retail environments: 0.2--0.6\%
 suffix tokens, 1.95--7.21\% of rows, including 3.0\% in our 0\%-template mix) without agent 13-gram filtering, though
 zero-APIGen \texttt{Telecom} still improves by $+1.8$ to $+13.2$~pp across depths, and BrowseComp-Plus seed keys differ
@@ -744,7 +751,7 @@ Table~\ref{tab:mechanism_ablation} isolates cache mapping and decoder adaptation
 the 5-Bench \texttt{top\_p=0.95} suite). On variable-depth \texttt{TML-d24-varloop} at 4/2 with a frozen decoder
 ($r{=}0$) and fixed anchored pairing, learning the 0.02\% Global-3 map raises 5-Bench accuracy from 68.4\% (direct
 anchored reuse) to 69.6\% ($+1.19$~pp before rounding, $+4.5$~pp on MRCR). Direct tail pairing already reaches 68.9\%,
-leaving an uncertain $+0.77$~pp advantage (CI [$-0.77, +2.38$]) for the learned map when both map and pairing change
+leaving an uncertain $+0.77$~pp advantage (CI [$-0.77, +2.38$]) when both map and pairing vary
 (though $+3.3$~pp on MRCR).
 
 To probe whether prompt KV alignment helps on items where deeper passes succeed, we select items where 4/4 scores
@@ -753,8 +760,8 @@ across 66 unique items; Appendix~\ref{app:inkling}). On the 41.1\%-template corp
 vs.\ 53.9\% for Original~2/2 (59.2\% gap recovery, vs.\ 1.4\% for tied 2/2 and 26.7\% for direct anchored 4/2).
 Crucially, removing the 41.1\% custom MRCR/BFS templates drops untied 4/2 recovery to 18.6\%, below matched 0\%-template
 tied 2/2 (28.7\%) and direct anchored 4/2 (Table~\ref{tab:varloop}). Together with \emph{Loop
-Behind}~\citep{loopbehind2026}, this supports a role for deeper cached prompt states, while showing that recovery
-magnitude depends heavily on training mixture.
+Behind}~\citep{loopbehind2026} on cross-loop KV fidelity, this supports a role for deeper cached context states, while
+showing recovery depends strongly on mixture.
 
 \paragraph{Operating regimes for KV maps vs.\ decode LoRA.}
 On Ouro multi-depth 4/1 (Table~\ref{tab:mechanism_ablation}a), adding RoPE KV maps over multi-$m$ LoRA lifts RULER-16K
@@ -762,37 +769,43 @@ by $+14.9$~pp (49.8$\to$64.7), whereas fixed-$m{=}4$ LoRA already competes on ov
 LoRA edges KV maps on HELMET and LongBench~v1 (Appendix~\ref{app:variants}). On fixed-depth \texttt{Inkling-2-Mini} 3/2,
 direct anchored reuse collapses to 2.2\% (93.2\% truncation), whereas combining Global-3 KV maps and $r{=}64$ LoRA
 reaches 57.7\% ($+5.7^\ast$ vs.\ Distilled~2/2; both components vary together). On variable-depth
-\texttt{TML-d24-varloop}, training-free Anchored~4/3 exceeds trained $r{=}0$ 4/3 on \texttt{top\_p=1.0}
+\texttt{TML-d24-varloop}, training-free Anchored~4/3 beats trained $r{=}0$ 4/3 at \texttt{top\_p=1.0}
 (Table~\ref{tab:official_align}), while decode LoRA helps on un-gated $n{=}1$ and long \texttt{top\_p=1.0} $n{=}2$
 retrieval.
 
 \paragraph{Prefill depth choice and task sensitivity.}
-Useful prefill depth varies by backbone and task rather than obeying a universal optimum. On Ouro, sweeps saturate near
+Useful prefill depth varies by backbone and task with no universal optimum. On Ouro, sweeps saturate near
 2--5 loops; on \texttt{TML-d24-varloop} (mid-trained across 1--5 loops at ratio 1:2:6:2:1 and post-trained at 3 loops;
-\citealp{inkling2}), $m{=}4$ is our primary evaluated point, yet a separate shared 0\%-template adapter (6M
-tokens/setting) scores 69.8\% at 3/2 vs.\ 68.4\% at 4/2 ($+1.41$~pp overall, CI [$-0.12, +2.97$]; $+2.51^\ast$ on
+\citealp{inkling2}), $m{=}4$ is our primary evaluated point, yet a shared 0\%-template adapter (6M
+tok/setting) scores 69.8\% at 3/2 vs.\ 68.4\% at 4/2 ($+1.41$~pp overall, CI [$-0.12, +2.97$]; $+2.51^\ast$ on
 3-Long, CI [$+0.33, +4.72$]; Table~\ref{tab:varloop}), and $m{=}5$ asymmetric bridges degrade below $m{=}4$
-(Tables~\ref{tab:official_align}, \ref{tab:browsecomp}b). Context-heavy retrieval and multi-turn coding/search agents
-benefit strongly even at $n{=}1$, whereas multi-step math and code synthesis often still prefer $n{\ge}2$.
+(Tables~\ref{tab:official_align}, \ref{tab:browsecomp}b). Context-heavy retrieval and coding/search agents
+benefit strongly even at $n{=}1$, whereas multi-step math and code synthesis prefer $n{\ge}2$.
 
 \section{Conclusion}
 
-With a single shared adapter on Ouro-2.6B, raising prefill depth from one to four passes improved 11-task accuracy at
-every tested decoding depth, including $+11.2$~pp at one decode pass. On variable-depth Inkling-2 at 4/2, learning a
-0.02\% prompt KV bridge with a frozen decoder improved 5-Bench accuracy over direct reuse at fixed anchored pairing,
-while its advantage over direct tail pairing remained uncertain and recovery proved sensitive to training mixture.
+Within a single frozen looped backbone, decoupling prefill and decode depth ($m{>}n$) unlocks substantial low-decode-depth
+gains without a second model. On Ouro-2.6B holding one shared adapter fixed, raising prefill depth from $2/2$ to $4/2$
+gained $+4.0$~pp (vs.\ $+1.2$~pp for $2/4$), and $1/1{\to}4/1$ rose $+11.2$~pp, with exact RoPE-commuting key scaling
+driving RULER-16K gains ($+14.9$~pp over multi-$m$ LoRA) and enabling one-cache storage. On 26.4B hybrid-NoPE MoEs,
+anchored Global-3 KV alignment rescued fixed-depth \texttt{Inkling-2-Mini} $3/2$ from 2.2\% to 57.7\% ($+5.7^\ast$ vs.\
+Distilled~2/2), while on variable-depth \texttt{TML-d24-varloop} $4/2$, a 0.02\% frozen-decoder bridge improved 5-Bench
+accuracy over fixed anchored direct reuse---though its margin over direct tail pairing remained uncertain and recovery
+proved sensitive to training mixture.
 
-Returning to our coding agent on SWE-bench Verified, Stage-2 LoopBridge~4/1 minimized expected model time per resolution
-among tested configurations (149.4~s at 73.7\%), saving 42.5\% relative to Original~3/3 (259.8~s at 76.2\%, $-2.53$~pp)
-and outperforming token-matched Distilled~1/1 by $+8.27$~pp at $1.47\times$ speed; compared with Original~2/2, it cost
-less per resolution with an uncertain resolution-rate difference. Deployment therefore balances the value of extra
-resolutions against decode speed, prefill share, and dual-cache memory.
+In multi-turn serving, Dual-View Shadow APC with \texttt{PIECEWISE} and twin-$G_{\text{full}}$ guards sustained
+98.4--98.6\% prefix-cache hit rates on SWE-bench Verified (matching symmetric APC's 98.2--98.9\%). Stage-2
+LoopBridge~$4/1$ eliminated naive $1/1$ token inflation ($-31\%$ tokens vs.\ Distilled~1/1; $+17.8$~pp at $\ge$128K) and
+minimized expected model time per resolution among tested configurations (149.4~s at 73.7\%), saving 42.5\% relative to
+Original~3/3 (259.8~s at 76.2\%, $-2.5$~pp) while outperforming equal-supervised-token Distilled~1/1 by $+8.3$~pp at
+$1.47\times$ speed ($5.18\times$ fewer training GPU-hours: 26.5 vs.\ 137.3~GPU-h). Deployment therefore balances the
+value of extra resolutions against decode speed, prefill share, and dual-cache memory.
 
 \section*{Limitations}
 
 Matched arms are timed on one GPU per run within each device class (GPU-A up to $B{=}32$ on Ouro and $B{=}64$ on
 Inkling-2; GPU-B for SWE-bench); multi-GPU serving, disaggregated serving, and head-to-head benchmarking against
-concurrent looped-decoding schedules~\citep{lateentry2026,loopbehind2026} remain future work. Under cold prefill-dominated
+concurrent looped-decoding and self-speculative schedules~\citep{lateentry2026,loopbehind2026,loopahead,loopfill,loopskim,loopflash} remain future work. Under cold prefill-dominated
 batching (240K prompts, 64 outputs, $B{=}32$), latency approaches 4/4 and prefill-interleaved TPOT rises
 $1.43$--$1.47\times$ while preserving accuracy (Table~\ref{tab:mt_systems}).
 
@@ -807,12 +820,13 @@ BrowseComp-Plus $n{=}2$ is non-significant ($p{=}0.11$), and \texttt{Inkling-2-M
 Data-hygiene and prototype limits: Ouro's 48M mix was not decontaminated (deep prefill amplifies overlapped items; clean
 HumanEval+ and Thinking MATH-500 dip at 4/2; RULER real QA, HELMET, and LongBench~v1 were unaudited;
 Appendix~\ref{app:training}); Inkling-2's 4/2 and 4/1 mixtures use 32--41\% custom MRCR/BFS templates, early 4K-window
-filtering left LongBench~v2 overlaps audited post-hoc, and Stage-1 includes 1.95--7.21\% \texttt{APIGen-MT-5k} rows
-without agent filtering (Appendix~\ref{app:inkling}); Lev gains fail OOD (\texttt{tier=far}; Appendix~\ref{app:lev});
-and at $n{=}3$, native 3/3 leaves little headroom (${\sim}97\%$ of 4/4) while $\le 52\text{K}$-trained bridges drift on
-512K MRCR. Finally, static shadow buffers add 30--70\% to the raw global KV pool, while the $5\times$ 80~GiB capacity
-drop (24K multi-turn vs.\ 128K single-turn; Section~\ref{sec:multiturn}) also reflects the serving-mode change and
-hybrid APC allocator; our vLLM prototype retains raw slots post-fold and schedules prefill chunks separately from decode.
+filtering left LongBench~v2 overlaps audited post-hoc, and 26.4B general mixtures include 1.95--7.21\%
+\texttt{APIGen-MT-5k} rows without agent filtering (Appendix~\ref{app:inkling}); Lev gains fail OOD (\texttt{tier=far};
+Appendix~\ref{app:lev}); and at $n{=}3$, native 3/3 leaves little headroom (${\sim}97\%$ of 4/4) while
+$\le 52\text{K}$-trained bridges drift on 512K MRCR. Finally, static shadow buffers add 30--70\% to the raw global KV
+pool, while the $5\times$ 80~GiB KV-capacity drop (27.4K vs.\ 136.5K cached tokens at 24K vs.\ 128K max length;
+Section~\ref{sec:multiturn}) also reflects the serving-mode change and hybrid APC allocator; our vLLM prototype retains
+raw slots post-fold and schedules prefill chunks separately from decode.
 
 
 \FloatBarrier
@@ -1216,38 +1230,40 @@ attention, and KV-residual quantization.
 
 \paragraph{Depth per phase and per token.} Halting~\citep{act,pondernet}, token-level early
 exit~\citep{deebert,depthadaptive,calm,layerskip,skipdecode}, and token routing~\citep{mod} spend depth per token.
-CALM must also fill the skipped layers' KV for later tokens. Our maps solve this problem per loop. Speculative
+CALM must also fill the skipped layers' KV for later tokens; our maps solve this per loop. Speculative
 decoding~\citep{specdecoding,specsampling} pairs a lightweight drafter with a deep verifier. Pause tokens add compute at
 prompt positions~\citep{pausetokens}. Deep-encoder/shallow-decoder models~\citep{deepshallow,llm2slm} and
 Tandem Transformers~\citep{tandem} spend more capacity on the prompt across separate networks. BridgeKV~\citep{bridgekv},
-concurrent with our work, prefills with a large model and decodes with a small model of the same family. It translates the
-prompt KV cache between them with a learned module, trained while both models stay frozen (an optional second stage
-adds LoRA to the small model). LoopBridge maps the cache between loops of one model instead. In
-contrast, SwiftKV~\citep{swiftkv} skips later layers for prompt tokens. Continuous Depth Batching~\citep{cdb} prefills
-at full depth, exits early during decode, and studies caches shared across depths. LoopDuet~\citep{loopduet},
-concurrent with our work, sets separate prefill and decode loop counts for Huginn and recurrent OLMo-2 without training,
-with prefill no deeper than decode. Huginn was trained with random loop counts, whereas Ouro was trained with a
-fixed number of loops (four in its later stages) and fails without an adapter when untied (Table~\ref{tab:main}).
+concurrent with our work, prefills with a large non-looped model and decodes with a small model of the same family,
+translating single-turn prompt KV caches via a nonlinear residual/MLP stitch (trained per model pair and dataset with
+de-RoPE/re-RoPE). LoopBridge maps the cache linearly between loops of one frozen looped model instead. Continuous Depth
+Batching~\citep{cdb} prefills at full depth, exits early during decode, excludes prefix caching, and reports single-slot
+Ouro collapse on GSM8K.
+
+Among concurrent looped-LM schedules, \emph{LoopDuet}~\citep{loopduet}, \emph{LoopExit}~\citep{loopexit}, and
+\emph{SinkLoop}~\citep{sinkloop} operate in the opposite $m{\le}n$ (shallow-prefill, deep-decode) regime---reducing
+prefill TTFT rather than per-token decode latency. Concurrent looped self-speculative
+frameworks~\citep{loopahead,loopfill,loopskim,loopflash} draft tokens from shallow loops and verify at full depth.
 \emph{Loop Behind}~\citep{loopbehind2026} independently disentangles a token's immediate readout depth from the loop
-depth of the KV cache it writes for later tokens, showing that extra loops pay off primarily by supplying deeper
-Loop~KV to subsequent tokens and proposing training-free pipelined execution of remaining decode loops. Whereas
-Loop Behind reuses unmodified weights across passes, LoopBridge explicitly mitigates
-cross-loop key/value subspace drift in one shot via a linear prompt KV bridge and characterizes where decode-side LoRA
-is additionally beneficial in our tested settings (fixed-depth backbones, un-gated $n{=}1$, and long \texttt{top\_p=1.0}
+depth of the KV cache it writes for later tokens, proposing training-free pipelined execution of remaining decode loops;
+however, unmodified Ouro collapses on GSM8K under cross-loop key drift. LoopBridge explicitly mitigates cross-loop
+key/value subspace drift in one shot via a linear prompt KV bridge and characterizes where decode-side LoRA is
+additionally beneficial in our tested settings (fixed-depth backbones, un-gated $n{=}1$, and long \texttt{top\_p=1.0}
 chains with 131K/196K caps; Table~\ref{tab:mechanism_ablation}).
-\emph{Late Entry}~\citep{lateentry2026} instead skips initial decode passes so new tokens enter directly at the final
-$n$ passes over a deep context cache, pairing lightweight entry-boundary tuning with Wake verification; its
-Appendix~F, Table~14 analyzes cache-completion policies (including omitted vs.\ lagged pipelined completion). By
-contrast, LoopBridge preserves standard loop-$1{\to}n$ decoding with zero rollback/verification stalls or pipelined
-cache repair, trading a one-shot prompt KV projection (0\% decode FLOPs) for exact native $n$-loop serving.
-Position-Aware Depth Decay~\citep{padd} skips
-more layers for later tokens. OverFill~\citep{overfill} decodes with a width-pruned model. Fixed Points
-Part~II~\citep{fixedpoints2} distills a light prefill network. POP~\citep{pop}, SPEED~\citep{speed}, and
-SEED~\citep{seedemit} prefill with less computation than they decode. Decode-Branch Transformers~\citep{decodebranch},
-PHD~\citep{phd}, and State-Prediction Separation~\citep{sps} add decode-side computation. Serving systems already run
-the two phases on separate hardware~\citep{distserve,splitwise,mooncake} or co-schedule them~\citep{sarathiserve} over
-paged KV memory~\citep{vllm}. Untying the loops lets each phase also use its own depth. We vary prefill and decode
-loops independently within one adapter and quantify the contribution of each.
+\emph{Late Entry}~\citep{lateentry2026} skips initial decode passes so new tokens enter directly at the final $n$ passes
+over a deep context cache, pairing multi-billion-token two-stage full SFT with greedy Wake verification and analyzing
+omitted versus lagged cache-completion policies. By contrast, LoopBridge trains 0.02--2.4\% parameters on 24--48M tokens
+and preserves native loop-$1{\to}n$ decoding with zero rollback/verification stalls or pipelined cache repair, trading a
+one-shot prompt KV projection (0\% decode bridge FLOPs) for exact $n$-loop serving with multi-turn APC.
+
+In non-looped architectures, SwiftKV~\citep{swiftkv}, POP~\citep{pop}, SPEED~\citep{speed}, and SEED~\citep{seedemit}
+prefill with less computation than they decode; Fixed Points Part~II~\citep{fixedpoints2} distills a light prefill
+network; Position-Aware Depth Decay~\citep{padd} skips more layers for later tokens; OverFill~\citep{overfill} maintains
+frozen full weights alongside fine-tuned width-pruned decode weights; and Decode-Branch
+Transformers~\citep{decodebranch}, PHD~\citep{phd}, and State-Prediction Separation~\citep{sps} add decode-side
+computation. Serving systems already run the two phases on separate hardware~\citep{distserve,splitwise,mooncake} or
+co-schedule them~\citep{sarathiserve} over paged KV memory~\citep{vllm}. Untying the loops lets each phase also use its
+own depth. We vary prefill and decode loops independently within one adapter and quantify the contribution of each.
 
 \paragraph{Asymmetric KV producers and consumers.} YOCO~\citep{yoco} has a self-decoder produce one global KV cache
 that a cross-decoder reads. YOCO-U~\citep{yocou} loops the self-decoder. Its global KV cache does not grow with the
@@ -1258,23 +1274,29 @@ looped model after pretraining and choose the prefill loops $m$ and decode loops
 \paragraph{Sharing and transferring state.} KV is shared across heads~\citep{mqa,gqa} and layers~\citep{cla,mlkv}. It
 is also evicted or compressed per token~\citep{streamingllm,h2o,snapkv,pyramidkv}. Both approaches are orthogonal to
 our per-loop reads and can be combined with them. MELT~\citep{melt} post-trains Ouro to keep one gated KV cache per
-layer shared by all loops, plus a sliding window over the last generated tokens. This decouples memory from depth, but it does not separate prefill from decode loops or measure which depths a task needs. Looped Latent Attention~\citep{lla}
+layer shared by all loops, plus a sliding window over the last generated tokens. This decouples memory from depth, but
+it does not separate prefill from decode loops or measure which depths a task needs. Looped Latent Attention~\citep{lla}
 compresses KV across loops, while BeNice!\@~\citep{benice} and LSTM-style looped transformers~\citep{lstmloop} share the
-KV cache.
+KV cache. BellowsKV~\citep{bellows} shares one latent across adjacent layers, and GaugeRoPE~\citep{gaugerope} studies
+RoPE-compatible latent execution for KV compression.
 PLatour~\citep{platour} injects a larger model's prefill states into a smaller decoder. Cache-to-Cache~\citep{c2c},
 HeteroFold~\citep{heterofold}, Swarm Telepathy~\citep{swat}, CacheLink~\citep{cachelink}, and
-KV-Lingo~\citep{kvlingo2026} transfer KV caches across distinct models (KV-Lingo distills lightweight token-by-token
-linear K/V translators for cross-model handoff and multi-turn routing), while Plato's Key~\citep{platoskey} shows that
-a closed-form orthogonal rotation and global scale transfer single-token factual hidden states across frozen LLMs and unlock
-18\% of a recipient's ``dark memories'' (facts stored in weights yet missed without a better key). BellowsKV~\citep{bellows}
-shares one latent across adjacent layers. Like CacheLink and KV-Lingo, we train linear KV translators through the
-decoder's output distribution, but across loop depths within one frozen looped backbone rather than across distinct
-models: tokens, layers, and positions align natively, enabling RoPE-commuting key scales (Ouro) or Global-3 cross-pass
-maps (Inkling-2) to scale to 256K--1M reasoning. Shifting from one-way cross-model handoff to multi-turn
-intra-model serving introduces a prefix-caching requirement: overwriting the prompt cache in place corrupts blocks
-needed by future turns, motivating Dual-View Shadow APC (Section~\ref{sec:mt_method}) to retain clean raw $m$-loop
-prefixes while folding only newly appended blocks into a parallel decode shadow view. For hybrid attention / linear-recurrence models~\citep{gdn,hymba}, state-swap interventions~\citep{afendulev}
-and LatentPort~\citep{latentport} study the two kinds of state.
+KV-Lingo~\citep{kvlingo2026} transfer KV caches across distinct non-looped models (KV-Lingo distills lightweight
+token-by-token linear K/V translators between separate pretrained models and switches independent per-model cache lines
+during multi-turn routing while noting length-extrapolation breakdown for post-RoPE linear maps), while Plato's
+Key~\citep{platoskey} shows that a closed-form affine map (centering, orthogonal rotation, and uniform scale) transfers
+single-token factual hidden states across frozen LLMs and unlocks 24.5\% of a recipient's ``dark memories'' (facts
+stored in weights yet missed without a better key).
+
+Whereas CacheLink and BridgeKV train nonlinear residual/MLP cross-model translators and KV-Lingo translates between
+distinct non-looped models, LoopBridge trains lightweight linear KV bridges across recursion depths within one frozen
+looped backbone: tokens, layers, and positions align natively, enabling exact RoPE-commuting key scales (Ouro,
+including one-cache storage) or Global-3 cross-pass maps (Inkling-2) to scale to 256K--1M contexts. Shifting from
+dual-model cache-line switching to single-model multi-turn serving with shared-prefix APC introduces a prefix-retention
+requirement: overwriting the prompt cache in place corrupts blocks needed by future turns, motivating Dual-View Shadow
+APC (Section~\ref{sec:mt_method}) to retain clean raw $m$-loop prefixes while folding only newly appended blocks into a
+parallel decode shadow view. For hybrid attention / linear-recurrence models~\citep{gdn,hymba}, state-swap
+interventions~\citep{afendulev} and LatentPort~\citep{latentport} study the two kinds of state.
 
 
 \section{Training Details}
