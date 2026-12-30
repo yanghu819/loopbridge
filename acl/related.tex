@@ -1,0 +1,28 @@
+\section{Related Work}
+
+\paragraph{Allocating depth across phases.}
+Deep encoders paired with shallow decoders exploit the parallelism of source processing in machine translation~\citep{deepshallow}.
+Language models can similarly assign prefill to a large network and generation to a smaller one~\citep{llm2slm,overfill}.
+Looped Transformers offer a way to vary depth while sharing weights across passes~\citep{ut,huginn,ouro}.
+LoopDuet jointly selects prefill and decode depths to reduce prompt processing time~\citep{loopduet}.
+FastLoop overlaps loops of consecutive tokens in an exact parallel decoder and separately introduces approximate shortcuts, including single-pass prefill~\citep{fastloop2026}.
+We study when spending \emph{more} passes on the prompt improves accuracy at a fixed shallow decode depth.
+
+\paragraph{Which passes produce the next token?}
+Loop Behind finds that deeper keys and values from earlier tokens account for much of the gain from a second loop on Dory.
+It predicts after the first pass and pipelines the remaining passes alongside subsequent tokens~\citep{loopbehind2026}.
+Late Entry starts each new token at one of the final passes, then completes its full-depth cache in the background.
+Optional Wake verification uses these completed states to correct predictions~\citep{lateentry2026}.
+LoopBridge runs passes $1$ through $n$ in order and leaves generated tokens at that depth for the rest of the turn.
+
+\paragraph{Speculative decoding.}
+Self-speculative methods use early predictions to draft tokens for verification at greater depth~\citep{layerskip,loopahead,loopfill}.
+In 2DSD, early loops guide a block drafter while later loops verify candidates~\citep{kim2026twodsd}.
+On the variable-loop Inkling model we also study~\citep{inkling2}, 2DSD reuses a single drafter across three, four, and five target passes.
+LoopBridge samples directly from the shallow decoder without verification, so its output distribution can differ from that of the deep model.
+
+\paragraph{Translating prompt caches.}
+KV-Lingo, BridgeKV, and CacheLink learn to transfer prompt caches between models~\citep{kvlingo2026,bridgekv,cachelink}.
+Within a looped model, even passes with identical weights can produce different key and value distributions.
+LoopBridge pairs each decode pass with a prompt pass and transforms the cached states once after prefill.
+For multi-turn generation, it retains the original deep prefix separately so that the next turn can extend it.

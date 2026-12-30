@@ -1,0 +1,148 @@
+\section{Where do extra passes help?}
+\label{sec:experiments}
+
+We use two types of comparisons. First we change only the loop counts within a shared adapter. We then train variants that change the mapping or decoder at fixed depth. These controls answer different questions from the complete agent comparison in Section~\ref{sec:agent}.
+
+\subsection{Varying depth with fixed weights}
+
+We train one adapter on 48M answer tokens for the dense Ouro-2.6B model~\citep{ouro}, drawing prefill and decode depths independently from one to four during training. The same 63.3M trainable parameters serve all 16 combinations at evaluation. They include per-pass KV maps and rank-16 attention updates shared across decode passes. We score each combination on eleven tasks covering knowledge, reasoning, code generation and long-context retrieval. Each task has equal weight regardless of its size (Appendix~\ref{app:training}).
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{Decode passes $n$} \\
+\cmidrule(lr){2-5}
+Prefill $m$ & 1 & 2 & 3 & 4 \\
+\midrule
+1 & 47.0 & 57.2 & 59.7 & 60.4 \\
+2 & 55.3 & 65.1 & 66.0 & 66.3 \\
+3 & 57.6 & 68.9 & 70.2 & 70.0 \\
+4 & \textbf{58.2} & \textbf{69.1} & \textbf{70.8} & \textbf{70.7} \\
+\midrule
+Native $n/n$ & 44.2 & 63.7 & 70.8 & 71.9 \\
+\bottomrule
+\end{tabular*}
+\caption{Eleven-task mean score (\%) on Ouro-2.6B. Each column holds decoding depth fixed. The upper four rows use the same LoopBridge weights. The last row uses the unmodified backbone.}
+\label{tab:depth}
+\end{table}
+
+Starting at $2/2$, two extra prefill passes raise the mean from 65.1 to 69.1, while two extra decode passes raise it to 66.3 (Table~\ref{tab:depth}).
+These changes have different costs. The latter adds two passes for \emph{each} generated token.
+At $n=1$, moving from one to four prefill passes gains 11.2 points, with 8.3 of those points coming from the second pass alone.
+
+The mean hides different responses to depth.
+At $n=2$, the fourth prefill pass raises MATH-500 from 58.2 to 66.4 but lowers GSM8K from 68.7 to 66.3 and RULER-16K from 76.1 to 73.5.
+At $n=3$, even $4/3$ only matches native $3/3$ on average.
+The largest gains occur at low decode depths, where the native model has lost the most accuracy.
+Even then, task overlap matters.
+On HumanEval+, the shared adapter's $4/2$ gain over $2/2$ is 6.4 points on prompts with a detected 13-token match in the training mixture and zero on the remaining 70 prompts (Appendix~\ref{app:data}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_batched.pdf}
+\caption{Ouro-2.6B on 800 requests across four tasks. The gray line interpolates between serving requests at native $1/1$ and $2/2$. The arrows measure the gain in percentage points over this mixture at the same mean time. For continuous batching, time is total elapsed time divided by requests served.}
+\label{fig:batch}
+\end{figure*}
+
+\subsection{Accuracy at a fixed time budget}
+
+To measure the cost of the extra prefill passes, we serve 200 requests each from GSM8K, MATH-500, BBH and MMLU-Pro on one GPU. We use greedy generation and compare configurations on the same prompts. At batch size one, native $4/4$ and $2/2$ take 40.01 and 20.36 seconds per request, respectively. Decoding accounts for 19.52 seconds of this difference, including changes in output length.
+We also time continuous batching at 8 and 32 active requests (Appendix~\ref{app:timing}).
+
+A simple alternative to splitting phases is to give some requests two passes throughout and others only one.
+We choose the proportion of $2/2$ requests so that the mixture has the same mean time as LoopBridge $4/1$. This comparison assumes assignment independent of task difficulty.
+LoopBridge improves accuracy over the mixture by 10.5, 9.8 and 12.4 points at batches 1, 8 and 32 (Figure~\ref{fig:batch}).
+At batch 32, however, it still takes 0.691 seconds per request versus 0.586 for native $1/1$.
+Its answers are longer (354 vs.\ 300 tokens), and prefill occupies 27\% of elapsed time versus 15\%.
+At the same decode depth, both the extra prefill and the longer answers cost time.
+
+\subsection{Separating the map from adaptation}
+\label{sec:ablation}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+\textbf{Ouro-2.6B} ($4/1$) & Mean & RULER \\
+\midrule
+Direct reuse & 28.7 & 8.0 \\
+LoRA only, fixed $m=4$ & \textbf{58.6} & 58.3 \\
+LoRA only, varying $m$ & 56.6 & 49.8 \\
+LoRA + map, varying $m$ & 58.2 & \textbf{64.7} \\
+\midrule
+\textbf{Inkling-2} ($4/2$) & Mean & MRCR \\
+\midrule
+Native $2/2$ & 66.9 & 72.6 \\
+Learned map, $2/2$ & 67.0 & 76.7 \\
+Direct reuse, anchored & 68.4 & 77.7 \\
+Direct reuse, tail & 68.9 & 78.9 \\
+Learned map, anchored & \textbf{69.6} & \textbf{82.2} \\
+\bottomrule
+\end{tabular*}
+\caption{Effect of cache mapping. The upper block uses tail pairing and reports the eleven-task mean and RULER-16K. The lower block freezes the decoder and reports the five-task mean and MRCR at 512K. All scores are on a 0--100 scale.}
+\label{tab:map}
+\end{table}
+
+\paragraph{Adapted decoder.}
+Ouro's backbone was trained to run four passes in its final training phase.
+At $4/1$, training just the rank-16 LoRA weights with the tail cache already recovers much of the loss from direct reuse (Table~\ref{tab:map}).
+When prefill depth varies during training, adding the learned map raises the mean by 1.6 points and RULER-16K by 14.9.
+A LoRA-only adapter specialized to $m=4$ slightly exceeds the shared adapter on the overall mean.
+The clearest advantage of the map in this comparison is in long-context retrieval.
+
+\paragraph{Frozen decoder.}
+On the variable-depth 26.4B sparse model \texttt{TML-d24-varloop}~\citep{inkling2}, we can hold decoder weights fixed and train only the 4.46M mapping parameters.
+For this experiment we use nucleus sampling with $p=0.95$ and average GPQA Diamond, LiveCodeBench, LongBench v2, GraphWalks and MRCR (Appendix~\ref{app:inkling}).
+At fixed anchored pairing, learning the map raises the mean by 1.19 points before rounding.
+Direct tail reuse is already competitive. The mapped model's advantage over it is 0.77 points (95\% interval $[-0.77,2.38]$).
+
+The training mixture also matters.
+Custom retrieval and graph prompts account for 41\% of supervised tokens in this experiment.
+Comparing learned $4/2$ and $2/2$ maps trained with these prompts gives a 2.65-point gain.
+Removing the prompts from both training runs at the same token budget reduces the estimate to 0.70 points, with an interval spanning zero.
+Appendix~\ref{app:data} reports the overlap analysis.
+
+\subsection{Single-turn generation at long context}
+\label{sec:single}
+
+Do the gains extend to longer generations without tools?
+We use three tasks from the variable-depth model's evaluation protocol with unrestricted sampling ($p=1$) and average four attempts per item.
+GPQA Diamond measures reasoning accuracy, GraphWalks measures F1 for sets of reachable nodes in 256K contexts, and MRCR measures retrieval by string similarity in contexts of up to 512K tokens.
+This protocol uses larger generation limits than the five-task comparison above.
+Table~\ref{tab:single} reports each metric separately.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Model & GPQA & Graph & MRCR & Mean \\
+\midrule
+Native $4/4$ & 82.6 & 65.2 & 95.5 & 81.1 \\
+Native $3/3$ & 83.5 & 62.2 & 90.1 & 78.6 \\
+$4/3$ KV only & 82.6 & 62.4 & 84.6 & 76.5 \\
+\midrule
+Native $2/2$ & 78.3 & 55.5 & 68.2 & 67.3 \\
+$4/2$ KV only & 80.7 & 57.2 & 70.6 & 69.5 \\
+$4/2$ + LoRA & 80.2 & 60.7 & 76.9 & 72.6 \\
+\midrule
+Native $1/1$ & 69.6 & 20.2 & 21.5 & 37.1 \\
+$4/1$ + LoRA & 72.7 & 50.0 & 36.8 & 53.2 \\
+\bottomrule
+\end{tabular*}
+\caption{Single-turn scores on variable-depth Inkling-2. All asymmetric rows use learned maps. The LoRA variants train on 24M tokens and the KV-only variants on 12M. Graph denotes GraphWalks.}
+\label{tab:single}
+\end{table}
+
+At one decode pass, the largest gain over the native model is on GraphWalks, where the score rises from 20.2 to 50.0.
+The same configuration remains far below native $2/2$ on MRCR.
+Truncated responses depress our native $1/1$ mean by 1.9 points relative to the published model card~\citep{inkling2}, so we limit comparisons to our own runs.
+At two decode passes, $4/2$ with decoder adaptation improves the three-task mean by 5.3 points over $2/2$.
+Its gain over the KV-only model combines a larger training budget with a change in trainable parameters.
+At three passes, the mapped model falls below native $3/3$ on retrieval and in the mean.
+The small gap between native $3/3$ and $4/4$ leaves less to recover, while the cache must still work far beyond the context lengths used for adapter training.

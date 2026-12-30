@@ -1,0 +1,402 @@
+\section{Dense model experiments}
+\label{app:training}
+
+\subsection{Training a shared adapter}
+
+We freeze Ouro-2.6B~\citep{ouro} in BF16 and draw one $(m,n)$ uniformly
+from $\{1,2,3,4\}^2$ per single-example microbatch. Each decode pass,
+layer and KV head has its own key and value maps, initialized to the
+identity. The head dimension is 128. All decode passes share rank-16
+LoRA updates to the query, key, value and output projections, with
+$\alpha=16$ and no dropout. These updates account for 12,582,912 of the
+63,307,776 trainable parameters.
+
+The 48M-token training schedule draws 45\% of its answer tokens from
+OpenThoughts-114k~\citep{openthoughts}, 40\% from T\"ulu~3
+SFT~\citep{tulu3}, 5\% from LongAlpaca-12k~\citep{longlora} and
+10\% from FineWeb-Edu~\citep{fineweb}. We use a plain user and
+assistant format, with at most 7,680 prompt tokens and 1,024 answer
+tokens. Consecutive FineWeb-Edu windows advance by 2,048 tokens and
+overlap by 75\%.
+
+For example $i$ with answer $a_i$, let $P_{it}$ and $Q_{it}$ be
+the next-token distributions of the frozen 4/4 teacher and the
+student on the same history. The implementation minimizes
+\begin{equation}
+  \frac{\sum_i\sum_{t=1}^{|a_i|}D_{\mathrm{KL}}(P_{it}\Vert Q_{it})}
+       {\sum_i (|a_i|-1)} .
+  \label{app:ouro-loss}
+\end{equation}
+The first answer token contributes to the numerator. The denominator
+also defines the token budget for both LoopBridge and the distilled
+baselines. We accumulate gradients over 24 examples and use AdamW
+with $(\beta_1,\beta_2)=(0.9,0.95)$, zero weight decay and gradient
+norm clipping at 1.0. After a linear warmup over 2\% of the tokens,
+the learning rate decays by a cosine schedule from $10^{-4}$ to
+$10^{-5}$. The first training run took 4.2 hours on eight GPUs.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Task & Items & 2/2 & 3/2 & 4/2 \\
+\midrule
+MMLU           & 14,042 & 67.6 & 72.9 & 73.5 \\
+MMLU-Pro       &    420 & 47.4 & 53.8 & 54.0 \\
+BBH            &  1,620 & 69.1 & 73.7 & 73.5 \\
+ARC-Challenge  &  1,172 & 62.4 & 64.3 & 65.0 \\
+HellaSwag      & 10,042 & 77.5 & 78.1 & 78.3 \\
+Winogrande     &  1,267 & 73.1 & 75.8 & 75.1 \\
+GSM8K          &  1,319 & 64.7 & 68.7 & 66.3 \\
+MATH-500       &    500 & 57.2 & 58.2 & 66.4 \\
+HumanEval+     &    164 & 66.5 & 73.2 & 70.1 \\
+MBPP+          &    378 & 61.6 & 63.2 & 64.3 \\
+RULER-16K      &    520 & 68.6 & 76.1 & 73.5 \\
+\midrule
+Macro mean     &        & 65.1 & 68.9 & 69.1 \\
+\bottomrule
+\end{tabular*}
+\caption{Ouro-2.6B scores (\%) with two decode passes and a single
+shared adapter (training seed 1). The small change in the mean from
+3/2 to 4/2 includes a gain on MATH-500 and losses on GSM8K,
+HumanEval+ and RULER.}
+\label{app:ouro-tasks}
+\end{table}
+
+\subsection{Scoring and prompt sensitivity}
+
+Table~\ref{app:ouro-tasks} gives the item counts for the eleven-task
+mean. We use the language model evaluation harness~\citep{lmeval} for
+MMLU~\citep[5-shot]{mmlu}, ARC-Challenge~\citep[25-shot]{arc},
+HellaSwag~\citep[10-shot]{hellaswag} and Winogrande~\citep[5-shot]{winogrande}.
+MMLU-Pro~\citep{mmlupro} uses 30 items per subject and five
+chain-of-thought examples. BBH~\citep{bbh} uses 60 items per subtask
+and three examples. Both require strict answer matching, as does
+three-shot GSM8K~\citep{gsm8k}. On the same Native 4/4 outputs,
+extracting the last number raises GSM8K from 69.4\% to 86.7\%.
+
+For MATH-500~\citep{math,lightman2023lets}, we use a zero-shot
+Minerva prompt~\citep{minerva} and compare the last boxed answer
+with the reference using \texttt{math-verify}, falling back to the
+Minerva closing sentence. At $n=2$, increasing $m$ from one to four
+raises the shared adapter's score from 56.0\% to 66.4\%. With four
+public Minerva examples, it falls from 63.8\% to 45.8\%. Thus even
+the direction of this effect depends on the prompt.
+
+For HumanEval+ and MBPP+~\citep{humaneval,mbpp}, we use the EvalPlus
+chat template, decode greedily for at most 768 tokens, sanitize the
+code and run the extended tests~\citep{evalplus}. RULER-16K
+uses 40 examples for each of 13 tasks~\citep{ruler}.
+
+\subsection{What the timing runs measure}
+\label{app:timing}
+
+We time 200 requests each from GSM8K, MATH-500, BBH and MMLU-Pro.
+At batch size one we average two passes in opposite orders. At
+batch sizes eight and 32 we average three passes with continuous
+batching. The decoder advances active requests together. Each
+replacement prompt prefills alone while the other requests wait.
+The reported wall time per request divides elapsed time by the
+number of requests served. Individual response latency can differ
+substantially from this quantity.
+
+Long completions matter even on tasks with short median answers.
+On MMLU-Pro at batch size one, the median LoopBridge 4/1 completion
+has 98 tokens. On 29 of the 200 requests it reaches the 2,048-token
+limit without an answer, compared with 15 for Distilled 1/1 and four
+for Native 1/1. The median and 90th percentile times for LoopBridge
+4/1 are 3.7 and 73.1 seconds, respectively.
+
+\section{Sparse model experiments}
+\label{app:inkling}
+
+\subsection{Adapter training}
+
+On variable-depth Inkling-2~\citep{inkling2}, the 4/2 and 4/3
+KV-only adapters train 4.46M and 6.55M parameters, respectively.
+Both use anchored pairing and forward KL from Native 4/4.
+We cycle 10.99M distinct supervised token positions from 8,343
+teacher completions to reach 12M tokens. Removing the 2,943 custom
+retrieval and graph prompts leaves 6.48M token positions. Matching
+the budget then requires 1.85 passes through the remaining examples,
+compared with 1.09 through the full mixture.
+
+The upstream prompts include OpenCodeReasoning, OpenThoughts and
+LongAlign~\citep{opencodereasoning,openthoughts,longalign}, along
+with APIGen-MT-5k and SWE-smith~\citep{apigenmt,swesmith}.
+Removing our templates still leaves upstream synthetic data.
+
+We use the AdamW settings above with a global batch of 32, length
+bucketing, a linear warmup over 3\% of the token budget and cosine
+decay to one tenth of the peak rate. The peak is $10^{-4}$ for the
+KV-only runs. The 24M-token 4/2 variant with rank-128 decoder LoRA
+uses the same full mixture, frozen attention sinks and a peak rate
+of $1.5\times10^{-4}$. Its comparison with KV-only changes both
+the adapter and training budget.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Benchmark & Items & $p=1$ & $p=0.95$ \\
+\midrule
+GPQA Diamond       & 198 & 131,072 & 65,536 \\
+GraphWalks BFS     & 100 & 196,608 & 98,304 \\
+MRCR v2            & 100 & 131,072 & 65,536 \\
+LiveCodeBench v6   & 175 & ---     & 65,536 \\
+LongBench v2       & 503 & ---     & 57,344 \\
+\bottomrule
+\end{tabular*}
+\caption{Generation limits in tokens per attempt on Inkling-2.
+The three-task and five-task protocols differ in both the nucleus
+sampling threshold $p$ and the generation budget.}
+\label{app:caps}
+\end{table}
+
+\subsection{Single-turn evaluation}
+
+At each setting in Table~\ref{app:caps}, we average four attempts per
+item at temperature 1 with high reasoning effort, then average items
+within each task and give tasks equal weight. Intervals use 5,000
+paired bootstrap draws over items within each task, keeping attempts
+for a given item together.
+
+We score GPQA Diamond and LongBench v2 by answer choice
+\citep{gpqa,longbenchv2} and run generated Python solutions on
+LiveCodeBench v6~\citep{livecodebench}. On GraphWalks
+BFS 256K~\citep{openai_graphwalks}, we compute F1 on the set of
+nodes in the last bracketed list marked as the final answer. Our
+parser accepts bold text, backticks and multiline lists. Missing
+lists score zero. On eight-needle MRCR v2~\citep{openai_mrcr},
+we use the 256K--512K split. Responses missing the required random
+prefix receive zero. Otherwise we remove that prefix and apply
+Python's \texttt{SequenceMatcher} similarity to the remaining
+response and reference.
+
+\section{SWE-bench Verified}
+\label{app:swe}
+
+\subsection{Training the coding agent}
+
+Both the 4/1 agent and Distilled 1/1 train on the same 35,035,058
+supervised tokens. For teacher and student distributions $P$ and
+$Q$ at an answer position, we form $M=\beta P+(1-\beta)Q$ and
+optimize the scaled generalized Jensen--Shannon divergence
+\citep{gkd}
+\begin{equation}
+  \frac{\beta D_{\mathrm{KL}}(P\Vert M)
+    +(1-\beta)D_{\mathrm{KL}}(Q\Vert M)}
+       {\beta(1-\beta)} ,
+  \label{app:jsd}
+\end{equation}
+with $\beta=0.30$ throughout. Both stages use a frozen 4/4 teacher
+and rank-128 LoRA. LoopBridge uses tail pairing. Distilled 1/1
+also adapts layers before the recurrent block, bringing its
+trainable parameter count to 78.2M versus 61.0M for LoopBridge.
+
+Stage 1 runs for 558 updates at a peak learning rate of
+$1.5\times10^{-4}$. Coding accounts for about 26\% of the tokens
+and custom retrieval and graph templates for about 32\%.
+Stage 2 starts from the learned weights with a fresh optimizer
+and a peak rate of $5\times10^{-5}$. We pair 9,647 coding-agent
+prefixes from ZGCM-1.5-Data~\citep{zgcm2026} with continuations
+sampled from Native 4/4 and mix them with 4,175 general examples.
+Each source contributes about 5.62M available answer tokens.
+Training consumes 13,536 of 13,822 examples in 423 updates.
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+ & & \multicolumn{4}{c}{Full 500} & \multicolumn{4}{c}{Blind-450} \\
+\cmidrule(lr){3-6}\cmidrule(l){7-10}
+Configuration & Seed & Solved & $b$ & $c$ & $p_{\rm adj}$ &
+Solved & $b$ & $c$ & $p_{\rm adj}$ \\
+\midrule
+Native 4/4 & 42 & 379 & 70 & 18 & $3.12\times10^{-7}$ & 343 & 61 & 15 & $1.28\times10^{-6}$ \\
+Native 3/3 & 42 & 381 & 67 & 13 & $1.03\times10^{-8}$ & 342 & 57 & 12 & $5.24\times10^{-7}$ \\
+Native 2/2 & 42 & 360 & 63 & 30 & $3.05\times10^{-3}$ & 325 & 54 & 26 & $4.65\times10^{-3}$ \\
+Native 1/1 & 42 & 294 & 28 & 61 & $3.05\times10^{-3}$ & 261 & 22 & 58 & $5.61\times10^{-4}$ \\
+Distilled 1/1 & 42 & 327 & --- & --- & --- & 297 & --- & --- & --- \\
+\midrule
+LoopBridge 4/1 stage 1 & 42 & 358 & 55 & 24 & $3.05\times10^{-3}$ & 322 & 46 & 21 & $4.65\times10^{-3}$ \\
+LoopBridge 4/1 stage 2 & 42 & 370 & 61 & 18 & $1.52\times10^{-5}$ & 331 & 50 & 16 & $3.00\times10^{-4}$ \\
+LoopBridge 4/1 stage 2 & 43 & 369 & 66 & 24 & $1.09\times10^{-4}$ & 330 & 55 & 22 & $1.30\times10^{-3}$ \\
+LoopBridge 4/1 stage 2 & 44 & 366 & 57 & 18 & $7.97\times10^{-5}$ & 327 & 46 & 16 & $1.23\times10^{-3}$ \\
+\bottomrule
+\end{tabular*}
+\caption{Paired SWE-bench Verified outcomes against Distilled 1/1
+(seed 42). The row model alone solves $b$ issues and the reference
+alone solves $c$. We report two-sided exact McNemar tests with Holm
+adjustment across all 16 comparisons. The two splits share 450 issues.}
+\label{app:pairs}
+\end{table*}
+
+\subsection{Development decisions}
+
+We drew Dev-50 proportionally by repository with at least one issue
+from each of the 12 repositories (split seed 0). These issues guided
+the choice of depth, training recipe and harness. Blind-450 excludes
+them. Some early development runs graded patches inline, so we
+restrict timing comparisons to runs with separate offline grading.
+
+On Dev-50 the 32M-token 4/2 adapter with value maps and LoRA took
+158.3 seconds per attempt, close to Native 2/2 at 155.9 seconds
+on these issues in the full run. Stage 2 at 4/1 took 113.0 seconds.
+This motivated the focus on 4/1. We did not train a stage 2
+counterpart at 4/2.
+
+With separate grading, stage 1 solved 37 development issues, a
+variant trained with external model continuations solved 35 and
+stage 2 solved 40. The latter two runs also differed in training
+budget and tool formatting. These single-seed observations informed
+selection and cannot isolate the effect of the continuation source.
+
+\subsection{Inference and grading}
+
+Our custom bash-only harness allows 250 model calls per issue
+\citep{swebench,swebench_verified}. Each call counts, including
+malformed tool calls, which return an error observation. We append
+the original integer token IDs to the history. Sampling uses
+temperature 1, $p=1$ and high reasoning effort. Within the
+262,144-token model context, the runner computes a remaining
+allowance $R=245{,}760-L-4{,}096$ for a prompt of $L$ tokens.
+It stops if $R\leq256$ and otherwise allows up to
+$\min(16{,}384,R)$ new tokens on that call.
+
+The unmodified \texttt{swebench} 4.1.0 grader evaluates patches
+offline. Nine issues involve tests that require network access,
+and on one further issue the log parser records a failure despite
+242 passing tests. All ten issues remain in the denominator and
+score zero across all nine runs. On one of the nine network cases,
+the stage 2 run with seed 43 failed during sandbox initialization
+before the first model call. Its outcome under successful
+initialization is unknown.
+
+\subsection{Paired comparisons}
+
+Table~\ref{app:pairs} separates sampling variability from variation
+across issues. Across three evaluation seeds of one stage 2
+checkpoint, the mean and sample standard deviation of resolution
+are $73.67\pm0.42$\% on Full 500 and $73.19\pm0.46$\% on Blind-450.
+The corresponding model times per attempt are $110.03\pm2.47$
+and $110.02\pm2.83$ seconds. We compute time per resolution within
+each run, including all failures in total model time, then average
+these ratios across seeds. Tool execution and grading are excluded.
+
+For the held-out confidence intervals we first average the three binary outcomes
+for each issue, subtract the comparator's outcome for that same
+issue and resample issues with replacement 5,000 times (Python random seed 0, issue identifiers in sorted order). We use the
+2.5th and 97.5th percentiles of the mean differences. These intervals
+condition on the trained checkpoints and the sampled runs.
+
+\section{Data overlap and template dependence}
+\label{app:data}
+
+\subsection{Ouro}
+
+We did not filter the 48M-token training mix for benchmark overlap.
+A retrospective comparison searches for exact spans of 13 raw
+tokens from the extracted question. It flags 94 of 164 HumanEval+
+prompts, 93 of 378 MBPP+ prompts and 101 of 500 MATH-500 questions.
+Missing or shorter questions remain in the evaluation. They include
+2,696 of 14,042 MMLU items and 247 of 1,172 ARC-Challenge items.
+We did not screen RULER-16K, which includes 80 question-answering
+items from SQuAD and HotpotQA.
+
+Holding the adapter fixed does not remove this concern. On
+HumanEval+, the 4/2 advantage over 2/2 is 6.4 percentage points
+on the 94 flagged prompts and zero on the other 70. For MATH-500,
+the 4/1 advantage over 1/1 is 14.9 points on flagged items and
+6.3 elsewhere. These subsets can also differ in difficulty, so
+the differences do not identify an effect of training exposure.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Selection & Items & Gain & 95\% CI \\
+\midrule
+All items & 503 & $+1.99$ & $[0.25,3.73]$ \\
+No 20-token match & 427 & $+2.22$ & $[0.23,4.10]$ \\
+No 13-word match & 307 & $+3.34$ & $[0.98,5.78]$ \\
+13-word match & 196 & $-0.13$ & --- \\
+\bottomrule
+\end{tabular*}
+\caption{LongBench v2 accuracy differences in percentage points
+for KV-only 4/2 versus Native 2/2 at $p=0.95$. Each matching
+rule starts from all 503 items. The last row gives a point estimate.}
+\label{app:overlap}
+\end{table}
+
+\subsection{Inkling-2}
+
+An early filter examined only a 4K-word window. A later search
+for exact spans of 20 token IDs against the 12M-token training
+mixture found matches for 76 LongBench v2 items and one
+LiveCodeBench item. It found none on GPQA Diamond or the evaluated
+100-item MRCR and GraphWalks splits.
+
+For a second comparison we decode the training prompts and answers,
+lowercase the text and extract runs of ASCII letters and digits.
+We search for matching 13-word sequences throughout the evaluated
+LongBench v2 contexts, which are truncated in the middle to at most
+990,000 tokens. This flags 196 items, or 198 with the original
+untruncated contexts. Matches include table entries, legal boilerplate
+and passages shared with LongAlign. One question or choice matches
+and belongs to the 196 flagged items. Table~\ref{app:overlap} shows
+how the estimated gain changes with the overlap definition.
+
+\paragraph{Custom training prompts.}
+Procedural MRCR and breadth-first search prompts supply 41.05\%
+of the supervised tokens in the full KV-only mixture. Even without
+verbatim matches, these prompts teach the forms of the evaluation
+tasks. At $p=0.95$, changing from KV-only 2/2 to KV-only 4/2 with
+the full mixture improves the five-task mean by 2.65 points
+(95\% CI $[1.14,4.16]$). After removing the custom prompts from
+both runs, the estimate is 0.70 points ($[-0.93,2.27]$).
+The data therefore leave substantial uncertainty about the gain
+from extra prefill passes without this training material.
+
+\paragraph{Coding agent.}
+The original single-turn filter did not cover SWE-bench Verified.
+For stage 2 we checked both halves of the mixture against all
+500 issue identifiers, 12-character commit prefixes, two
+100-character excerpts per problem statement and repository paths.
+A subsequent search found no exact issue identifiers or commit
+prefixes of eight or more characters. These checks cover identifiable
+matches in the adaptation data. They cannot establish what the
+backbone encountered during pretraining.
+
+\section{Reproducibility and availability}
+\label{app:repro}
+
+The public release contains training and evaluation code, per-item
+scores, timing records, provenance information, 24 adapter checkpoints
+and nine prepared data archives. The SWE-bench records include 4,500
+issue-level rows, the Dev-50 identifiers, the paired counts and grader
+excerpts. These records support recomputing the reported aggregates
+without running inference. The base models and restricted benchmark
+inputs such as GPQA require separate access.
+
+The stage 2 checkpoints for both 4/1 and Distilled 1/1, the tokenized
+stage 2 mixture, the full patch archive, per-turn cumulative input
+counts and individual records from the earlier development runs
+are pending release. Consequently the released scores allow
+reanalysis of the paired comparisons, while independent regrading
+of all nine runs still requires the patches.
+
+Inkling-2 inference uses the 19~GB quantized checkpoint with
+predominantly 4-bit experts, 8-bit weights in the last four layers
+and BF16 non-expert projections. Training used a separate roughly
+49~GB BF16 text-only conversion. The conversion script, exact vLLM
+development commit and minor versions of PyTorch and Transformers
+for these runs are unavailable, limiting exact replication.

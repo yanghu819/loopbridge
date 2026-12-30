@@ -1,0 +1,98 @@
+\section{LoopBridge}
+\label{sec:method}
+
+\subsection{Choosing a prompt cache for each pass}
+
+A looped Transformer runs the same block of layers repeatedly. Although the
+weights are shared, each pass produces its own keys and values (KV) for
+every prompt position. We write $m/n$ for a schedule with $m$ passes
+during prefill and $n$ passes per decoding step. The frozen backbone
+processes prompt positions in parallel within each prefill pass.
+Each additional decode pass runs once for every
+new token, so the cost of deepening the decoder grows with answer length.
+
+For example, our 26.4B backbone has six layers before the loop, twelve in the shared block and six after it.
+A token takes $12+12n$ layer executions during decoding.
+Reducing $n$ from four to one cuts this count from 60 to 24.
+The actual time saving also depends on output length, memory traffic and how often the prompt cache can be reused.
+
+\paragraph{The first answer token.} In our vLLM implementation for Inkling-2, all prompt
+tokens receive $m$ passes. The final prompt position predicts the first answer token $y_1$, which
+then enters the $n$-pass decoder to predict $y_2$. Our PyTorch runner for
+Ouro switches to $n$ passes at the last prompt token, so the shallow
+decoder already predicts $y_1$.
+
+Let $P_p$ denote prefill pass $p$ and $D_k$ decode pass $k$. We choose a
+base cache $P_{j(k)}$ for each $D_k$ (Figure~\ref{fig:method}a).
+\emph{Tail pairing} aligns the final passes by setting
+$j(k)=\max(1,m-n+k)$. This recovers the usual pairing at equal depths
+and reuses $P_1$ for extra early passes when $n>m$. At $4/2$, the two
+decode passes read $P_3$ and $P_4$. We use this rule for Ouro and
+whenever $n=1$.
+
+Inkling-2 skips its recurrent gate on the first pass~\citep{inkling2}.
+Feeding $P_3$ to $D_1$ would therefore supply states produced with a
+gate to a pass that operates without it. For $m\geq n\geq 2$, we use
+\emph{anchored pairing} on Inkling-2. We set $j(1)=1$ and keep the tail
+rule for $k\geq 2$, giving $P_1$ and $P_4$ at $4/2$.
+
+\subsection{Mapping prompt keys and values}
+
+Even after pairing, a decode pass may attend to deeper prompt states
+than it encountered during symmetric training. We learn a residual
+correction to the selected cache. For one prompt position, layer and
+KV head, let $K_p,V_p\in\mathbb{R}^{d_h}$ be the states from $P_p$.
+For $X\in\{K,V\}$, we compute
+\begin{equation}
+  \widetilde X_k = X_{j(k)} + \sum_{p=1}^{m}\Delta^X_{k,p}X_p .
+  \label{eq:bridge}
+\end{equation}
+Each linear map $\Delta^X_{k,p}$ is shared across positions. Setting all
+corrections to zero gives direct reuse. We fold the learned maps into
+the prompt cache once after prefill (Figure~\ref{fig:method}b).
+During generation, $D_k$ attends to these stored vectors alongside its
+own growing answer cache, with no further bridge computation.
+
+\paragraph{Ouro.}
+Only the paired pass contributes to each map. We represent each rotary
+coordinate pair of a key as a complex number $z$. The learned key
+transformation multiplies it by a complex scalar $c$ per frequency,
+which commutes with the position rotation~\citep{rope} since
+$c(e^{i\theta}z)=e^{i\theta}(cz)$. Values use a full matrix per head.
+
+\paragraph{Inkling-2.}
+The global attention layers use no rotary embeddings, so we learn full
+key and value matrices. Our \emph{Global-3} variant mixes all $m$ passes
+at repeated layers 11 and 17 (zero-based) and maps the single output of post-loop
+layer 23. This gives $2mn+1$ pairs of matrices per head. Layer 5 and
+all 20 local layers retain their original states.
+
+\paragraph{Decoder adaptation.}
+During training we freeze the backbone, run a full-depth teacher on the same token history, and fit the student's next-token distribution at answer positions.
+Ouro minimizes forward KL divergence. On the sparse model we use forward KL for the frozen-decoder runs and generalized Jensen--Shannon divergence~\citep{gkd} for the coding agent.
+The teacher is absent at inference.
+The KV-only variant ($r=0$) keeps the decoder frozen. We also train
+variants with rank-$r$ LoRA updates~\citep{lora} merged into the
+decoder before inference. On a single GPU, Inkling-2 then requires
+about 0.95~GiB for a separate copy of the non-expert projections.
+
+\subsection{Reusing prefixes across tool calls}
+
+An agent generates action $A$ at depth $n$ and receives tool output $U$.
+The next prefill needs both at depth $m$. Overwriting the raw prompt
+cache with mapped states would also invalidate the earlier history for
+deep prefill. Our \emph{Dual-View Shadow APC} retains raw blocks for
+automatic prefix caching (APC) in vLLM~\citep{vllm} and a separate
+mapped view for decoding. We reuse complete 64-token prefix blocks
+ending before $A$, recompute the trailing partial block together with
+$A$ and $U$ at depth $m$, and map only the newly computed positions.
+
+Counting one global layer at one pass as a slot, the raw cache occupies
+$2m+2$ slots. The mapped view adds $2n+1$, or 50\% of raw global KV
+memory at $4/2$. This ratio excludes local attention and allocator costs.
+
+Short tool turns can resemble decoding during CUDA graph capture.
+For prefills of up to 512 uncached tokens, we bind piecewise graph
+capture and replay to $m$ passes. For a single uncached token, we
+capture a separate full graph at depth $m$ so that a prefix hit leaving
+one prompt token still runs prefill.

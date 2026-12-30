@@ -1,0 +1,138 @@
+\section{Cost per resolved software issue}
+\label{sec:agent}
+
+A software agent both chooses how much to generate and changes the context for its next step.
+We therefore measure the cumulative cost of the resulting trajectory on SWE-bench Verified.
+We use the same variable-depth 26.4B backbone as in Section~\ref{sec:ablation}.
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Blind-450 (held out)} & \multicolumn{3}{c}{Full 500 (includes Dev-50)} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Configuration & Solved (\%) & s/issue & s/solved & Solved (\%) & s/issue & s/solved \\
+\midrule
+Native $4/4$ & \textbf{76.22} & 258.25 & 338.82 & 75.80 & 256.89 & 338.91 \\
+Native $3/3$ & 76.00 & 198.82 & 261.60 & \textbf{76.20} & 197.93 & 259.75 \\
+Native $2/2$ & 72.22 & 151.98 & 210.43 & 72.00 & 152.37 & 211.63 \\
+Native $1/1$ & 58.00 & 189.18 & 326.17 & 58.80 & 187.67 & 319.17 \\
+Distilled $1/1$ & 66.00 & 163.15 & 247.20 & 65.40 & 161.54 & 247.01 \\
+\midrule
+LoopBridge $4/1$, stage 1 & 71.56 & 134.21 & 187.55 & 71.60 & 132.52 & 185.08 \\
+LoopBridge $4/1$, stage 2 & 73.19 & \textbf{110.02} & \textbf{150.34} & 73.67 & \textbf{110.03} & \textbf{149.38} \\
+\bottomrule
+\end{tabular*}
+\caption{SWE-bench Verified under a common bash-only harness. Seconds per issue and per resolution use the same total model time, including failed attempts, divided by the number attempted and solved, respectively.
+Stage 2 averages three evaluation seeds of one checkpoint. All other rows use seed 42.}
+\label{tab:swe}
+\end{table*}
+
+\subsection{Protocol and comparisons}
+
+\paragraph{Training.}
+Stage 1 distills $4/1$ on 24M general answer tokens from a frozen $4/4$ teacher.
+Stage 2 adds 11M tokens, mixing general examples with teacher continuations of coding-agent prompts from ZGCM-1.5-Data~\citep{zgcm2026}.
+Both stages learn tail-paired KV maps and rank-128 decoder updates.
+We also train a symmetric $1/1$ student on the same 35.04M supervised tokens with the same learning-rate schedule.
+It can adapt the layers before the recurrent block as well.
+Consequently it updates 78.2M parameters compared with 61.0M for LoopBridge and uses more training compute (137.3 vs.\ 26.5 GPU-hours).
+This comparison controls the training stream while changing depth, adapter placement and cache mapping together.
+
+\paragraph{Evaluation.}
+We reserve 50 issues for selecting the configuration and report the remaining 450 as our primary comparison. We also give results on all 500 for comparability (Table~\ref{tab:swe}).
+Our custom harness gives the agent up to 250 shell interaction steps.
+A separate offline grader executes the tests.
+All coding runs use the same class of single GPU with prefix caching.
+The server supports 262,144 tokens. The runner caps the budget at 245,760, with an additional 4,096-token margin and at most 16,384 new tokens per step.
+We sample at temperature 1 without nucleus truncation.
+We sum elapsed model request times, including the wait for responses, and exclude tool execution and grading.
+For run $s$, let $t_{is}$ denote this sum for issue $i$ and $r_{is}$ indicate success.
+The cost per resolution is
+\begin{equation}
+ C_s=\frac{\sum_i t_{is}}{\sum_i r_{is}} .
+\end{equation}
+We average $C_s$ across runs. This cost accounts for time spent on unsuccessful attempts, unlike averaging latency over successes alone.
+
+\paragraph{Uncertainty.}
+For the final $4/1$ model we evaluate one checkpoint with three sampling seeds. All baselines use one seed.
+We average the three outcomes for each issue, subtract the corresponding baseline outcome and resample the 450 issues together with their paired results.
+We report pointwise 95\% percentile intervals from 5,000 draws. Appendix~\ref{app:swe} gives the paired counts and multiplicity-adjusted tests for individual runs.
+
+\subsection{Resolution and time}
+
+On held-out issues, the final $4/1$ model improves over Distilled $1/1$ by 7.19 percentage points ($[4.07,10.37]$), while reducing time per resolution from 247.20 to 150.34 seconds.
+With the same sampling seed, LoopBridge alone solves 50 issues and the distilled model alone solves 16.
+The stage 1 model already solves 71.56\%, before the additional coding-agent adaptation.
+
+Relative to native $3/3$, LoopBridge saves 42.5\% per resolution and gives up 2.81 points ($[-5.04,-0.67]$).
+Native $4/4$ solves one more held-out issue than $3/3$ at a further cost of 77 seconds per resolution.
+The difference between LoopBridge and native $2/2$ is smaller and uncertain ($+0.96$ points, $[-1.26,3.33]$).
+The data support a time saving at this operating point but do not establish equivalent resolution rates.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_swe_mechanism_decomp.pdf}
+\caption{All 500 SWE-bench Verified issues. (a) Output length and effective generation rate jointly determine model time. Dashed lines connect points of equal time. (b) Model seconds per resolved issue, counting failed attempts. Here the percentage reduction uses native $4/4$ as its reference.}
+\label{fig:tokens}
+\end{figure*}
+
+\subsection{Why does the agent finish sooner?}
+
+\paragraph{Length at comparable throughput.}
+Across all 500 issues, the distilled student and LoopBridge both generate roughly 280 tokens per second.
+Yet the distilled model averages 45.3K generated tokens per issue, compared with 31.2K for LoopBridge (Figure~\ref{fig:tokens}).
+Mean interaction length falls from 106.7 to 86.7 steps.
+To see whether this difference simply reflects different sets of solved issues, we also examine the 239 issues solved by all seven configurations at seed 42.
+Here the two models generate 28,651 and 20,489 tokens at 295.5 and 292.1 tokens per second, respectively.
+This selected subset describes successful trajectories only. The full-set comparison includes failures as well.
+
+\paragraph{Long histories.}
+To group issues consistently, we use the peak prompt length of the same reference run, native $4/4$, for every model.
+On the 60 issues reaching 131,072 tokens, native and distilled $1/1$ both solve 35.0\%.
+LoopBridge solves 52.8\% on average, approaching the 55.0\% of native $3/3$ but trailing $4/4$ at 61.7\%.
+The reference length itself depends on the agent's actions. This split describes a workload and cannot isolate the effect of context length.
+
+\subsection{What prefix reuse changes}
+\label{sec:reuse}
+
+The turn after a tool call illustrates why the model needs both cache views.
+Suppose the agent reads a large source file, issues a short command, and receives an exit code.
+The command was generated at depth one. On the next turn its tokens and the exit code must run at depth four, but the raw prefix holding the source file can be reused.
+In a trace of 47,909 SWE-bench turns, 18,897 (39.4\%) used the short-prefill path described in Section~\ref{sec:method}.
+For these calls, classifying a request solely by its shape can silently substitute shallow decoding for deep prefill.
+We checked that binding the graph to the prefill depth restored matching log probabilities on the tested paths.
+Across all 500 issues the final $4/1$ model achieves a server-level prefix-cache hit rate of 98.37\%.
+It can therefore process a long history at each step while recomputing only its most recent portion.
+The mapped view at $4/1$ adds 30\% to the raw global KV pool, which reduces the number of sequences that fit in memory.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Model & First token & Decode & Overall \\
+\midrule
+Native $4/4$ & 6.95 & 434 & 132 \\
+Native $3/3$ & 5.42 & 550 & 169 \\
+Native $2/2$ & 3.94 & 748 & 231 \\
+Native $1/1$ & 2.43 & 1,162 & 370 \\
+\midrule
+$4/3$ KV only & 7.00 & 550 & 138 \\
+$4/2$ KV only & 6.93 & 750 & 149 \\
+$4/1$ proxy & 6.88 & 1,182 & 162 \\
+\bottomrule
+\end{tabular*}
+\caption{Single-turn serving on one GPU with four 128K prompts and 512 generated tokens each. We report mean seconds to first token and aggregate tokens/s during decoding and over the complete batch. The $4/1$ proxy uses an earlier rank-64 adapter.}
+\label{tab:cold}
+\end{table}
+
+An isolated request with a long prompt has a different cost profile.
+To measure this case, we serve four 131,072-token prompts and generate 512 tokens each on the GPU used for the single-turn experiments.
+Table~\ref{tab:cold} separates the time to first token from steady-state decoding.
+At $4/2$, decoding throughput nearly matches native $2/2$, but the longer wait for the first token reduces overall throughput from 231 to 149 tokens per second.
+For the earlier $4/1$ checkpoint, a $2.72\times$ decode speedup over $4/4$ becomes just $1.22\times$ over the full batch.
+These measurements illustrate why decoding speed alone cannot predict the cost of a new workload.

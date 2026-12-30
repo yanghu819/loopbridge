@@ -1,0 +1,93 @@
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\graphicspath{{figures/}}
+\hypersetup{pdfauthor={},pdftitle={LoopBridge: Deep Prefill, Shallow Decode for Efficient Looped Transformers}}
+
+\title{LoopBridge: Deep Prefill, Shallow Decode\\for Efficient Looped Transformers}
+\author{Anonymous ACL submission}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Faster token generation can slow down a language model agent if it needs more tokens to solve a task.
+We study how to allocate recurrent computation between reading the prompt and generating a response.
+LoopBridge transforms the prompt key--value cache once after deep prefill so that a shallow decoder can reuse it.
+For multi-turn tasks, we retain the original cache for subsequent prefill alongside the transformed cache for decoding.
+With a shared adapter on Ouro-2.6B, increasing prefill depth from two to four loops raises mean accuracy across eleven tasks from 65.1\% to 69.1\%.
+Increasing decoding depth instead yields 66.3\%.
+On 450 SWE-bench Verified issues held out from configuration selection, a 26.4B model using four prefill loops and one decoding loop resolves 73.2\% of issues, compared with 66.0\% for a single-loop model distilled on the same training tokens.
+Relative to native three-loop inference, the resolution rate falls from 76.0\% to 73.2\%, while model time per resolved issue falls from 262 to 150 seconds, excluding tool execution.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+A coding agent that reads a file, edits it, and runs a test pays for every token it generates along the way.
+Making each token cheaper need not make the task cheaper.
+On SWE-bench Verified~\citep{swebench,swebench_verified}, a 26.4B looped Transformer decodes $1.46\times$ as fast at one recurrent pass as at two.
+Yet model time per issue rises from 152 to 188 seconds across 500 issues.
+The one-pass agent averages 52,700 output tokens and 130 steps.
+How much of the deeper model's ability to solve a task can we retain at a shallow decoding depth?
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{blind450.pdf}
+\caption{SWE-bench Verified on 450 held-out issues.
+Each label gives prefill/decode passes. Dark circles use the native model. Costs include failed attempts. Points toward the upper left solve more issues at lower cost.}
+\label{fig:overview}
+\end{figure}
+
+Looped Transformers apply a shared block repeatedly~\citep{ut,huginn,ouro,inkling2}.
+This lets us decide how many times to process the prompt independently of how many passes to spend on each new token.
+The distinction matters because prompt positions can be processed in parallel, while generation proceeds sequentially~\citep{distserve,splitwise}.
+We write $m/n$ for $m$ prefill passes and $n$ decode passes.
+On 800 requests to Ouro-2.6B, reducing both depths from $4/4$ to $2/2$ saves 19.65 seconds per request and costs 12.0 percentage points of accuracy.
+Just 0.13 seconds of the saving comes from prefill.
+This suggests keeping the deeper prompt computation and shortening only the repeated decode step.
+
+Two obstacles arise when the two depths differ.
+First, a shallow decoder must interpret keys and values produced by passes it never runs.
+On Ouro-2.6B, directly feeding the fourth prompt cache to a one-pass decoder drops the eleven-task mean from 44.2\% at native $1/1$ to 28.7\%.
+Second, an agent revisits its own outputs.
+The shallow states produced while writing an action do not provide the deep prefix needed to interpret the tool's reply.
+
+We introduce \emph{LoopBridge}, which pairs each decoding pass with a prompt cache, learns a linear correction to its keys and values, and folds the correction into the cache once per prefill.
+The decoder can then attend to the transformed prompt without applying the map at every step.
+A separate view of the original prefix lets the next turn extend the deep context without reprocessing the entire history.
+
+We first vary both depths with one fixed adapter to isolate where additional passes help.
+We then compare cache mappings with and without decoder adaptation on dense and sparse backbones.
+Finally, we measure complete agent runs, including failed attempts (Figure~\ref{fig:overview}).
+Here $4/1$ generates 31\% fewer tokens than a token-matched distilled $1/1$ model across all 500 issues.
+The two models decode at comparable rates, so the shorter trajectories yield a substantial time saving.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig0_method.pdf}
+\caption{LoopBridge at $4/2$. (a) Tail pairing uses the last two prefill passes. Anchored pairing keeps the first pass aligned across phases. (b) The bridge adds a learned residual to the selected prompt states. The resulting cache serves every decoding step. Optional low-rank updates are merged into the decoder weights.}
+\label{fig:method}
+\end{figure*}
+\input{related}
+\input{method}
+\input{experiments}
+\input{agent}
+\input{discussion}
+
+\bibliography{references}
+
+\clearpage
+\appendix
+\input{appendix}
+\end{document}

@@ -1,0 +1,25 @@
+\section{Conclusion}
+
+A looped model can invest more computation in the context while keeping generation shallow.
+With fixed weights, extra prompt passes account for much of the improvement available at small decode depths.
+The value of a learned cache map depends on the backbone and training mixture.
+On software issues, the practical gain comes from combining a fast decoder with shorter trajectories.
+For workloads that prioritize the highest resolution rate, deeper native inference remains preferable.
+
+\section*{Limitations}
+
+Our coding-agent comparison measures complete configurations.
+We did not retrain $4/1$ with an identity cache map and the same decoder updates on the coding data.
+The agent results therefore leave the map's individual contribution unresolved.
+Our three evaluation seeds share one checkpoint, and the reported intervals do not capture training variance or uncertainty across independent baseline runs.
+The custom shell harness, hardware and sampling settings constrain comparisons with other agents.
+
+We evaluated one class of NVIDIA GPU for the dense model and single-turn serving, and a different class for the coding agent.
+The exact device models are unspecified. All measured speed comparisons use the same hardware within each workload.
+The additional cache view consumes memory, and short outputs can leave little decoding time to save.
+Model request time excludes tool latency, so a slow test suite can reduce the saving seen by a user.
+The dense training data contain benchmark overlaps and the sparse training mixture includes task-specific templates.
+The retrospective analyses in Appendix~\ref{app:data} cannot rule out additional contamination.
+
+\section*{Acknowledgments}
+We used OpenAI Codex to help condense the manuscript, review related work, write analysis and plotting code, and prepare the \LaTeX{} source.
