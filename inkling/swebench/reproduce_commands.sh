@@ -87,32 +87,57 @@ step_serve_distilled_1_1() {
 }
 
 step_serve_lb_4_1() {
+  local ckpt="${1:-./checkpoints/lb_4_1_agent_v10/checkpoint-11m.pt}"
   python3 inkling/swebench/vllm_loopbridge_dualgraph.py serve --model ./TML-d24-varloop-research \
+    --loopbridge-repo . \
     --mode loopbridge --m 4 --n 1 --pass-pairing tail --adaptive-ctx-threshold 1000000000 \
-    --checkpoint ./checkpoints/lb_4_1_agent_v10/checkpoint-11m.pt \
+    --checkpoint "${ckpt}" \
     --port 8000 --max-model-len 262144
 }
 
-step_eval_swebench() {
-  local seed="${1:-42}"
-  local out_dir="./runs/full500_s250/lb_4_1_stage2_s${seed}"
-
-  python3 inkling/swebench/eval_swebench_minimal.py --mode gold_smoke \
+step_gold_smoke() {
+  local oci_args=()
+  [[ -d ./oci_ghcr ]] && oci_args=(--oci-cache-dir ./oci_ghcr)
+  python3 inkling/swebench/eval_swebench_minimal.py --mode gold_smoke --subset gold3 \
     --dataset-jsonl ./data/swe_bench_verified.jsonl \
-    --rootfs-dir ./rootfs_cache --oci-cache-dir ./oci_ghcr \
+    --rootfs-dir ./rootfs_cache "${oci_args[@]}" \
     --output ./runs/gold_smoke
+}
+
+# Usage (after starting the matching server on port 8000):
+#   step_eval_swebench orig_3_3 42
+#   step_eval_swebench distilled_1_1_35m 42
+#   step_eval_swebench lb_4_1_stage1 42
+#   for s in 42 43 44; do step_eval_swebench lb_4_1_stage2 "$s"; done
+step_eval_swebench() {
+  local arm_tag="${1:-lb_4_1_stage2}"
+  local seed="${2:-42}"
+  if [[ "${arm_tag}" =~ ^[0-9]+$ && $# -eq 1 ]]; then
+    echo "ERROR: pass <arm_tag> [seed], e.g.: step_eval_swebench lb_4_1_stage2 ${arm_tag}" >&2
+    return 2
+  fi
+  local arm_run="${arm_tag}_s${seed}"
+  local out_dir="./runs/full500_s250/${arm_run}"
+  local oci_args=()
+  [[ -d ./oci_ghcr ]] && oci_args=(--oci-cache-dir ./oci_ghcr)
+
+  if [[ ! -f ./runs/gold_smoke/gold_smoke_summary.json ]]; then
+    step_gold_smoke
+  fi
 
   python3 inkling/swebench/eval_swebench_minimal.py --mode eval --skip-grade \
+    --arm-name "${arm_run}" \
     --model ./TML-d24-varloop-research \
     --dataset-jsonl ./data/swe_bench_verified.jsonl \
-    --rootfs-dir ./rootfs_cache --oci-cache-dir ./oci_ghcr \
+    --rootfs-dir ./rootfs_cache "${oci_args[@]}" \
     --subset full --max-steps 250 --max-context-tokens 245760 \
     --temperature 1.0 --top-p 1.0 --reasoning-effort high --seed "${seed}" \
     --urls http://127.0.0.1:8000 --output "${out_dir}"
 
   python3 inkling/swebench/eval_swebench_minimal.py --mode grade \
+    --arm-name "${arm_run}" \
     --dataset-jsonl ./data/swe_bench_verified.jsonl \
-    --rootfs-dir ./rootfs_cache --oci-cache-dir ./oci_ghcr \
+    --rootfs-dir ./rootfs_cache "${oci_args[@]}" \
     --output "${out_dir}"
 }
 
@@ -122,4 +147,4 @@ step_verify_metrics() {
     --dev50 inkling/results/swebench/dev50_ids.json
 }
 
-echo "Functions ready: step_build_prefixes step_rollout_onpolicy step_train_lb_v10 step_train_distilled_1_1 step_serve_orig step_serve_distilled_1_1 step_serve_lb_4_1 step_eval_swebench step_verify_metrics"
+echo "Functions ready: step_build_prefixes step_rollout_onpolicy step_train_lb_v10 step_train_distilled_1_1 step_serve_orig step_serve_distilled_1_1 step_serve_lb_4_1 step_gold_smoke step_eval_swebench step_verify_metrics"

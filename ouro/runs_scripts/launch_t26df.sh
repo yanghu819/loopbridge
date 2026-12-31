@@ -1,6 +1,6 @@
 #!/bin/bash
 # launch_t26df.sh GPUS PORT: the Ouro-2.6B-Thinking distillation control with the first answer token supervised
-# (arm D, --first-target), once all of GPUS are idle; then its eight Table 16 / Figure 9 benchmarks,
+# (arm D, --first-target), once all of GPUS are idle; then its eight Table 17 / Figure 10 benchmarks,
 # queued for grid_worker.sh (run names T26-Df-*, T26x-Df-*, T26ne-Df-helmet).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

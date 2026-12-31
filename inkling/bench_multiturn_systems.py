@@ -93,7 +93,7 @@ def _stream_completion_with_ids(
     tokenizer,
     seed: int = 42,
 ) -> tuple[dict, list[int]]:
-    """Stream completion and return both timing dict and exact generated token IDs for strict APC prefix continuity."""
+    """Stream completion and return timing dict + re-tokenized assistant IDs (`gen_tokens` logs requested `max_tokens`)."""
     payload = {
         "model": model,
         "prompt": prompt_ids,
@@ -137,6 +137,7 @@ def _stream_completion_with_ids(
     rec = {
         "prompt_tokens": len(prompt_ids),
         "gen_tokens": max_tokens,
+        "reencoded_gen_tokens": len(gen_ids),
         "ttft_ms": round(ttft * 1000.0, 2),
         "decode_ms": round(max(0.0, total_s - ttft) * 1000.0, 2),
         "total_ms": round(total_s * 1000.0, 2),
@@ -156,7 +157,7 @@ def run_scenario_exact_apc(
     salt: int,
     probe_incremental: bool = False,
 ) -> dict:
-    """Run exact multi-turn trajectory preserving real generated assistant tokens in the APC prefix."""
+    """Run multi-turn trajectory appending re-tokenized streamed assistant text (`probe_incremental` appends synthetic IDs)."""
     hist = _make_unique_tokens(l0, salt=salt * 100 + 0)
     turns = []
     for t in range(n_turns):
@@ -175,7 +176,8 @@ def run_scenario_exact_apc(
         turns.append(rec)
 
         if not probe_incremental:
-            # Append exact generated assistant tokens so Turn t+1 hits vLLM APC on [H_{t-1}, A_{t-1}]!
+            # Append re-tokenized streamed assistant text for Turn t+1 (note: BPE boundary merges or non-text special tokens
+            # emitted under ignore_eos=True can make len(gen_ids) differ slightly from requested max_tokens).
             hist = hist + gen_ids
 
     return {

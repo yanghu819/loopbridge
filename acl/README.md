@@ -2,7 +2,7 @@
 
 [Read the anonymous paper](main.pdf) · [Edit the manuscript](main.tex) · [Long-form paper](../paper/loopbridge.pdf)
 
-The review draft has eight pages of main content and fifteen pages in total. The main result uses the 450 SWE-bench Verified issues held out from configuration selection. Table 4 also reports all 500 issues. Model time includes failed attempts and excludes tool execution and grading.
+The review draft has eight pages of main content and sixteen pages in total. The main result uses the 450 SWE-bench Verified issues held out from configuration selection. Table 4 also reports all 500 issues. Model time includes failed attempts and excludes tool execution and grading.
 
 ## Build the paper
 
@@ -30,7 +30,7 @@ This directory is edited independently of [the longer manuscript](../paper/latex
 
 ## Recompute the held-out results
 
-In a full checkout, run `python3 blind450.py` from this directory. It reads the two [issue-level CSVs](../inkling/results/swebench), excludes Dev-50, groups repeated evaluations by issue, and prints the resolution rates, request times and paired 95% intervals. To redraw Figure 1 run `python3 blind450.py --plot` with ReportLab installed. The saved figure is already included for ordinary builds.
+In a full checkout, run `python3 blind450.py` from this directory. It reads the two [issue-level CSVs](../inkling/results/swebench), excludes Dev-50, groups repeated evaluations by issue, and prints the resolution rates, request times, paired 95% intervals, and post-hoc sensitivity checks (`Blind-308` excluding the 142 earlier prototype issues, and `Blind-447` excluding the 3 `gold_smoke` grader sanity-check issues). To redraw Figure 1 run `python3 blind450.py --plot` with ReportLab installed. The saved figure is already included for ordinary builds.
 
 ## Before submitting
 

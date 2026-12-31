@@ -1678,6 +1678,94 @@ def verify_motivation_figure(tex: str, v: Verifier) -> None:
                  "Missing P5 bidirectional 2/2 -> 4/2 vs 2/4 numbers in main.tex")
 
 
+def verify_acl_and_repo_hygiene(v: Verifier) -> None:
+    """Verify Codex forensic audit invariants across prepare_official_exact.py, SWE error docs,
+    historical_pilot155_ids.json sensitivity splits, and the standalone anonymous acl/ review manuscript."""
+    import csv
+    import random
+    from collections import defaultdict
+    from statistics import quantiles
+    import numpy as np
+
+    # 1. LiveCodeBench v6 175-item builder pin (no post-hoc 2025-02-01 date drop)
+    prep_txt = (REPO_ROOT / "inkling" / "prepare_official_exact.py").read_text(encoding="utf-8")
+    v.check_true("lcb_builder:rev_pin", "0fe84c3912ea0c4d4a78037083943e8f0c4dd505" in prep_txt,
+                 "prepare_official_exact.py missing pinned LCB test6 revision")
+    v.check_true("lcb_builder:assert_175", "assert len(rows) == 175" in prep_txt,
+                 "prepare_official_exact.py missing 175-row assertion")
+    v.check_true("lcb_builder:no_feb_filter", '"2025-02-01"' not in prep_txt,
+                 "prepare_official_exact.py still contains erroneous 2025-02-01 date filter")
+
+    # 2. CSV timeout & sandbox_error parity with grader_offset_and_errors.md
+    swe_dir = RES_DIR / "swebench"
+    err_md = (swe_dir / "grader_offset_and_errors.md").read_text(encoding="utf-8")
+    timeouts = []
+    sandbox_errs = []
+    scores = defaultdict(dict)
+    for g in ("baselines", "loopbridge"):
+        with (swe_dir / f"swebench_per_item_{g}.csv").open(encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                if r["status"] == "timeout":
+                    timeouts.append((r["arm"], r["instance_id"]))
+                elif r["status"] == "sandbox_error":
+                    sandbox_errs.append((r["arm"], r["instance_id"]))
+                if r["in_dev50"] == "false":
+                    scores[r["arm"]][r["instance_id"]] = int(r["resolved"])
+    v.eq("swe_err_doc:timeout_count", len(timeouts), 24)
+    v.eq("swe_err_doc:sandbox_err_count", len(sandbox_errs), 2)
+    for arm, iid in timeouts + sandbox_errs:
+        v.check_true(f"swe_err_doc:{arm}:{iid}", iid in err_md, f"Missing {arm} {iid} in grader_offset_and_errors.md")
+
+    # 3. Historical 155-issue prototype & 3-issue gold_smoke holdout sensitivity
+    pilot_path = swe_dir / "historical_pilot155_ids.json"
+    v.check_true("swe_pilot155:exists", pilot_path.exists(), f"Missing {pilot_path}")
+    if pilot_path.exists():
+        pmeta = _load_json(pilot_path)
+        p155 = set(pmeta["historical_pilot155_instance_ids"])
+        g3 = set(pmeta["gold_smoke_3_ids"])
+        v.eq("swe_pilot155:n", len(p155), 155)
+        b450_ids = sorted(scores["orig_3_3"])
+        v.eq("swe_pilot155:in_blind450", len(p155 & set(b450_ids)), 142)
+        lb_arms = [f"lb_4_1_stage2_s{s}" for s in (42, 43, 44)]
+        for tag, excl, exp_n, exp_d, py_lo, py_hi, np_lo, np_hi in [
+            ("blind308", p155, 308, 7.47, 4.22, 10.93, 4.11, 10.82),
+            ("blind447", g3, 447, 7.23, 4.10, 10.44, 4.10, 10.37),
+        ]:
+            sub = [i for i in b450_ids if i not in excl]
+            v.eq(f"swe_{tag}:n", len(sub), exp_n)
+            d3 = [sum(scores[a][i] for a in lb_arms) - 3 * scores["distilled_1_1_35m"][i] for i in sub]
+            v.eq(f"swe_{tag}:delta", round(100.0 * sum(d3) / (3 * exp_n), 2), exp_d)
+            r0 = random.Random(0)
+            bs_py = [100.0 * sum(d3[j] for j in r0.choices(range(exp_n), k=exp_n)) / (3 * exp_n) for _ in range(5000)]
+            q_py = quantiles(bs_py, n=1000, method="inclusive")
+            v.eq(f"swe_{tag}:py_lo", round(q_py[24], 2), py_lo)
+            v.eq(f"swe_{tag}:py_hi", round(q_py[974], 2), py_hi)
+            arr = np.array(d3, dtype=float) * (100.0 / 3.0)
+            idx = np.random.default_rng(0).integers(0, exp_n, size=(5000, exp_n))
+            lo_np, hi_np = np.percentile(arr[idx].mean(axis=1), [2.5, 97.5])
+            v.eq(f"swe_{tag}:np_lo", round(float(lo_np), 2), np_lo)
+            v.eq(f"swe_{tag}:np_hi", round(float(hi_np), 2), np_hi)
+
+    # 4. Standalone anonymous acl/ review manuscript hygiene & factual alignment
+    acl_dir = REPO_ROOT / "acl"
+    if acl_dir.exists():
+        acl_files = sorted(list(acl_dir.glob("*.tex")) + [acl_dir / "references.bib"])
+        acl_blob = "\n".join(p.read_text(encoding="utf-8") for p in acl_files if p.exists())
+        for leak in ("yanghu819", "torushy", "Yang Hu", "loopbridge.pdf", "B300", "H200", "H100", "B200", "A100"):
+            v.check_true(f"acl_scrub:{leak}", leak not in acl_blob, f"Identity/SKU leak {leak!r} in acl/")
+        v.check_true("acl_mmlupro_eos", "without emitting an end-of-sequence token" in acl_blob and "without an answer" not in acl_blob,
+                     "MMLU-Pro 2,048-cap wording not updated in acl/appendix.tex")
+        for tag, needle in [
+            ("acl_blind450_ci", "[4.07,10.37]"),
+            ("acl_blind308_ci", "[4.22,10.93]"),
+            ("acl_blind447_ci", "[4.10,10.44]"),
+            ("acl_he_discordant", "66 to 72"),
+            ("acl_3long_clean", "64.0 to 65.9"),
+            ("acl_lcb_rev", "0fe84c39"),
+        ]:
+            v.check_true(tag, needle in acl_blob, f"Missing {needle!r} in acl/*.tex")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-ouro", action="store_true", help="Also invoke ouro/scripts/paper_numbers.py compute")
@@ -1698,6 +1786,7 @@ def main() -> None:
     verify_swebench_tables_and_claims(tex, v)
     verify_longbench_v2_overlap(v)
     verify_motivation_figure(tex, v)
+    verify_acl_and_repo_hygiene(v)
 
     print(f"[verify_paper_numbers] Checked {v.checked} paper assertions across main.tex -> {len(v.errors)} discrepancies.")
     if v.errors:

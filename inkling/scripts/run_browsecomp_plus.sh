@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Reproduce Table 3 & Table 26 BrowseComp-Plus (N=830, avg@2) + blind Qwen3-32B judging.
-# Seed alignment note (see paper Table 26 caption): archived avg@2 runs paired Seeds [42, 101] for core arms
+# Reproduce Table 3 & Table 27 BrowseComp-Plus (N=830, avg@2) + blind Qwen3-32B judging.
+# Seed alignment note (see paper Table 27 caption): archived avg@2 runs paired Seeds [42, 101] for core arms
 # (with Seed 42 stored under key "100" in eval_browsecomp_plus_v2_avg2.json), [100, 101] for LB 4/2 (+LoRA)
 # and v3 LB 4/1, and [42, 100] for v8 LB 4/1. Below defaults to matched [100, 101] across all arms (override SEEDS="42 101").
 # Prepare BC_DATA: download HF `Tevatron/browsecomp-plus` -> ${BC_DATA}/queries_ds/

@@ -1,7 +1,7 @@
 #!/bin/bash
 # dist14r80.sh GPUS PORT: the parameter-matched baseline on Ouro-1.4B, Distilled 1/1 with LoRA rank 80 (as many trainable
 # parameters as the 1.4B LoopBridge), trained by launch_x26_distill.sh (SIZE=14 RANK=80, first-token target, run
-# X14-E48fr80-p1d1), then its Table 14 benchmarks at 1/1 (settings of seed14.sh), two per GPU on the same GPUs.
+# X14-E48fr80-p1d1), then its Table 15 benchmarks at 1/1 (settings of seed14.sh), two per GPU on the same GPUs.
 # Evaluations O14x-E48fr80-<task>, RULER O14-E48fr80f; every evaluation line carries OURO_LORA_RANK=80 and the workers
 # are started without it (a worker that inherits OURO_LORA_RANK breaks other runs' jobs).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

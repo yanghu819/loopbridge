@@ -46,6 +46,23 @@ for a, d in deltas.items():
     q = quantiles(samples[a], n=1000, method="inclusive")
     print(f"{a:19} {100 * mean(d) / 3:+7.2f}          [{q[24]:+.2f}, {q[974]:+.2f}]")
 
+pilot_path = DATA / "historical_pilot155_ids.json"
+if pilot_path.exists():
+    import json
+    meta = json.loads(pilot_path.read_text(encoding="utf-8"))
+    p155 = set(meta["historical_pilot155_instance_ids"])
+    g3 = set(meta["gold_smoke_3_ids"])
+    for tag, excl in [("Blind-308 (excl. pilot155)", p155),
+                      ("Blind-447 (excl. gold3)", g3),
+                      ("Blind-306 (excl. both)", p155 | g3)]:
+        sub = [i for i in ids if i not in excl]
+        m = len(sub)
+        d = [sum(scores[a][i] for a in lb) - 3 * scores["distilled_1_1_35m"][i] for i in sub]
+        r0 = random.Random(0)
+        bs = [100 * sum(d[j] for j in r0.choices(range(m), k=m)) / (3 * m) for _ in range(5000)]
+        q = quantiles(bs, n=1000, method="inclusive")
+        print(f"{tag:26} {100 * mean(d) / 3:+7.2f}          [{q[24]:+.2f}, {q[974]:+.2f}]  (N={m})")
+
 
 def plot():
     import reportlab

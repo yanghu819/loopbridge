@@ -1,8 +1,8 @@
 #!/bin/bash
 # eval_think_aligned.sh GPUS [14]: after T26-a-universal (or T14-a-universal for 14) (aligned loop adapter on Ouro-2.6B-Thinking) has trained, queue the
-# eight benchmarks of Figure 9 / Table 16 at prefill 4 / decode 2 and 2 / 2 with exactly the settings of the arm-S runs
+# eight benchmarks of Figure 10 / Table 17 at prefill 4 / decode 2 and 2 / 2 with exactly the settings of the arm-S runs
 # (run names T26-<cell>-<task>_s<k>, T26x-<cell>-<task>, T26ne-<cell>-helmet) and run them two per GPU on GPUS.
-# env CELLS: other cells (default a42 a22); env GSM_ONLY=1: only the GSM8K shards (Figure 12 / Table 18).
+# env CELLS: other cells (default a42 a22); env GSM_ONLY=1: only the GSM8K shards (Figure 13 / Table 19).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GPUS=$1; Z=${2:-26}; M="${M:-/dev/shm/big-small-ouro}"; R=$M/runs; Q=$R/aligned_q.txt; MP=$M/model-2.6b-think; T=T26; mkdir -p "$R" && cd "$R"

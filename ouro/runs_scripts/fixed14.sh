@@ -2,7 +2,7 @@
 # fixed14.sh SEED GPUS PORT: "Ours, fixed m=4" on Ouro-1.4B, as X26-a-fixed4-lora on Ouro-2.6B (launch_variant.sh fixed4):
 # the aligned adapter's LoRA trained only on the cells 4/1..4/4 with the maps frozen at the identity, same data, tokens,
 # batch and teacher (Original 4/4) as the 1.4B LoopBridge O14-a-universal. SEED=1 is the default seed (no --seed).
-# Then its Ouro-1.4B Table 14 benchmarks at 4/1 (settings of seed14.sh), two per GPU on the same GPUs.
+# Then its Ouro-1.4B Table 15 benchmarks at 4/1 (settings of seed14.sh), two per GPU on the same GPUs.
 # Runs: O14-a-fixed4-lora[-s<SEED>]; evaluations O14xf4[s<SEED>]-a41-<task>, RULER O14f4[s<SEED>]-a41f.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

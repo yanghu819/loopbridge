@@ -22,6 +22,6 @@ The files under `inkling/` integrate or adapt the following open-source benchmar
    - Upstream: https://github.com/princeton-nlp/HELMET (MIT), https://github.com/NVIDIA/RULER (Apache-2.0; see `ouro/licenses/RULER-Apache-2.0.txt`)
 7. **LongBench v2** (`inkling/prepare_official_exact.py`)
    - Upstream: https://github.com/THUDM/LongBench (MIT; see `ouro/licenses/LongBench-MIT.txt`)
-8. **SWE-bench / SWE-bench Verified** (`inkling/results/eval_swebench_verified.json`)
-   - Upstream: https://github.com/SWE-bench/SWE-bench (`swebench==4.1.0`, Jimenez et al., 2024; OpenAI, 2024)
+8. **SWE-bench / SWE-bench Verified & `inkling/swebench/`** (`inkling/swebench/eval_swebench_minimal.py`, `inkling/results/eval_swebench_verified.json`)
+   - Upstream: https://github.com/SWE-bench/SWE-bench (`swebench==4.1.0`, Jimenez et al., 2024; OpenAI, 2024; MIT), optional `mini-swe-agent v2.4.6` baseline prompt/schema (MIT), and Stage-2 prefix inputs from `zgcagi/ZGCM-1.5-Data` (`deepswe_train`, `swe_atlas_qna_train`, `nl2repo_train`; MIT License)
    - License: MIT

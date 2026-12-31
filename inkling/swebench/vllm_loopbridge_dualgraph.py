@@ -106,6 +106,10 @@ def install_adaptive_vllm_patch() -> None:
     # Save pristine upstream hooks BEFORE `vllm_loopbridge.install_vllm_patch()` wraps them
     base_orig_loop_forward = ink_loop_mod.Inkling2LoopModel.forward
     base_orig_schedule = sched_mod.Scheduler.schedule
+    base_orig_cg_capture = cg_mod.CudaGraphManager.capture
+    base_orig_cg_run_full = cg_mod.CudaGraphManager.run_fullgraph
+    base_orig_cg_run_pw = cg_mod.CudaGraphManager.run_pw_graph
+    base_orig_cg_release = cg_mod.CudaGraphManager.release_graphs
 
     from inkling import vllm_loopbridge as lb_mod
     from inkling.vllm_loopbridge import install_vllm_patch
@@ -181,10 +185,12 @@ def install_adaptive_vllm_patch() -> None:
     # graphs (<=512 uncached tokens) as n-pass LoopBridge instead of m-pass base prefill (corrupting
     # skipped-pass raw KV + APC on ~40% of multi-turn turns!). Pinning PIECEWISE capture to `force_full_decode=True`
     # fixes every PIECEWISE prefill graph to 100% exact m-pass frozen base weights & raw KV.
-    orig_cg_capture = cg_mod.CudaGraphManager.capture
-    orig_cg_run_full = cg_mod.CudaGraphManager.run_fullgraph
-    orig_cg_run_pw = cg_mod.CudaGraphManager.run_pw_graph
-    orig_cg_release = cg_mod.CudaGraphManager.release_graphs
+    # Use pristine upstream CudaGraphManager hooks (saved before install_vllm_patch) so twin G_full
+    # graphs are captured strictly once rather than duplicating install_vllm_patch's internal capture.
+    orig_cg_capture = base_orig_cg_capture
+    orig_cg_run_full = base_orig_cg_run_full
+    orig_cg_run_pw = base_orig_cg_run_pw
+    orig_cg_release = base_orig_cg_release
 
     def _adaptive_cg_capture(self, create_forward_fn, progress_bar_desc: str = "Capturing CUDA graphs", stream=None):
         _ADAPTIVE_STATE["cap_pw_base_calls"] = 0
@@ -574,7 +580,10 @@ def ensure_adaptive_sitecustomize_bootstrap(harness_root: Path, loopbridge_repo:
         "        sys.path.insert(0, _p)\n"
         "try:\n"
         "    if os.environ.get('LOOPBRIDGE_ADAPTIVE_CFG'):\n"
-        "        from vllm_loopbridge_dualgraph import install_adaptive_vllm_patch\n"
+        "        try:\n"
+        "            from inkling.swebench.vllm_loopbridge_dualgraph import install_adaptive_vllm_patch\n"
+        "        except ImportError:\n"
+        "            from vllm_loopbridge_dualgraph import install_adaptive_vllm_patch\n"
         "        install_adaptive_vllm_patch()\n"
         "    elif os.environ.get('LOOPBRIDGE_VLLM_CFG'):\n"
         "        from inkling.vllm_loopbridge import install_vllm_patch\n"
@@ -604,7 +613,11 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_srv = sub.add_parser("serve")
     p_srv.add_argument("--model", required=True)
-    p_srv.add_argument("--loopbridge-repo", required=True)
+    p_srv.add_argument(
+        "--loopbridge-repo",
+        default=str(Path(__file__).resolve().parents[2]),
+        help="Path to LoopBridge repository root (defaults to parent repo containing inkling/).",
+    )
     p_srv.add_argument("--mode", choices=("loopbridge", "training_free"), default="loopbridge")
     p_srv.add_argument("--m", type=int, default=4)
     p_srv.add_argument("--n", type=int, default=1)

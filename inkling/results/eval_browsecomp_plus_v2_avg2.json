@@ -9,7 +9,20 @@
     100,
     101
   ],
-  "seeds_note": "Core/v3 arms use seeds [100, 101]; vl_lb_4_1_v8_policy_iex uses seeds [42, 100].",
+  "seeds_note": "8 initial core arms (vl_orig_{1..4}_apc, mini_orig_3_3_apc, vl_lb_3_1_policy_iex, vl_lb_4_2_kv_policy_iex, vl_lb_4_3_kv_policy_iex) ran actual seeds [42, 101] with Seed 42 archived under legacy JSON key '100' (matching eval_browsecomp_plus_v2.json seed=42 and eval_browsecomp_agent_tts.json key 's42'); vl_lb_4_2_onpolicy_iex and archived v3 vl_lb_4_1_policy_iex ran actual seeds [100, 101]; vl_lb_4_1_v8_policy_iex ran actual seeds [42, 100].",
+  "actual_seeds_by_arm": {
+    "vl_orig_4_4_apc": [42, 101],
+    "vl_orig_3_3_apc": [42, 101],
+    "vl_orig_2_2_apc": [42, 101],
+    "vl_orig_1_1_apc": [42, 101],
+    "mini_orig_3_3_apc": [42, 101],
+    "vl_lb_4_3_kv_policy_iex": [42, 101],
+    "vl_lb_4_2_kv_policy_iex": [42, 101],
+    "vl_lb_3_1_policy_iex": [42, 101],
+    "vl_lb_4_2_onpolicy_iex": [100, 101],
+    "vl_lb_4_1_policy_iex": [100, 101],
+    "vl_lb_4_1_v8_policy_iex": [42, 100]
+  },
   "total_episodes": 16600,
   "protocol": {
     "n_queries": 830,

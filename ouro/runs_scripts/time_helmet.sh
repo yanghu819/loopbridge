@@ -3,7 +3,7 @@
 # short answers) for Ouro-2.6B-Thinking: native 2/2 and 4/4, LoRA-distilled native 2/2 (merged), and the loop adapter
 # at 2/2 and 4/2 with one stored cache (S) and aligned caches (a). Batch 1, each job alone on its GPU (grid_worker.sh
 # MAX=1); the answers are scored as in the full evaluation (evaluate_bench.helmet_score). This is the long-context
-# workload where deeper prefill gains most (Figure 9 / Table 16), so it puts accuracy and request time on the same items.
+# workload where deeper prefill gains most (Figure 10 / Table 17), so it puts accuracy and request time on the same items.
 # NO_EMPTY=1 as the HELMET evaluation (bench3 / eval_think_aligned.sh). Output: runs/e2e/think-<COND>-helmet.jsonl (the
 # first record is a warm-up).
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

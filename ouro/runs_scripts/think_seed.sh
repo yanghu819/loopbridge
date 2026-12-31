@@ -1,7 +1,7 @@
 #!/bin/bash
 # think_seed.sh SEED GPUS PORT: another training seed of LoopBridge on Ouro-2.6B-Thinking, trained exactly as
 # T26-a-universal (launch_aligned_more.sh think: mix-think-48m, 48M tokens, micro 1) but with --seed SEED, then the
-# eight benchmarks of Figure 9 / Table 16 at prefill 4 / decode 2 with the settings of eval_think_aligned.sh, two per GPU.
+# eight benchmarks of Figure 10 / Table 17 at prefill 4 / decode 2 with the settings of eval_think_aligned.sh, two per GPU.
 # Runs: T26-a-seed<SEED>; evaluations T26s<SEED>-a42-<task>_s<k>, T26s<SEED>x-a42-<task>, T26s<SEED>ne-a42-helmet.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

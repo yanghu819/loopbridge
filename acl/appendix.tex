@@ -105,7 +105,7 @@ substantially from this quantity.
 Long completions matter even on tasks with short median answers.
 On MMLU-Pro at batch size one, the median LoopBridge 4/1 completion
 has 98 tokens. On 29 of the 200 requests it reaches the 2,048-token
-limit without an answer, compared with 15 for Distilled 1/1 and four
+limit without emitting an end-of-sequence token, compared with 15 for Distilled 1/1 and four
 for Native 1/1. The median and 90th percentile times for LoopBridge
 4/1 are 3.7 and 73.1 seconds, respectively.
 
@@ -167,7 +167,9 @@ for a given item together.
 
 We score GPQA Diamond and LongBench v2 by answer choice
 \citep{gpqa,longbenchv2} and run generated Python solutions on
-LiveCodeBench v6~\citep{livecodebench}. On GraphWalks
+LiveCodeBench v6~\citep{livecodebench} (all 175 problems of
+\texttt{test6.jsonl} at commit \texttt{0fe84c39}, evaluated from a
+common pre-staged split across all configurations). On GraphWalks
 BFS 256K~\citep{openai_graphwalks}, we compute F1 on the set of
 nodes in the last bracketed list marked as the final answer. Our
 parser accepts bold text, backticks and multiline lists. Missing
@@ -176,6 +178,17 @@ we use the 256K--512K split. Responses missing the required random
 prefix receive zero. Otherwise we remove that prefix and apply
 Python's \texttt{SequenceMatcher} similarity to the remaining
 response and reference.
+
+These single-turn runs preceded the short-prefill CUDA-graph binding
+in Section~\ref{sec:method}. Unbatched prompts of at most 512 tokens
+(195 of 198 GPQA prompts and about 146 of 175 LiveCodeBench prompts)
+therefore ran $n$ passes during prefill, whereas prompts exceeding
+512 tokens---including all 16K-chunked GraphWalks, MRCR and
+LongBench v2 inputs---ran $m$-pass prefill. In particular, an
+archived direct-reuse $4/3$ control matched Native $3/3$ in length
+and score on 763 of 792 $p=1$ GPQA attempts (versus zero of 400 on
+GraphWalks and MRCR), whereas adapted $n\leq2$ runs still exercised
+their merged decoder weights on short prompts.
 
 \section{SWE-bench Verified}
 \label{app:swe}
@@ -246,6 +259,18 @@ the choice of depth, training recipe and harness. Blind-450 excludes
 them. Some early development runs graded patches inline, so we
 restrict timing comparisons to runs with separate offline grading.
 
+Earlier pilot evaluations before Stage~2, Distilled~1/1 or the
+short-prefill graph fix existed had already run baselines on 155
+pure-Python issues (13 in Dev-50, 142 in Blind-450) and at a 60-step,
+180K budget on all 500 issues (which motivated the 250-step budget),
+and three issues used to sanity-check the offline grader with gold
+and empty patches also fall in Blind-450. In a post hoc sensitivity
+check, excluding the 142 prototype-overlap issues changes Stage~2's
+advantage over Distilled~1/1 from $+7.19$ to $+7.47$ percentage points
+(74.68\% vs.\ 67.21\%, 95\% CI $[4.22,10.93]$ on $N=308$); excluding
+the three grader-check issues gives $+7.23$ points ($[4.10,10.44]$ on
+$N=447$).
+
 On Dev-50 the 32M-token 4/2 adapter with value maps and LoRA took
 158.3 seconds per attempt, close to Native 2/2 at 155.9 seconds
 on these issues in the full run. Stage 2 at 4/1 took 113.0 seconds.
@@ -274,10 +299,17 @@ The unmodified \texttt{swebench} 4.1.0 grader evaluates patches
 offline. Nine issues involve tests that require network access,
 and on one further issue the log parser records a failure despite
 242 passing tests. All ten issues remain in the denominator and
-score zero across all nine runs. On one of the nine network cases,
-the stage 2 run with seed 43 failed during sandbox initialization
-before the first model call. Its outcome under successful
-initialization is unknown.
+score zero across all nine runs. Two Phase~1 runs failed during
+sandbox initialization before the first model call and remain in
+the denominator: Stage~2 seed~43 on one of the nine network cases,
+and Native~1/1 on \texttt{sphinx-7910} (solved in the other eight
+runs); their counterfactual outcomes are unknown. Twenty-four Phase~2
+gradings hit the 600~s verifier timeout: 19 \texttt{requests} cases
+across the five gradings without network-namespace air-gapping
+(Native~3/3, Distilled~1/1 and Stage~2 seeds~42--44; failing fast as
+unresolved on the four air-gapped gradings) plus five
+\texttt{scikit-learn} cases (two each on Native~2/2 and Stage~1, and
+one on Native~1/1).
 
 \subsection{Paired comparisons}
 
@@ -311,8 +343,11 @@ We did not screen RULER-16K, which includes 80 question-answering
 items from SQuAD and HotpotQA.
 
 Holding the adapter fixed does not remove this concern. On
-HumanEval+, the 4/2 advantage over 2/2 is 6.4 percentage points
-on the 94 flagged prompts and zero on the other 70. For MATH-500,
+HumanEval+, raising $2/2$ to $4/2$ moves solved counts from 66 to 72
+($+7/-1$, $+6.4$ percentage points) on the 94 flagged prompts and
+from 43 to 43 ($+2/-2$, $0.0$ points; Native and Distilled $2/2$
+solve 45/70, 64.3\%) on the remaining 70 unflagged prompts (where no
+13-token match was detected, which does not prove zero exposure). For MATH-500,
 the 4/1 advantage over 1/1 is 14.9 points on flagged items and
 6.3 elsewhere. These subsets can also differ in difficulty, so
 the differences do not identify an effect of training exposure.
@@ -379,7 +414,7 @@ backbone encountered during pretraining.
 \section{Reproducibility and availability}
 \label{app:repro}
 
-The public release contains training and evaluation code, per-item
+The accompanying release contains training and evaluation code, per-item
 scores, timing records, provenance information, 24 adapter checkpoints
 and nine prepared data archives. The SWE-bench records include 4,500
 issue-level rows, the Dev-50 identifiers, the paired counts and grader

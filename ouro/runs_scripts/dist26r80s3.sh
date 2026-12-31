@@ -1,7 +1,7 @@
 #!/bin/bash
 # dist26r80s3.sh GPUS PORT: the third training seed of the parameter-matched baseline on Ouro-2.6B, Distilled 1/1 with
 # LoRA rank 80 (as many trainable parameters as LoopBridge), trained by launch_x26_distill.sh (RANK=80 SEED=3,
-# first-token target, run X26-E48fr80-p1d1-s3; global batch 24 at any GPU count), then the 11 benchmarks of Table 4 / Table 19 at
+# first-token target, run X26-E48fr80-p1d1-s3; global batch 24 at any GPU count), then the 11 benchmarks of Table 4 / Table 20 at
 # 1/1 with the settings of after_x26_distill.sh (MATH-500 zero-shot), two per GPU on the same GPUs.
 # Evaluations o26x-E48fr80s3-<task>, RULER X26-E48fr80s3f (paper_numbers R80_SEEDS, dist_seed_key); every evaluation
 # line carries OURO_LORA_RANK=80 and the workers are started without it (a worker that inherits the rank breaks other

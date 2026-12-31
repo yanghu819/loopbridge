@@ -145,7 +145,7 @@ isolate when pairing, learned KV maps, and decode LoRA each help.
 Third, on a 26.4B coding agent across 500 SWE-bench Verified issues (262K context, custom bash-only harness;
 Table~\ref{tab:swe_main}, Section~\ref{sec:swe_bench}), naive Original~1/1 incurs a \emph{token-inflation tax} that
 finishes slower than Original~2/2 (187.7 vs.\ 152.4~s), and even an equal-supervised-token Distilled~1/1 control stalls
-at 35.0\% on $\ge$128K prompts. By contrast, Stage-2 LoopBridge~$4/1$ (3 evaluation seeds) cuts output tokens by 31\%
+at 35.0\% on $\ge$128K prompts. By contrast, Stage-2 LoopBridge~$4/1$ (3 evaluation seeds of one checkpoint, vs.\ Seed-42 baselines) cuts output tokens by 31\%
 vs.\ Distilled~1/1 ($+8.3$~pp at $1.47\times$ speed; 52.8\% on $\ge$128K) and lowers expected model time per solved
 issue---including failed attempts---from 259.8~s to 149.4~s ($-42.5\%$) versus Original~3/3 at 73.7\% vs.\ 76.2\%
 resolved ($-2.5$~pp; Section~\ref{sec:results}).
@@ -184,8 +184,8 @@ depth ($m{>}n$) inside one frozen backbone via a one-time post-prefill linear KV
 \paragraph{Phase-asymmetric and adaptive looped schedules.}
 Token-level early-exit schedules~\citep{calm,layerskip,cdb} vary depth per token---excluding shared-prefix caching in
 Continuous Depth Batching~\citep{cdb}---while self-speculative decoders verify shallow drafts at target
-depth~\citep{loopahead,loopfill,loopskim,loopflash} (composable with our $4/1$ drafter; Appendix~\ref{app:swe_negative}).
-Conversely, shallow-prefill schedules~\citep{loopduet,loopexit,sinkloop,swiftkv} cut TTFT in the opposite $m{\le}n$
+depth~\citep{loopahead,loopfill,loopskim,loopflash,kim2026twodsd} (composable with our $4/1$ drafter; Appendix~\ref{app:swe_negative}).
+Conversely, shallow-prefill schedules~\citep{loopduet,loopexit,sinkloop,fastloop2026,swiftkv} cut TTFT in the opposite $m{\le}n$
 direction while decoding at full depth, yielding minimal decode-bound speedup~\citep{loopduet} and hurting accuracy in
 our $m{<}n$ controls (Section~\ref{sec:main}). Only two concurrent single-model methods target sub-depth decoding
 ($m{>}n$), and each avoids prompt KV alignment at a steep structural cost: \emph{Loop Behind}~\citep{loopbehind2026}
@@ -328,7 +328,10 @@ uncached tokens), vLLM records \texttt{PIECEWISE} graphs using dummy batches wit
 shape checks therefore risk sending short tool prefills through $n$-loop decode. Pinning \texttt{PIECEWISE} capture and
 replay to $m$-loop prefill---covering 18,897 of 47,909 SWE-bench turns (39.4\%)---and capturing a twin $m$-loop
 \texttt{FULL} graph ($G_{\text{full}}$) for 1-token suffixes restores matching log probabilities on tested paths
-(Appendix~\ref{app:swe_details}).
+(Appendix~\ref{app:swe_details}). Because we added these guards for SWE-bench Verified, earlier 26.4B vLLM runs routed
+unbatched $\le 512$-token prefills (short agent follow-ups and short single-turn prompts such as GPQA and
+LiveCodeBench) through $n$ passes, whereas $\ge 11\text{K}$-token chunked prefills on GraphWalks~256K, MRCR~16K--512K,
+LongBench~v2~1M, and $L{\ge}4\text{K}$ serving sweeps ran genuine $m$-pass prefill (Table~\ref{tab:impl}).
 
 \section{Experimental Setup}
 \label{sec:setup}
@@ -346,8 +349,8 @@ On 26.4B sparse-MoE Inkling-2~\citep{inkling2}---variable-depth
 coding-agent benchmark is SWE-bench Verified~\citep{swebench,swebench_verified}, where an agent has up to 250 bash steps
 and a 262K-token context under a custom minimal bash-only harness, graded offline with unmodified
 \texttt{swebench\allowbreak ==4.1.0}. We use 50 issues for development (\emph{Dev-50}) and report both \emph{Full~500}
-and the remaining 450-issue holdout (\emph{Blind-450}); Stage-2 LoopBridge~4/1 averages three evaluation seeds while
-baselines use Seed~42.
+and the remaining 450-issue holdout (\emph{Blind-450}); Stage-2 LoopBridge~4/1 averages three evaluation seeds of one
+checkpoint while baselines use Seed~42.
 
 We also evaluate search on BrowseComp-Plus~\citep{browsecomp_plus} (offline BM25, blinded \texttt{Qwen3-32B-FP8} judge;
 \citealp{qwen3}; 16,600 core episodes, 2 attempts/item) and tool use on $\tau^2$-bench~\citep{tau2bench} (external
@@ -384,7 +387,7 @@ was not decontaminated (full audits, released artifacts, and pending uploads: Ap
 Grey curves ($4/4{\to}1/1$) show symmetric Original~$n/n$; orange shows LoopBridge (LB)~$4/n$ ($^\ast$McNemar $p{<}0.005$ vs.\ Distilled~1/1 in (a); 95\% CI excludes zero vs.\ Original~$n/n$ in (c)).
 (a)~SWE-bench Verified ($N{=}500$, custom bash-only harness; star: 3-eval-seed mean of one Stage-2 checkpoint with min--max bars, other arms Seed~42; Distilled~1/1 imitates 4/4 on the same 35M supervised tokens; speed compares model time per attempted issue).
 (b)~Search/tool agents (pre-fix multi-turn serving, Section~\ref{sec:mt_method}; equal-weight mean of BrowseComp-Plus [2 attempts/item] and $\tau^2$-bench [4 attempts/item] with geometric-mean wall speedup: frozen-decoder 4/3 62.0\% vs.\ 62.1\%, $1.32\times$; frozen-decoder 4/2 $+3.2$ ($1.82\times$); adapted 4/1 $+11.3$ ($2.09\times$)).
-(c)~Single-turn 3-task macro score (GPQA, GraphWalks, MRCR; hollow squares: proxy 128K decode speeds$^\dagger$; diamond: frozen-decoder 4/3).
+(c)~Single-turn 3-task macro score (GPQA [pre-\texttt{PIECEWISE} short prompts], GraphWalks, MRCR; x-axis: 128K $B{=}4$ pure decode speed vs.\ 4/4, hollow squares: proxy$^\dagger$; 128K/4/512 full-batch E2E is $1.05\times$/$1.13\times$/$1.22\times^\dagger$; diamond: frozen-decoder 4/3).
 (d)~Ouro-2.6B 11-task macro mean vs.\ end-to-end token rate ($3.1\times$ wall speed vs.\ 4/4). Compare speed ratios within each panel because timed operations differ (Tables~\ref{tab:swe_main}--\ref{tab:mechanism_ablation}).}
 \label{fig:teaser}
 \end{figure*}
@@ -469,9 +472,11 @@ supervised-token stream, optimizer, and learning-rate schedule (not separately t
 well (78.2M vs.\ 61.0M trainable parameters; 137.3 vs.\ 26.5~GPU-h, $5.18\times$ more compute from pre-loop gradient
 checkpointing; matched decode throughput;
 Appendix~\ref{app:swe_details}). This compares complete systems at matched supervised tokens while changing prompt
-depth, cache mapping, and adapter placement. Because Dev-50 (initially inline-graded) guided configuration selection,
+depth, cache mapping, and adapter placement (we did not train a coding-adapted $4/1$ LoRA-only control with an identity
+cache map, nor a Stage-2~4/2 comparator). Because Dev-50 (initially inline-graded) guided configuration selection,
 Table~\ref{tab:swe_main} reports both Full~500 and Blind-450 under uniform decoupled timing (only Blind-450 excludes
-Dev-50; timing columns refer to Full~500). We did not train a Stage-2~4/2 comparator.
+Dev-50; timing columns refer to Full~500; sensitivity to an earlier 155-issue pure-Python prototype appears in
+Appendix~\ref{app:swe_ablations}).
 
 \paragraph{Resolution rate and model time.}
 On Full~500 (Table~\ref{tab:swe_main}, Figure~\ref{fig:swe_pareto_causal}a), two configurations define the empirical
@@ -521,7 +526,9 @@ LoopBridge 4/1 (Stage-2) & 76.5 $\pm$ 0.9 & 52.8 $\pm$ 5.1 & 20,489\rlap{$^\dagg
 \end{table*}
 
 Against token-matched Distilled~1/1, Stage-2 LoopBridge~4/1 gains $+8.27^\ast$~pp on Full~500 ($+7.19^\ast$ on
-Blind-450) at $1.47\times$ faster model time, significant on every seed (Table~\ref{tab:swe_full}). Stage-1 alone
+Blind-450; matched Seed~42: $+8.60^\ast$ and $+7.56^\ast$~pp; post-hoc Blind-308 excluding earlier prototype issues:
+$+7.47$~pp) at $1.47\times$ faster model time, significant on every seed (Table~\ref{tab:swe_full},
+Appendix~\ref{app:swe_ablations}). Stage-1 alone
 already beats 35M-token Distilled~1/1 by $+6.20^\ast$~pp at $1.22\times$ speed, with another $+2.07$~pp separating the
 two stage means.
 
@@ -575,8 +582,8 @@ LoopBridge 4/1 (+LoRA) & \textbf{72.7} & \textbf{50.0}\rlap{$^\ast$} & \textbf{3
 \bottomrule
 \end{tabular}
 \caption{\textbf{26.4B \texttt{TML-d24-varloop} scores and speedups on single-turn and multi-turn benchmarks} (GPU-A; shaded: LoopBridge; \textbf{bold}: best per $n$-group; $^\ast$95\% CI excludes zero vs.\ reproduced Original~$n/n$).
-Single-turn Macro averages GPQA accuracy, GraphWalks node-set F1, and MRCR similarity (4/2 and 4/1 mixtures include 41\%/32\% custom MRCR/BFS templates, Section~\ref{sec:mechanism}).
-Dec.\ Spd.\ is 128K $B{=}4$ decode throughput vs.\ 4/4 ($^\dagger$proxy checkpoints: $r{=}0$ 4/2 for adapted 4/2, earlier 24M-token $r{=}64$ 4/1 for adapted 4/1); agent Spd.\ is wall time vs.\ 4/4 under pre-\texttt{PIECEWISE} Shadow APC (2-seed BC-Plus; 4-seed $r{=}0$ 4/2 narrows to $+1.45$ n.s., $p{=}0.11$; Table~\ref{tab:browsecomp}c). Prose deltas use full precision before rounding (Appendices~\ref{app:inkling}, \ref{app:multiturn}).}
+Single-turn Macro averages GPQA accuracy, GraphWalks node-set F1, and MRCR similarity (4/2 and 4/1 mixtures include 41\%/32\% custom MRCR/BFS templates, Section~\ref{sec:mechanism}; single-turn also preceded \texttt{PIECEWISE}, routing unbatched $\le 512$-tok GPQA prompts [195/198] through $n$ passes while 16K-chunked GW/MRCR ran $m$-pass prefill, Table~\ref{tab:impl}).
+Dec.\ Spd.\ is 128K $B{=}4$ pure decode throughput vs.\ 4/4 ($^\dagger$proxy checkpoints: $r{=}0$ 4/2 for adapted 4/2, earlier 24M-token $r{=}64$ 4/1 for adapted 4/1; 128K/4/512 full-batch E2E is $1.05\times$/$1.13\times$/$1.22\times^\dagger$, and concurrent $C{=}32$ 3-task eval wall ratio is $1.22\times$ at 4/3, $1.45\times$/$1.36\times$ at 4/2, and $1.08\times$ at 4/1 vs.\ $1.21\times$ at 1/1 under $2.2\text{--}2.3\times$ $n{=}1$ token inflation); agent Spd.\ is wall time vs.\ 4/4 under pre-\texttt{PIECEWISE} Shadow APC (2-seed BC-Plus; 4-seed $r{=}0$ 4/2 narrows to $+1.45$ n.s., $p{=}0.11$; Table~\ref{tab:browsecomp}c). Prose deltas use full precision before rounding (Appendices~\ref{app:inkling}, \ref{app:multiturn}).}
 \label{tab:inkling_pareto}
 \end{table*}
 
@@ -597,13 +604,15 @@ overlap the 16K--64K bins of our MRCR length sweep (Figure~\ref{fig:mrcr_decay},
 through 256K vs.\ 128K for Original~2/2).
 
 A mean at a fixed length leaves open whether faster decoding can buy more sampled candidates
-(Figure~\ref{fig:tts_pareto}). Under majority voting over eight GPQA samples, adapted 4/2 reaches 83.8\% vs.\ 81.3\% for
+(Figure~\ref{fig:tts_pareto}). Under majority voting over eight GPQA samples (run pre-\texttt{PIECEWISE}, so unbatched
+$\le 512$-tok GPQA prompts predominantly tested adapted $n{=}2$ weights), adapted 4/2 reaches 83.8\% vs.\ 81.3\% for
 Original~2/2 (concentrated on 8 improved vs.\ 1 degraded item of 198), close to four-candidate Original~4/4 (83.7\%,
 estimated parallel decode time 57 vs.\ 72~s, excluding TTFT). Under confidence selection on BrowseComp-Plus, four
 candidates from $r{=}0$ 4/2 score 58.4\% vs.\ 57.5\% for two from 4/4 ($p{=}0.50$). Returning to Table~\ref{tab:inkling_pareto}
 at $n{=}3$, Original~3/3 already reaches 78.6\% (vs.\ 81.1\% for 4/4); frozen-decoder 4/3 scores 82.6\% on GPQA and
 62.4\% on GraphWalks but drops 5.6~points on 512K MRCR (consistent with $\le 52\text{K}$ bridge training limits),
-whereas zero-parameter anchored 4/3 avoids this loss (78.5\% macro; Table~\ref{tab:official_align}).
+whereas zero-parameter anchored 4/3 avoids this loss (78.5\% macro; matching 3/3 on 763/792 pre-\texttt{PIECEWISE} GPQA
+rollouts while running genuine 4-pass prefill on GW and MRCR; Table~\ref{tab:official_align}).
 
 \begin{figure*}[t]
 \centering
@@ -697,7 +706,7 @@ LoopBridge KV-Only (0.02\%) & 4/2 & Anch.\ + Global-3 & 0 & \textbf{69.6}\rlap{$
 \bottomrule
 \end{tabular*}
 \caption{\textbf{Cache mapping and decoder adaptation across three backbones} (shaded: LoopBridge; $^\ast$95\% CI excludes zero vs.\ matched tied control).
-A tied model uses equal depths ($m{=}n$); identity denotes direct reuse ($\Delta{=}0$); rank~0 leaves the decoder frozen. Panel~(a) uses rank-80 tied distillation (49.3; Table~\ref{tab:main}'s 49.5 is $r{=}16$). Panel~(b) changes both KV map and LoRA relative to Training-free. Panel~(c) uses the 41\%-template corpus (fixed-pairing gain over Anchored: $+1.19$~pp; vs.\ Tail: $+0.77$~pp, CI [$-0.77, +2.38$]; Appendices~\ref{app:variants}, \ref{app:inkling}).}
+A tied model uses equal depths ($m{=}n$); identity denotes direct reuse ($\Delta{=}0$); rank~0 leaves the decoder frozen. Panel~(a) uses rank-80 tied distillation (49.3; Table~\ref{tab:main}'s 49.5 is $r{=}16$). Panel~(b) changes both KV map and LoRA relative to Training-free. Panel~(c) uses the 41\%-template corpus (fixed-pairing gain over Anchored: $+1.19$~pp on 5-Bench, $+1.98^\ast$~pp on unconfounded 16K-chunked 3-Long [$61.6{\to}62.5{\to}64.0{\to}65.3{\to}65.9\%$]; vs.\ Tail: $+0.77$~pp, CI [$-0.77, +2.38$]; pre-\texttt{PIECEWISE} short-prompt GPQA/LCB note in Table~\ref{tab:impl}; Appendices~\ref{app:variants}, \ref{app:inkling}).}
 \label{tab:mechanism_ablation}
 \end{table*}
 
@@ -758,11 +767,16 @@ loop, whereas $m{<}n$ hurts all 13 pairs; however, gains occur on in-distributio
 
 \paragraph{What learning the cache map adds---and corpus sensitivity.}
 Table~\ref{tab:mechanism_ablation} isolates cache mapping and decoder adaptation across three backbones (panels~b--c use
-the 5-Bench \texttt{top\_p=0.95} suite). On variable-depth \texttt{TML-d24-varloop} at 4/2 with a frozen decoder
+the 5-Bench \texttt{top\_p=0.95} suite, where GPQA and LiveCodeBench contained unbatched $\le 512$-tok
+pre-\texttt{PIECEWISE} prompts while 3-Long [MRCR, GraphWalks, LongBench~v2] ran 16K-chunked $m$-pass prefill;
+Table~\ref{tab:impl}). On variable-depth \texttt{TML-d24-varloop} at 4/2 with a frozen decoder
 ($r{=}0$) and fixed anchored pairing, learning the 0.02\% Global-3 map raises 5-Bench accuracy from 68.4\% (direct
-anchored reuse) to 69.6\% ($+1.19$~pp before rounding, $+4.5$~pp on MRCR). Direct tail pairing already reaches 68.9\%,
-leaving an uncertain $+0.77$~pp advantage (CI [$-0.77, +2.38$]) when both map and pairing vary
-(though $+3.3$~pp on MRCR).
+anchored reuse) to 69.6\% ($+1.19$~pp before rounding; $+1.98^\ast$~pp on 3-Long [$64.0{\to}65.9\%$] and $+4.5$~pp on
+MRCR). Direct tail pairing already reaches 68.9\% (65.3\% on 3-Long), leaving an uncertain $+0.77$~pp advantage (CI
+[$-0.77, +2.38$]) when both map and pairing vary (though $+3.3$~pp on MRCR). Moreover, comparing learned $r{=}0$ 4/2
+against matched learned 2/2 gains $+2.65^\ast$~pp on the 41.1\%-template corpus (CI [$+1.14, +4.16$]), but removing the
+custom MRCR/BFS templates from both 12M runs drops this 5-Bench difference to $+0.70$~pp (CI [$-0.93, +2.27$], n.s.;
+$+1.90$~pp n.s.\ on 0\%-template 3-Long, $63.2{\to}65.1\%$).
 
 To probe whether prompt KV alignment helps on items where deeper passes succeed, we select items where 4/4 scores
 $\ge 75\%$ and 2/2 scores $<50\%$ on one pair of seeds, evaluate on the other pair, and swap (71 item-fold observations
@@ -815,16 +829,18 @@ value of extra resolutions against decode speed, prefill share, and dual-cache m
 
 Matched arms are timed on one GPU per run within each device class (GPU-A up to $B{=}32$ on Ouro and $B{=}64$ on
 Inkling-2; GPU-B for SWE-bench); multi-GPU serving, disaggregated serving, and head-to-head benchmarking against
-concurrent looped-decoding and self-speculative schedules~\citep{lateentry2026,loopbehind2026,loopahead,loopfill,loopskim,loopflash} remain future work. Under cold prefill-dominated
+concurrent looped-decoding and self-speculative schedules~\citep{lateentry2026,loopbehind2026,loopahead,loopfill,loopskim,loopflash,kim2026twodsd,fastloop2026} remain future work. Under cold prefill-dominated
 batching (240K prompts, 64 outputs, $B{=}32$), latency approaches 4/4 and prefill-interleaved TPOT rises
 $1.43$--$1.47\times$ while preserving accuracy (Table~\ref{tab:mt_systems}).
 
-On SWE-bench Verified, Stage-2 LoopBridge~4/1 trails Original~3/3 by 2.53~pp and uses unmodified offline
+On SWE-bench Verified, Stage-2 LoopBridge~4/1 (evaluated over three seeds of a single checkpoint without an identity-map
+4/1 LoRA-only coding control) trails Original~3/3 by 2.53~pp and uses unmodified offline
 \texttt{swebench\allowbreak ==4.1.0} (10 uniform 0/9 tasks; Appendix~\ref{app:swe_offset}); per-item CSVs, Dev-50 IDs,
 scripts, and grader logs are released while Stage-2 weights and raw patches await cluster upload
 (Appendix~\ref{app:repro}). In a separate speculative-decoding probe, a 4-pass verifier accepted 92.0--95.3\% of tokens
 proposed after the first token by a 1-pass decoder, with end-to-end latency savings untested
-(Appendix~\ref{app:swe_negative}). BrowseComp-Plus and $\tau^2$-bench preceded our \texttt{PIECEWISE} fix, 4-seed
+(Appendix~\ref{app:swe_negative}). Pre-SWE 26.4B vLLM evaluations (BrowseComp-Plus, $\tau^2$-bench, and unbatched
+$\le 512$-token GPQA/LiveCodeBench prompts) preceded our \texttt{PIECEWISE} fix (Table~\ref{tab:impl}), 4-seed
 BrowseComp-Plus $n{=}2$ is non-significant ($p{=}0.11$), and \texttt{Inkling-2-Mini} LB~3/2 failed multi-turn transfer.
 
 Data-hygiene and prototype limits: Ouro's 48M mix was not decontaminated (deep prefill amplifies overlapped items; clean
@@ -879,7 +895,7 @@ Tables~\ref{tab:ablate}b, \ref{tab:models}; last row of Table~\ref{tab:ablate}a;
 \addlinespace[3pt]
 Figure~\ref{fig:teaser}a; Figures~\ref{fig:swe_pareto_causal}, \ref{fig:swe_mechanism_decomp}; Tables~\ref{tab:swe_main}, \ref{tab:swe_buckets_common}, \ref{tab:swe_full}--\ref{tab:swe_ablations} (Section~\ref{sec:swe_bench}, Appendix~\ref{app:swe_details}) & vLLM Policy~I-exact with \texttt{PIECEWISE} and twin-$G_{\text{full}}$ guards (LB~4/1 arms; Distilled~1/1 runs symmetric $1/1$ with standard APC) & SWE-bench Verified Full~500 \& Blind-450 ($s{=}250$, 262K, 3 eval seeds $\times 500$ shared issues, single GPU-B), decoupled unmodified offline \texttt{swebench\allowbreak ==4.1.0} \\
 \addlinespace[3pt]
-Figure~\ref{fig:teaser}c; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}, \ref{fig:inkling_controls}, \ref{fig:mrcr_decay}, \ref{fig:hw_pareto}a, \ref{fig:tts_pareto}a; Tables~\ref{tab:inkling_pareto}, \ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE Global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM & reproduced \texttt{top\_p=1.0} (131K/196K caps) avg@4 + 5-bench controls + MRCR decay + GPQA Maj@8 TTS; single GPU-A \& $\le$80~GiB cap timing \\
+Figure~\ref{fig:teaser}c; Figures~\ref{fig:inkling_main}, \ref{fig:inkling_speed}, \ref{fig:inkling_controls}, \ref{fig:mrcr_decay}, \ref{fig:hw_pareto}a, \ref{fig:tts_pareto}a; Tables~\ref{tab:inkling_pareto}, \ref{tab:official_align}, \ref{tab:varloop}--\ref{tab:vllm_speed} (Appendix~\ref{app:inkling}) & folded NoPE Global-3 KV maps ($r{=}0$ KV-Only or merged decode LoRA) in vLLM (run pre-\texttt{PIECEWISE}: $\ge 11\text{K}$ chunked prefills on GW~256K, MRCR~16K--512K, LBv2~1M, and $L{\ge}4\text{K}$ sweeps ran $m$-pass prefill, whereas unbatched $\le 512$-tok prompts [195/198 GPQA, ${\sim}146/175$ LCB, $512/1$ TTFT, 36-tok parity probe] routed through $n$-pass decode graphs) & reproduced \texttt{top\_p=1.0} (131K/196K caps) avg@4 + 5-bench controls + MRCR decay + GPQA Maj@8 TTS; single GPU-A \& $\le$80~GiB cap timing \\
 \addlinespace[3pt]
 Figure~\ref{fig:teaser}b; Figures~\ref{fig:multiturn}, \ref{fig:hw_pareto}b, \ref{fig:tts_pareto}b, \ref{fig:cost_per_solved}; Tables~\ref{tab:inkling_pareto}, \ref{tab:browsecomp}--\ref{tab:mt_systems} (Appendix~\ref{app:multiturn}) & vLLM Policy~I-exact (Global-3 Dual-View Shadow APC; run prior to the \texttt{PIECEWISE} guard, misrouting $\le 512$-token turns into $n$-loop decode---which may affect accuracy while optimistically biasing short-turn LB speedups; post-fix delta unmeasured; Table~\ref{tab:tau2}c uses two-server routing) & BrowseComp-Plus avg@2 (16,600 episodes) \& Conf@4; external \texttt{Qwen3-235B} $\tau^2$-bench avg@4 (13,344 episodes); isolated single GPU-A \& $\le$80~GiB cap timing \\
 \addlinespace[3pt]
@@ -898,7 +914,7 @@ Table~\ref{tab:time} gives the per-request timing distributions behind Figure~\r
 same 200 requests per task (batch~1, single GPU, greedy). The table reports medians and 90th percentiles of output length,
 time per request, and prefill share. At the 90th percentile, prefill share is under 2\% on MATH-500 and at most 8\% on
 GSM8K and BBH, but reaches 6--19\% on MMLU-Pro, where many answers are short. Time per request follows output length.
-Some outputs run on to the length limit (2,048 tokens on MMLU-Pro) without giving an answer, most often at one decode
+Some outputs run on to the length limit (2,048 tokens on MMLU-Pro) without emitting an end-of-sequence token, most often at one decode
 loop: on MMLU-Pro this happens for 29 of 200 requests with LoopBridge~4/1 and 15 with Distilled~1/1, against 4 with
 Original~1/1. These outputs take most of MMLU-Pro's wall time and explain most of LoopBridge~4/1's extra mean time per
 request (paired batch-1 gains: $+17.2$\ci{13.6}{20.9} vs.\ Original~1/1 and $+10.8$\ci{7.0}{14.5} vs.\ Distilled~1/1;
@@ -1247,13 +1263,13 @@ $m{=}n$ symmetric (cuts KV memory; $1.0\times$ decode loops) &
 Last-loop, gated, or MLA-NoPE shared KV (no RoPE absorption in \citealp{lla}) &
 APC disabled in \citet{elr}; dense/MLA, no $m{>}n$ decode speedup \\
 \addlinespace[1.5pt]
-Shallow-prefill looped \citep{loopduet,loopexit,sinkloop} &
+Shallow-prefill looped \citep{loopduet,loopexit,sinkloop,fastloop2026} &
 1 looped (0 to pretrained split) &
 $m{\le}n$: shallow prefill (cuts TTFT), full-$n$ decode ($0.98\text{--}1.01\times$ $C{=}64$ GSM8K in \citealp{loopduet}) &
 Shallow-to-deep reuse or sink alignment (pretrained Prelude-Core-Coda in \citealp{loopexit}) &
 APC disabled in \citet{loopduet}; up to 69B MLA MoE \& 128K TTFT \citep{loopexit}, no SWE \\
 \addlinespace[1.5pt]
-Self-speculative looped \citep{loopahead,loopfill,loopskim,loopflash} &
+Self-speculative looped \citep{loopahead,loopfill,loopskim,loopflash,kim2026twodsd} &
 1 looped (0 to light) &
 Shallow-loop draft + target-depth verification (lossless / target-matched) &
 Same-pass verification caches (full depth $T$ runs on verification steps) &
@@ -1329,10 +1345,12 @@ de-RoPE/re-RoPE). LoopBridge maps the cache linearly between loops of one frozen
 Batching~\citep{cdb} prefills at full depth, exits early during decode, excludes prefix caching, and reports single-slot
 Ouro collapse on GSM8K.
 
-Among concurrent looped-LM schedules, \emph{LoopDuet}~\citep{loopduet}, \emph{LoopExit}~\citep{loopexit}, and
-\emph{SinkLoop}~\citep{sinkloop} operate in the opposite $m{\le}n$ (shallow-prefill, deep-decode) regime---reducing
-prefill TTFT rather than per-token decode latency. Concurrent looped self-speculative
-frameworks~\citep{loopahead,loopfill,loopskim,loopflash} draft tokens from shallow loops and verify at full depth.
+Among concurrent looped-LM schedules, \emph{LoopDuet}~\citep{loopduet}, \emph{LoopExit}~\citep{loopexit},
+\emph{SinkLoop}~\citep{sinkloop}, and the single-pass prefill shortcut of \emph{FastLoop}~\citep{fastloop2026} operate
+in the opposite $m{\le}n$ (shallow-prefill, deep-decode) regime---reducing prefill TTFT rather than per-token decode
+latency (FastLoop also overlaps loops of consecutive tokens in an exact parallel decoder). Concurrent looped
+self-speculative frameworks~\citep{loopahead,loopfill,loopskim,loopflash,kim2026twodsd} draft tokens from shallow loops
+and verify at greater depth (2DSD reuses one block drafter across 3--5 target passes on variable-loop Inkling-2).
 \emph{Loop Behind}~\citep{loopbehind2026} independently disentangles a token's immediate readout depth from the loop
 depth of the KV cache it writes for later tokens, proposing training-free pipelined execution of remaining decode loops;
 however, unmodified Ouro collapses on GSM8K under cross-loop key drift. LoopBridge explicitly mitigates cross-loop
@@ -1882,7 +1900,9 @@ ${\sim}32\%$ custom templates; \texttt{v8}-FKL 4/3: 24M FKL frozen $M^K$; \textt
 core arms while Mini~3/3 and Universal~3/2 ran separately). Key per-arm $p$-values: LB~4/1 \texttt{v8} GPQA $p{=}0.071$,
 GW/MRCR $p{<}10^{-4}$; LB~4/2 (+LoRA) vs.\ Orig~2/2 GW $p{=}0.0040$, MRCR $p{=}0.0020$ (vs.\ $r{=}0$: GW $p{=}0.0156$,
 MRCR $p{=}0.0148$); LB~4/3 KV-Only vs.\ Orig~3/3 $-2.09^\ast$ (\ci{-4.03}{-0.13}, $p{=}0.038$; MRCR $-5.58^\ast$,
-$p{=}0.0076$), whereas training-free Anchored 4/3 exceeds trained 4/3 KV-Only on all three tasks.}
+$p{=}0.0076$), whereas training-free Anchored 4/3 exceeds trained 4/3 KV-Only on GW and MRCR while matching Orig~3/3 on
+763/792 GPQA rollouts (0/400 on GW and MRCR) because unbatched $\le 512$-tok GPQA prefills ran $n$-pass decode graphs
+prior to \texttt{PIECEWISE} (Table~\ref{tab:impl}).}
 \label{tab:official_align}
 \end{table*}
 
@@ -2006,9 +2026,13 @@ and fixed-depth \texttt{Inkling-2-Mini} rescues) under matched budgets, we run v
 effort, and controlled nucleus sampling (\texttt{top\_p=0.95}) with symmetric generation caps---distinct from the
 full-budget \texttt{top\_p=1.0} (131K/196K-cap) official card-alignment suite in Table~\ref{tab:inkling_pareto} and
 Table~\ref{tab:official_align}---across five official splits: GPQA Diamond (198 items, cap 65,536; \mbox{\citealp{gpqa}}),
-LiveCodeBench~v6~\citep[175 items, cap 65,536;][]{livecodebench}, MRCR~v2 8-needle 256K--512K~\citep[100 items, cap
+LiveCodeBench~v6~\citep[all 175 Jan--Apr 2025 problems of \texttt{test6.jsonl} at commit \texttt{0fe84c39}, cap 65,536,
+evaluated across all 31 arms from one pre-staged split;][]{livecodebench}, MRCR~v2 8-needle 256K--512K~\citep[100 items, cap
 65,536;][]{openai_mrcr}, GraphWalks BFS~256K~\citep[100 items, cap 98,304;][]{openai_graphwalks}, and LongBench~v2~1M
-($\le 990$K tokens)~\citep[503 items, cap 57,344;][]{longbenchv2}. Because stochastic $T{=}1.0$ sampling on $N{=}100$
+($\le 990$K tokens)~\citep[503 items, cap 57,344;][]{longbenchv2}. As noted in Table~\ref{tab:impl}, these runs preceded
+\texttt{PIECEWISE}, so unbatched $\le 512$-tok GPQA (195/198) and LCB (${\sim}146/175$) prompts routed prefill through
+$n$ passes, whereas 3-Long (MRCR, GraphWalks, LongBench~v2) always exceeded 11K tokens and executed 16K-chunked $m$-pass
+prefill. Because stochastic $T{=}1.0$ sampling on $N{=}100$
 long-context splits exhibits $\pm 3\text{--}4$~pp single-seed variance, we ran a symmetric
 \textbf{24-arm variable-depth ($n{\ge}2$) full five-benchmark four-sample evaluation} ($5\times$avg@4 across all five splits =
 $24\times 4{,}304 = 103{,}296$ rollouts, plus 7 fixed-depth / $n{=}1$ arms = \textbf{133,424 rollouts across 31 archived arms} in
@@ -2413,7 +2437,9 @@ enters $n$-pass decode at $y_1$, whereas PyTorch switches at the last prompt tok
 (2,551~tok), and chunked-prefill LogScale (11,760~tok) prompts yields \textbf{9/9 (100\%) exact step-0 top-1 matches}
 and \textbf{96.8--97.9\%} 31-step bf16 teacher-forced top-1 agreement (LB~4/3 KV: 97.9\%, 100.0\% at 11.8K, PyTorch
 chosen-token logprob gap 0.016; LB~4/2 KV: 96.8\%, gap 0.024; merged $r{=}64$ LB~3/1: 96.8\%, 100.0\% at 11.8K, gap
-0.019; this gap compares PyTorch's log-probability of the PyTorch vs.\ vLLM top-1 token rather than cross-backend
+0.019; archived \texttt{parity\_lb\_*.log} ran pre-\texttt{PIECEWISE} on the 36-tok prompt while 2.6K/11.8K ran chunked
+$m$-pass prefill, and post-\texttt{PIECEWISE} $\le 512$-tok verification achieved \texttt{lp\_diff=0.0000}; this gap
+compares PyTorch's log-probability of the PyTorch vs.\ vLLM top-1 token rather than cross-backend
 logprob difference, and does not bound free-generation divergence).
 \item \emph{Async Poisson serving \& KV capacity:} Under asynchronous Poisson arrivals ($G{=}512$;
 Table~\ref{tab:vllm_speed}; client non-empty SSE event intervals; 4K at $1.5$~rps [$N{=}24$, E2E 992--997~tok/s for
@@ -2731,7 +2757,8 @@ bash-only harness; 3-Seed rows report mean$\pm$SD over three evaluation seeds of
 vs.\ Orig~2/2. Published TML proprietary \texttt{bash-only} model-card scores for native models: 79.3\%
 (4/4), 78.7\% (3/3), 76.5\% (2/2), and 56.3\% (1/1). All 16 single-seed comparisons vs.\ Distilled~1/1 remain
 significant at $p_{\text{adj}} \le 4.65{\times}10^{-3} < 0.01$ after Holm--Bonferroni correction (exact 16-test
-contingency tables in \texttt{holm16\_mcnemar.csv}; raw patch tarballs pending cluster upload).}
+contingency tables in \texttt{holm16\_mcnemar.csv}; bootstrap CIs above use NumPy \texttt{default\_rng(0)}, differing by
+at most 0.07~pp from Python \texttt{Random(0)}; raw patch tarballs pending cluster upload).}
 \label{tab:swe_full}
 \end{table*}
 
@@ -2808,7 +2835,14 @@ Full-500 scores by 9.8--20.8~pp (Original~4/4 64.8\%, 2/2 62.2\%, 1/1 38.0\%, St
 submission (\texttt{mini-swe-agent v2.4.6}~\citep{minisweagent}) scored 74.0\% (4/4) and 70.0\% (2/2) on decoupled
 Dev-50---8--12~pp below coupled \texttt{minimal} runs, though within the $\pm 10$--$14$~pp single-seed variance of
 decoupled \texttt{minimal} on the same 50 tasks (72.0\% and 70.0\%); we retain our custom \texttt{minimal} bash-only
-harness for Full~500 to approximate TML's bash-only protocol.
+harness for Full~500 to approximate TML's bash-only protocol. Earlier pre-Stage-2 prototype runs (before Stage-2,
+Distilled~1/1, or \texttt{PIECEWISE} existed) also evaluated 155 pure-Python issues (13 in Dev-50, 142 in Blind-450; IDs
+archived in \path{historical_pilot155_ids.json}) alongside the short-budget ($s{=}60$, 180K) Full-500 baselines above,
+and our 3-issue \texttt{gold\_smoke} grader check (\path{reproduce_commands.sh}) lies in Blind-450; post-hoc exclusion
+of the 142 prototype-overlap issues (\emph{Blind-308}) raises Stage-2 LB~4/1's margin over Distilled~1/1 from $+7.19$ to
+$+7.47$~pp (74.68\% vs.\ 67.21\%, 95\% CI [$+4.11, +10.82$] NumPy / [$+4.22, +10.93$] Python \texttt{Random(0)}), and
+excluding the 3 \texttt{gold\_smoke} issues (\emph{Blind-447}) yields $+7.23$~pp ([$+4.10, +10.37$]; excluding both gives
+$+7.52$~pp on $N{=}306$).
 \end{enumerate}
 
 \begin{table*}[t]
@@ -2877,9 +2911,14 @@ this offset: dropping those 10 tasks raises Original~3/3 by $+1.56$~pp (from 76.
 2--4 tasks per arm fail patch application when models create new test files colliding with the evaluation
 \texttt{test\_patch}, alongside differences between our custom minimal bash prompt and TML's unreleased harness and
 single-seed stochasticity at $T{=}1.0$.
-\item \emph{Seed-43 infrastructure note:} On Stage-2 Seed~43, a single Phase-1 sandbox \texttt{FileExistsError} hit
-\texttt{psf\_\_\allowbreak requests-2317}; while this offline \texttt{httpbin.org} task scored 0/9 across all observed
-runs (zero observed passes across arms), the counterfactual without the sandbox error is strictly unobserved.
+\item \emph{Sandbox and verifier-timeout notes:} On Stage-2 Seed~43, a Phase-1 sandbox \texttt{FileExistsError} hit
+\texttt{psf\_\_\allowbreak requests-2317} (0/9 offline across all runs, counterfactual unobserved), and on Original~1/1
+a Phase-1 sandbox initialization failure hit \texttt{sphinx-doc\_\_\allowbreak sphinx-7910} (0 steps, solved 8/9
+elsewhere); both remain in the 500-issue denominator. Across all 4,500 rows, 24 Phase-2 runs hit the 600~s verifier
+timeout: 19 \texttt{psf/requests} runs across the five non-air-gapped gradings (Original~3/3, Distilled~1/1, and
+Stage-2 Seeds~42--44; failing fast as unresolved on the four air-gapped gradings) plus five \texttt{scikit-learn} runs
+(\texttt{14141}, \texttt{25973} on Original~2/2; \texttt{13328}, \texttt{25931} on Stage-1; \texttt{26194} on
+Original~1/1; \path{grader_offset_and_errors.md}).
 \end{itemize}
 
 \subsection{Negative Results and Future Directions}
@@ -2934,7 +2973,7 @@ scripts in \path{inkling/swebench/}) are available in the anonymous supplementar
 adapter checkpoints and 9 dataset archives on Hugging Face and ModelScope (\path{ouro/results/provenance/},
 \path{inkling/results/provenance.json}). \path{ouro/scripts/paper_numbers.py} and \path{ouro/lev/levbench_compare.py}
 recompute all Ouro/Lev tables into \path{paper_numbers.json} (drawn via \path{paper_figs.py});
-\path{inkling/verify_paper_numbers.py} checks 2,408 printed and per-item assertions across Inkling, LongBench~v2 clean
+\path{inkling/verify_paper_numbers.py} checks 2,470 printed and per-item assertions across Inkling, LongBench~v2 clean
 splits (\path{inkling/results/longbench_v2_overlap_audit.json}), SWE-bench Verified, and Table~\ref{tab:main} (plus
 \path{inkling/swebench/verify_swebench_metrics.py}, \path{inkling/audit_dark_memory_and_geometry.py},
 \path{inkling/make_figs.py}, and \path{paper/make_swe_figs.py}). From-scratch Ouro re-runs match $\ge 99.6\%$ of

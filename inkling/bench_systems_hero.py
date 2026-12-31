@@ -14,8 +14,9 @@ parallel — one arm per dedicated GPU — measuring real-hardware:
      without feeding generated assistant tokens back into the next turn's prompt) at B=1 and B=4,
      capturing cumulative wall-clock speedup and steady-state incremental-prefill APC hit rate.
      (Note: because generated assistant tokens are discarded between turns, all arms share the identical
-     block-aligned prefix-reuse ratio by construction; real append-only assistant re-prefill tax is
-     measured in bench_multiturn_systems.py and live agent runs in Table 26 / Table 29.)
+     block-aligned prefix-reuse ratio by construction; text-reencoded assistant-append microbenchmarks
+     are in bench_multiturn_systems.py, and true token-ID append-only multi-turn latency is measured in
+     live agent runs in Tables 1, 27, 28, and 30.)
 
 Hard wall-clock budget enforced via --max-wall-s (default 720s = 12 min).
 """
@@ -366,8 +367,8 @@ async def run_multiturn_apc(
             )
             # Note: appends a fresh block-aligned synthetic suffix (without feeding back the generated
             # assistant tokens), so Matrix C isolates steady-state incremental-prefill + shadow-fold
-            # overhead at an identical synthetic APC ratio across all arms. Real append-only assistant
-            # re-prefill tax is benchmarked in bench_multiturn_systems.py and live agent evaluations.
+            # overhead at an identical synthetic APC ratio across all arms. Text-reencoded assistant-append
+            # microbenchmarks are in bench_multiturn_systems.py, while true token-ID append-only runs are in SWE-bench.
             ext = make_unique_prompt(pool, turn_add_tokens, salt_base + idx * 100 + t + 1)
             cur = cur + ext
         return {

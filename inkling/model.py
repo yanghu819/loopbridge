@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import os
 from pathlib import Path
 from time import perf_counter
 import types
@@ -35,6 +36,8 @@ from transformers.cache_utils import (
 )
 
 DEFAULT_LOSS_CHUNK_SIZE = 256
+DEFAULT_MLP_CHUNK_SIZE = 2048
+LAZY_MASK_SEQ_THRESHOLD = 4096
 
 
 def compute_chunked_jsd_kl(
@@ -212,27 +215,182 @@ def install_tiled_eager_attention(q_tile: int = 256, min_qk: int = 16_000_000) -
 _LAZY_REL_ACTIVE = False
 
 
+class _LazyCausalMask:
+    """Zero-VRAM bit-exact 4D `[B, 1, L, L]` causal/sliding mask slicer (saves ~11 GiB at 54K)."""
+
+    def __init__(
+        self,
+        mask_2d: torch.Tensor | None,
+        seq_len: int,
+        sliding_window: int | None,
+        *,
+        is_bool: bool,
+        dtype: torch.dtype,
+        device: torch.device,
+        batch_size: int = 1,
+    ) -> None:
+        self.mask_2d = None if mask_2d is None else mask_2d.to(device=device, dtype=torch.bool)
+        self.seq_len = int(seq_len)
+        self.sliding_window = None if sliding_window is None else int(sliding_window)
+        self.is_bool = bool(is_bool)
+        self.dtype = dtype
+        self.device = device
+        self.batch_size = int(mask_2d.shape[0]) if mask_2d is not None else int(batch_size)
+        self.shape = (self.batch_size, 1, self.seq_len, self.seq_len)
+
+    def __getitem__(self, idx) -> torch.Tensor:
+        if not isinstance(idx, tuple) or len(idx) != 4:
+            raise TypeError(f"_LazyCausalMask expects 4D slice, got {idx!r}")
+        b_sl, _h_sl, q_sl, k_sl = idx
+        qs, qe, qst = q_sl.indices(self.seq_len)
+        ks, ke, kst = k_sl.indices(self.seq_len)
+        qp = torch.arange(qs, qe, qst, device=self.device, dtype=torch.long)[:, None]
+        kp = torch.arange(ks, ke, kst, device=self.device, dtype=torch.long)[None, :]
+        allowed = kp <= qp
+        if self.sliding_window is not None:
+            allowed = allowed & ((qp - kp) < self.sliding_window)
+        if self.mask_2d is not None:
+            m_k = self.mask_2d[b_sl, ks:ke:kst]
+            if m_k.ndim == 1:
+                m_k = m_k.unsqueeze(0)
+            allowed = allowed[None, None, :, :] & m_k[:, None, None, :]
+        else:
+            b_idx = range(*b_sl.indices(self.batch_size)) if isinstance(b_sl, slice) else [b_sl]
+            allowed = allowed[None, None, :, :].expand(len(b_idx), 1, -1, -1)
+        if self.is_bool:
+            return allowed
+        zero = torch.zeros((), device=self.device, dtype=self.dtype)
+        neg_inf = torch.tensor(torch.finfo(self.dtype).min, device=self.device, dtype=self.dtype)
+        return torch.where(allowed, zero, neg_inf)
+
+
+def build_lazy_causal_mask_mapping(
+    base,
+    full_mask: torch.Tensor,
+    full_pos: torch.Tensor,
+    *,
+    seq_len: int,
+    dtype: torch.dtype,
+    device: torch.device,
+) -> dict:
+    """Build exact lazy causal/sliding mask dict matching `Inkling2LoopTextModel.forward` at 0 VRAM."""
+    from transformers.models.inkling2_loop import modeling_inkling2_loop as m_ink
+
+    cfg = base.config
+    if hasattr(cfg, "text_config"):
+        cfg = cfg.text_config
+    probe_len = 8
+    probe_emb = torch.zeros((1, probe_len, cfg.hidden_size), device=device, dtype=dtype)
+    probe_pos = torch.arange(probe_len, device=device, dtype=torch.long).unsqueeze(0)
+    probe_mask = torch.ones((1, probe_len), device=device, dtype=full_mask.dtype)
+    probe_kwargs = {
+        "config": cfg,
+        "inputs_embeds": probe_emb,
+        "attention_mask": probe_mask,
+        "cache": None,
+        "position_ids": probe_pos,
+    }
+    ref_full = m_ink.create_causal_mask(**probe_kwargs)
+    ref_sw = m_ink.create_sliding_window_causal_mask(**probe_kwargs)
+    is_bool_full = True if ref_full is None else (ref_full.dtype == torch.bool)
+    dt_full = torch.bool if ref_full is None else ref_full.dtype
+    is_bool_sw = is_bool_full if ref_sw is None else (ref_sw.dtype == torch.bool)
+    dt_sw = dt_full if ref_sw is None else ref_sw.dtype
+    sw = getattr(cfg, "sliding_window", None)
+    dummy_emb = torch.empty((full_mask.shape[0], seq_len, 1), device=device, dtype=dtype)
+    lin_mask = m_ink.create_recurrent_attention_mask(
+        config=cfg,
+        inputs_embeds=dummy_emb,
+        attention_mask=full_mask,
+        cache=None,
+        position_ids=full_pos,
+    )
+    return {
+        "full_attention": _LazyCausalMask(full_mask, seq_len, None, is_bool=is_bool_full, dtype=dt_full, device=device),
+        "sliding_attention": _LazyCausalMask(full_mask, seq_len, sw, is_bool=is_bool_sw, dtype=dt_sw, device=device),
+        "linear_attention": lin_mask,
+    }
+
+
+def install_chunked_moe_mlp(base, chunk_size: int | None = None) -> int:
+    """Chunk + checkpoint token-wise MoE MLP along sequence dim during grad-enabled forward (saves ~25-30 GiB at 54K)."""
+    eff_chunk = (
+        int(chunk_size)
+        if chunk_size is not None
+        else int(os.environ.get("LB_MLP_CHUNK_SIZE", str(DEFAULT_MLP_CHUNK_SIZE)))
+    )
+    if eff_chunk <= 0:
+        return 0
+    layers = getattr(getattr(base, "model", base), "layers", None)
+    if layers is None:
+        return 0
+    n_patched = 0
+    for layer in layers:
+        mlp = getattr(layer, "mlp", None)
+        if mlp is None or getattr(mlp, "_lb_chunked_mlp", False):
+            continue
+        orig_fwd = mlp.forward
+
+        def _make_fwd(fn, csz: int):
+            def _chunked_mlp(_self, hidden_states: torch.Tensor, *args, **kwargs):
+                if (
+                    not torch.is_grad_enabled()
+                    or args
+                    or kwargs
+                    or not isinstance(hidden_states, torch.Tensor)
+                    or hidden_states.ndim != 3
+                    or hidden_states.shape[1] <= csz
+                ):
+                    return fn(hidden_states, *args, **kwargs)
+                seq_len = hidden_states.shape[1]
+                out_chunks = [
+                    ckpt_mod.checkpoint(fn, hidden_states[:, s : min(s + csz, seq_len)], use_reentrant=False)
+                    for s in range(0, seq_len, csz)
+                ]
+                return torch.cat(out_chunks, dim=1)
+
+            return _chunked_mlp
+
+        mlp.forward = types.MethodType(_make_fwd(orig_fwd, eff_chunk), mlp)
+        mlp._lb_chunked_mlp = True
+        n_patched += 1
+    return n_patched
+
+
 def install_lazy_relative_distance(threshold: int = 4096) -> bool:
-    """Install zero-VRAM lazy relative-distance slicer for long chunked-rel passes (>4096 tokens)."""
+    """Install zero-VRAM lazy relative-distance slicers (`compute_relative_distance` & `get_relative_distance`)."""
     try:
         from transformers.models.inkling2_loop import modeling_inkling2_loop as m_ink
     except Exception:
         return False
-    if getattr(m_ink, "_lb_lazy_rel_installed", False):
-        return True
-    if not hasattr(m_ink, "compute_relative_distance"):
-        return False
-    orig_fn = m_ink.compute_relative_distance
+    installed_any = False
+    if not getattr(m_ink, "_lb_lazy_compute_rel_installed", False) and hasattr(m_ink, "compute_relative_distance"):
+        orig_fn = m_ink.compute_relative_distance
 
-    def _lazy_rel(query_length: int, key_length: int, device: torch.device, q_offset: int = 0, kv_offset: int = 0):
-        # Only return _LazyRelativeDistance when chunked-rel attention is installed (prevents crashing native/orig_forward)
-        if _LAZY_REL_ACTIVE and int(query_length) > threshold and int(key_length) > threshold:
-            return _LazyRelativeDistance(query_length, key_length, q_offset, kv_offset, device)
-        return orig_fn(query_length, key_length, device, q_offset=q_offset, kv_offset=kv_offset)
+        def _lazy_rel(query_length: int, key_length: int, device: torch.device, q_offset: int = 0, kv_offset: int = 0):
+            if _LAZY_REL_ACTIVE and int(query_length) > threshold and int(key_length) > threshold:
+                return _LazyRelativeDistance(query_length, key_length, q_offset, kv_offset, device)
+            return orig_fn(query_length, key_length, device, q_offset=q_offset, kv_offset=kv_offset)
 
-    m_ink.compute_relative_distance = _lazy_rel
+        m_ink.compute_relative_distance = _lazy_rel
+        m_ink._lb_lazy_compute_rel_installed = True
+        installed_any = True
+
+    if not getattr(m_ink, "_lb_lazy_get_rel_installed", False) and hasattr(m_ink, "get_relative_distance"):
+        orig_get_fn = m_ink.get_relative_distance
+
+        def _lazy_get_rel(inputs_embeds: torch.Tensor, cache, is_sliding: bool):
+            if _LAZY_REL_ACTIVE and cache is None and int(inputs_embeds.shape[1]) > threshold:
+                q_len = int(inputs_embeds.shape[1])
+                return _LazyRelativeDistance(q_len, q_len, 0, 0, inputs_embeds.device)
+            return orig_get_fn(inputs_embeds, cache, is_sliding)
+
+        m_ink.get_relative_distance = _lazy_get_rel
+        m_ink._lb_lazy_get_rel_installed = True
+        installed_any = True
+
     m_ink._lb_lazy_rel_installed = True
-    return True
+    return installed_any
 
 
 def load_inkling_model(
@@ -950,11 +1108,13 @@ class InklingLoopBridgeSystem(nn.Module):
                 for p in list(self.kv_maps.k_loop.parameters()) + list(self.kv_maps.k_post.parameters()):
                     p.requires_grad_(False)
 
-        # 6. Install long-context tiled attention & lazy relative distance BEFORE _enable_chunked_rel_attention
+        # 6. Install long-context tiled attention, lazy relative distance, & chunked MoE MLP
         if cfg.mode in ("loopbridge", "distilled"):
             install_tiled_eager_attention()
             install_lazy_relative_distance()
             _enable_chunked_rel_attention(self.base, q_chunk=512)
+            if cfg.mode == "distilled":
+                install_chunked_moe_mlp(self.base)
 
     def trainable_parameters(self) -> list[nn.Parameter]:
         return [p for p in self.parameters() if p.requires_grad]
@@ -1147,17 +1307,30 @@ class InklingLoopBridgeSystem(nn.Module):
         elif self.cfg.mode == "distilled":
             # Tied-loop Distilled n/n: adapter active on BOTH prefill and decode (same frozen teacher)
             assert m == n, f"Distilled mode requires m == n, got {m}/{n}"
+            install_chunked_moe_mlp(self.base)
+            install_lazy_relative_distance()
             set_loop_passes(self.base, n)
             self.adapter_state["on"] = True
             full_ids = torch.cat([prefix, suffix[:, :-1]], dim=1)
+            seq_len = int(full_ids.shape[1])
+            attn_mask_arg: object = full_mask
+            if seq_len > LAZY_MASK_SEQ_THRESHOLD:
+                attn_mask_arg = build_lazy_causal_mask_mapping(
+                    self.base,
+                    full_mask,
+                    full_pos,
+                    seq_len=seq_len,
+                    dtype=next(self.base.parameters()).dtype,
+                    device=full_ids.device,
+                )
             s_out = self.base.model(
                 input_ids=full_ids,
-                attention_mask=full_mask,
+                attention_mask=attn_mask_arg,
                 position_ids=full_pos,
                 use_cache=False,
             )
             student_hidden = s_out.last_hidden_state[:, P - 1 :]
-            del s_out
+            del s_out, attn_mask_arg
             # Keep adapter_state['on']=True through caller's loss.backward() for gradient checkpointing recomputation.
         else:
             raise ValueError(f"forward_kl unsupported for mode={self.cfg.mode}")

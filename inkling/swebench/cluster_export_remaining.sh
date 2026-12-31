@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-shot read-only export script to run on the SWE-bench storage machine once online.
-# Fills the 4 remote-only fields marked [PENDING_ONLINE_CLUSTER] in REPORT_6_ITEMS.md:
+# Fills the 4 remote-only fields queued for cluster upload (Appendix Q / REPRODUCE.md):
 #   1. Exact byte sizes & sha256sum of the 3 HF/ModelScope release files
 #   2. Exact Python/torch/transformers/vllm (with git commit / direct_url) & swebench versions
 #   3. Exact per-turn input_tokens (sum of step_logs[*].prompt_tokens) + Dev-50 per-item CSV

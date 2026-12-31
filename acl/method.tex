@@ -95,4 +95,7 @@ Short tool turns can resemble decoding during CUDA graph capture.
 For prefills of up to 512 uncached tokens, we bind piecewise graph
 capture and replay to $m$ passes. For a single uncached token, we
 capture a separate full graph at depth $m$ so that a prefix hit leaving
-one prompt token still runs prefill.
+one prompt token still runs prefill. We added both graph bindings for
+the coding agent in Section~\ref{sec:agent}; earlier single-turn vLLM
+runs routed unbatched prompts of at most 512 tokens through $n$ passes
+(Appendix~\ref{app:inkling}).

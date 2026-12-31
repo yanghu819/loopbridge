@@ -42,7 +42,7 @@ On HumanEval+, the shared adapter's $4/2$ gain over $2/2$ is 6.4 points on promp
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_batched.pdf}
-\caption{Ouro-2.6B on 800 requests across four tasks. The gray line interpolates between serving requests at native $1/1$ and $2/2$. The arrows measure the gain in percentage points over this mixture at the same mean time. For continuous batching, time is total elapsed time divided by requests served.}
+\caption{Ouro-2.6B on 800 requests across four tasks. ``Original'' denotes Native $n/n$; blue markers show rank-16/80 distilled baselines. The gray line interpolates between serving requests at native $1/1$ and $2/2$. The arrows measure the gain in percentage points over this mixture at the same mean time. For continuous batching, time is total elapsed time divided by requests served.}
 \label{fig:batch}
 \end{figure*}
 
@@ -97,8 +97,9 @@ The clearest advantage of the map in this comparison is in long-context retrieva
 \paragraph{Frozen decoder.}
 On the variable-depth 26.4B sparse model \texttt{TML-d24-varloop}~\citep{inkling2}, we can hold decoder weights fixed and train only the 4.46M mapping parameters.
 For this experiment we use nucleus sampling with $p=0.95$ and average GPQA Diamond, LiveCodeBench, LongBench v2, GraphWalks and MRCR (Appendix~\ref{app:inkling}).
-At fixed anchored pairing, learning the map raises the mean by 1.19 points before rounding.
-Direct tail reuse is already competitive. The mapped model's advantage over it is 0.77 points (95\% interval $[-0.77,2.38]$).
+Because these runs preceded the short-prefill graph binding (Section~\ref{sec:method}), unbatched prompts of at most 512 tokens on GPQA and LiveCodeBench ran $n$ passes, whereas the three $\ge$11K-token tasks used 16K-chunked $m$-pass prefill.
+At fixed anchored pairing, learning the map raises the five-task mean by 1.19 points before rounding (and the three-long-task mean from 64.0 to 65.9, vs.\ 61.6 for native $2/2$ and 62.5 for a learned $2/2$ map).
+Direct tail reuse is already competitive (65.3 on the three long tasks). The mapped model's five-task advantage over it is 0.77 points (95\% interval $[-0.77,2.38]$).
 
 The training mixture also matters.
 Custom retrieval and graph prompts account for 41\% of supervised tokens in this experiment.
@@ -112,7 +113,7 @@ Appendix~\ref{app:data} reports the overlap analysis.
 Do the gains extend to longer generations without tools?
 We use three tasks from the variable-depth model's evaluation protocol with unrestricted sampling ($p=1$) and average four attempts per item.
 GPQA Diamond measures reasoning accuracy, GraphWalks measures F1 for sets of reachable nodes in 256K contexts, and MRCR measures retrieval by string similarity in contexts of up to 512K tokens.
-This protocol uses larger generation limits than the five-task comparison above.
+This protocol uses larger generation limits than the five-task comparison above and likewise preceded the short-prefill graph fix on GPQA (Appendix~\ref{app:inkling}).
 Table~\ref{tab:single} reports each metric separately.
 
 \begin{table}[t]

@@ -451,10 +451,11 @@ def install_tiled_eager_attention(q_tile: int = 256, qk_threshold: int = 16_000_
 
 
 def install_chunked_forward_kl(chunk_size: int | None = None) -> int:
-    """Monkey-patch `InklingLoopBridgeSystem.forward_kl` with bit-exact chunked LM-head + JSD."""
+    """Monkey-patch `InklingLoopBridgeSystem.forward_kl` with bit-exact chunked LM-head + JSD (delegating tiled eager attention to `inkling.model`)."""
     from inkling import model as model_mod
 
-    install_tiled_eager_attention()
+    model_mod.install_tiled_eager_attention()
+    model_mod.install_lazy_relative_distance()
 
     eff_chunk = (
         int(chunk_size)
@@ -545,15 +546,15 @@ def install_chunked_forward_kl(chunk_size: int | None = None) -> int:
             del s_out, s_dec_cache
         elif self.cfg.mode == "distilled":
             assert m == n, f"Distilled mode requires m == n, got {m}/{n}"
-            install_chunked_moe_mlp(self.base)
-            install_lazy_relative_distance()
+            model_mod.install_chunked_moe_mlp(self.base)
+            model_mod.install_lazy_relative_distance()
             model_mod.set_loop_passes(self.base, n)
             self.adapter_state["on"] = True
             full_ids = torch.cat([prefix, suffix[:, :-1]], dim=1)
             seq_len = int(full_ids.shape[1])
             attn_mask_arg: object = full_mask
             if seq_len > LAZY_MASK_SEQ_THRESHOLD:
-                attn_mask_arg = build_lazy_causal_mask_mapping(
+                attn_mask_arg = model_mod.build_lazy_causal_mask_mapping(
                     self.base,
                     full_mask,
                     full_pos,

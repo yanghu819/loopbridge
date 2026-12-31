@@ -9,10 +9,14 @@ Exact official splits:
                                   (middle-truncating only the ~34 extreme items >990K to fit 1,048,576 context;
                                    Official Inkling-2-Mini: 66.9%).
   4. `gpqa_diamond_high.jsonl`  : Exact 198 GPQA Diamond items (`Idavidrein/gpqa`, `gpqa_diamond`).
-  5. `livecodebench_v6_high.jsonl`: Exact 175 LiveCodeBench v6 problems (2025-02-01..2025-05-01 release_v6).
+  5. `livecodebench_v6_high.jsonl`: Exact 175 LiveCodeBench v6 problems (all 175 problems in `test6.jsonl`,
+                                    Jan--Apr 2025, `livecodebench/code_generation_lite` @ `0fe84c39`).
 
 Supports BOTH pre-staged local files (`--raw-dir`, `--eval-raw`, `--sec5-dir`) AND direct
 self-sufficient HuggingFace downloads (`--from-hf`, automatically enabled if local dirs are absent).
+Provenance note: archived paper evaluations symlinked pre-staged `eval_sec5_high/{gpqa_diamond_high,livecodebench_v6_high}.jsonl`
+containing the identical 198 GPQA and 175 `test6.jsonl` question IDs; exact pre-staged prompt header phrasing and whether
+private test cases used the early 25-test cap (`--lcb-max-private-tests 25`) or full list (`0`) were not logged in `provenance.json`.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ _TOK = None
 _ENC = None
 _EFFORT = "high"
 _LB2_MAX = 990000
+LCB_LITE_REVISION = "0fe84c3912ea0c4d4a78037083943e8f0c4dd505"
 
 
 def _init_worker(model_path: str, effort: str, lb2_max: int) -> None:
@@ -188,16 +193,21 @@ def _decode_lcb_tests(raw_field: str | list) -> list[dict]:
         return json.loads(pickle.loads(zlib.decompress(base64.b64decode(raw_field.encode("utf-8")))))
 
 
-def _build_lcb_v6_from_hf(tok, effort: str, out_path: Path) -> dict:
+def _build_lcb_v6_from_hf(tok, effort: str, out_path: Path, max_private_tests: int = 0) -> dict:
     from huggingface_hub import hf_hub_download
 
-    fp = Path(hf_hub_download("livecodebench/code_generation_lite", "test6.jsonl", repo_type="dataset"))
-    ds = [json.loads(line) for line in fp.open() if line.strip()]
+    fp = Path(
+        hf_hub_download(
+            "livecodebench/code_generation_lite",
+            "test6.jsonl",
+            repo_type="dataset",
+            revision=LCB_LITE_REVISION,
+        )
+    )
+    ds = [json.loads(line) for line in fp.open(encoding="utf-8") if line.strip()]
     rows = []
     for idx, r in enumerate(ds):
-        cdate = str(r.get("contest_date", ""))
-        if cdate and not ("2025-02-01" <= cdate[:10] <= "2025-05-01"):
-            continue
+        # Retain all 175 problems in test6.jsonl (Jan-Apr 2025, matching every archived evaluation arm).
         meta = r.get("metadata") or "{}"
         if isinstance(meta, str):
             try:
@@ -226,9 +236,11 @@ def _build_lcb_v6_from_hf(tok, effort: str, out_path: Path) -> dict:
             reasoning_effort=effort,
         )
         ids = tok.encode(s, add_special_tokens=False)
-        tests = _decode_lcb_tests(r.get("public_test_cases", [])) + _decode_lcb_tests(
-            r.get("private_test_cases", [])
-        )
+        pub_tests = _decode_lcb_tests(r.get("public_test_cases", []))
+        priv_tests = _decode_lcb_tests(r.get("private_test_cases", []))
+        if max_private_tests > 0:
+            priv_tests = priv_tests[:max_private_tests]
+        tests = pub_tests + priv_tests
         rows.append(
             {
                 "id": f"lcb_v6/{r.get('question_id', idx)}",
@@ -241,8 +253,9 @@ def _build_lcb_v6_from_hf(tok, effort: str, out_path: Path) -> dict:
                 "until": [],
             }
         )
-    out_path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    return {"n": len(rows)}
+    assert len(rows) == 175, f"Expected 175 LiveCodeBench test6.jsonl problems, got {len(rows)}"
+    out_path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return {"n": len(rows), "revision": LCB_LITE_REVISION, "max_private_tests": max_private_tests}
 
 
 def _load_mrcr_tasks(raw_dir: Path, from_hf: bool) -> list[tuple[str, int, dict]]:
@@ -293,6 +306,12 @@ def main() -> None:
     parser.add_argument("--from-hf", action="store_true", help="Download all 5 official benchmarks directly from HuggingFace Hub")
     parser.add_argument("--effort", default="high")
     parser.add_argument("--lb2-max-tokens", type=int, default=990000)
+    parser.add_argument(
+        "--lcb-max-private-tests",
+        type=int,
+        default=0,
+        help="Optional cap on decoded private tests per LiveCodeBench problem (0 = keep all; 25 matches early prepare_frontier_eval.py).",
+    )
     parser.add_argument("--workers", type=int, default=16)
     args = parser.parse_args()
 
@@ -354,8 +373,8 @@ def main() -> None:
     # 4. GPQA Diamond (198) & LiveCodeBench v6 (175): copy/link local if present, else fetch from HF
     tok = None
     for fn, builder in (
-        ("gpqa_diamond_high.jsonl", _build_gpqa_from_hf),
-        ("livecodebench_v6_high.jsonl", _build_lcb_v6_from_hf),
+        ("gpqa_diamond_high.jsonl", lambda t, e, p: _build_gpqa_from_hf(t, e, p)),
+        ("livecodebench_v6_high.jsonl", lambda t, e, p: _build_lcb_v6_from_hf(t, e, p, args.lcb_max_private_tests)),
     ):
         src = args.sec5_dir / fn
         dst = args.output / fn

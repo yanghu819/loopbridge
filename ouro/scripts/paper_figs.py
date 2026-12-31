@@ -166,10 +166,10 @@ def _load_inkling_teaser_data():
 
 
 def fig_tps_teaser():
-    """Figure 1 (Full-width 2x2 Hero Pareto Frontier across Benchmarks):
-      (a) 26.4B SWE-bench Verified (Full 500, 3-seed) vs. LLM wall speedup (highlighting Token-Inflation Tax + Distilled 1/1 causal control);
+    """Figure 3 (Full-width 2x2 Hero Pareto Frontier across Benchmarks):
+      (a) 26.4B SWE-bench Verified (Full 500, 3-seed) vs. LLM wall speedup (highlighting Token-Inflation Tax + Distilled 1/1 token-matched control);
       (b) 26.4B Search & Tool Agents (BrowseComp-Plus & tau2-bench, 29,944 eps) vs. wall speedup;
-      (c) 26.4B Single-Turn (3-Bench Official top_p=1.0 avg@4) vs. 128K B=4 decode speedup;
+      (c) 26.4B Single-Turn (3-Bench Official top_p=1.0 avg@4) vs. 128K B=4 pure decode speedup;
       (d) 2.6B Dense Ouro (11-Bench Avg) vs. batch-1 E2E token speedup."""
     rows = PN.get("aligned_cells", [])
     if not rows:
@@ -314,7 +314,7 @@ def fig_tps_teaser():
     _draw_pareto(
         ax_st, st_ceil, st_nat, st_lb, st_nat[2:],
         title="(c) 26.4B Single-Turn (3-Task, GPU-A)",
-        xlabel="128K decode speedup vs. 4/4 (×, †proxy)",
+        xlabel="128K B=4 pure decode tok/s vs. 4/4 (×, †proxy)",
         ylabel="3-task macro (%)",
         xlim=(0.86, 2.98), ylim=(30.0, 95.0),
         xticks=[1.0, 1.5, 2.0, 2.5, 3.0], yticks=[40, 50, 60, 70, 80],

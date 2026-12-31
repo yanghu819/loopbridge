@@ -2,7 +2,7 @@
 # launch_aligned_more.sh WHICH GPUS PORT: the aligned loop adapter (arm a) on the other checkpoints, trained exactly as
 # their arm-S adapters. WHICH = 14: Ouro-1.4B (O14-a-universal, mix-data-48m), then its task-map benchmarks and RULER at
 # a41..a44 (run names O14x-<cell>-<task>, RULER O14-<cell>f). WHICH = think: Ouro-2.6B-Thinking (T26-a-universal,
-# mix-think-48m); its evaluation is queued separately (the Thinking benchmarks of Figure 9 / Table 16). WHICH = think14:
+# mix-think-48m); its evaluation is queued separately (the Thinking benchmarks of Figure 10 / Table 17). WHICH = think14:
 # Ouro-1.4B-Thinking (T14-a-universal), then its eight benchmarks.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

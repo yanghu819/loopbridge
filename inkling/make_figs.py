@@ -358,7 +358,7 @@ def make_speed_fig(vllm_vl: dict) -> None:
 
 
 def make_main_body_pareto_fig(vllm_vl: dict) -> None:
-    """Figure 5 (Per-Benchmark Official top_p=1.0 Gains):
+    """Figure 6 (Per-Benchmark Official top_p=1.0 Gains):
       (a) n = 2 (1.73x): Original 2/2 vs. LB 4/2 (r=0 KV) vs. LB 4/2 (+LoRA)
       (b) n = 1 (2.72x): Original 1/1 vs. LB 4/1 (+LoRA)
     Places absolute scores and winning (+delta) strictly inside each bar so no
@@ -478,7 +478,7 @@ def make_main_body_pareto_fig(vllm_vl: dict) -> None:
 
 
 def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
-    """Appendix Figure 15 (fig_inkling_controls): Locked-budget causal controls
+    """Appendix Figure 16 (fig_inkling_controls): Locked-budget controls
     across variable-depth VarLoop and fixed-depth Inkling-2-Mini.
     Shared 0-102% y-axis, inside-bar values (zero ceiling collision), dynamic * and trunc%.
     """
@@ -617,7 +617,7 @@ def make_appendix_controls_fig(evals_avg1: dict, evals_avg4: dict) -> None:
 
 
 def make_multiturn_agentic_fig() -> None:
-    """Figure 6: 3-Panel Main-Body Agentic & Iso-Quality 64K Hardware Serving Pareto:
+    """Figure 7: 3-Panel Main-Body Agentic & Iso-Quality 64K Hardware Serving Pareto:
       (a) BrowseComp-Plus avg@2 (external Qwen3-32B-FP8 judge, 94-96% APC)
       (b) tau2-bench avg@4 (external Qwen3-235B user simulator, 96% APC)
       (c) Iso-Quality 64K Hardware Serving Pareto (B=1..8, single GPU)
@@ -844,7 +844,7 @@ def make_multiturn_agentic_fig() -> None:
 
 
 def make_cost_per_solved_fig() -> None:
-    """Figure 19: Expected LLM-Seconds per Solved Task (Mean LLM-s / Accuracy)
+    """Figure 20: Expected LLM-Seconds per Solved Task (Mean LLM-s / Accuracy)
     computed directly from BrowseComp-Plus avg@2 and tau2-bench avg@4 archives.
     One shared frameless top legend, non-crossing crimson U-turn arrows, >=6.3pt text.
     """
@@ -993,7 +993,7 @@ def make_cost_per_solved_fig() -> None:
 
 
 def make_hardware_pareto_fig() -> None:
-    """Figure 17: Single-GPU Serving Pareto (System Throughput vs User Interactivity)
+    """Figure 18: Single-GPU Serving Pareto (System Throughput vs User Interactivity)
     across 4K (B=1..64) and KV-bound 64K (B=1..8), with <=80 GiB VRAM badge.
     Non-crossing 4.04x SLA pointer, hollow Orig 2/2 behind LB 4/2, split Orig 4/4 & 3/3 legend.
     """
@@ -1136,7 +1136,7 @@ def make_hardware_pareto_fig() -> None:
 
 
 def make_mrcr_decay_fig(vllm_vl: dict) -> None:
-    """Figure 16: Long-Context Effective Capacity Decay Curve (MRCR v2 8-needle:
+    """Figure 17: Long-Context Effective Capacity Decay Curve (MRCR v2 8-needle:
     16K-32K -> 256K-512K). Frameless top legend, zero curve overlap, dynamic speedups.
     """
     md_path = RES / "eval_mrcr_capacity_decay.json"
@@ -1365,7 +1365,7 @@ def print_verified_summary(evals_avg1: dict, evals_avg4: dict) -> None:
 
 
 def make_tts_pareto_fig() -> None:
-    """Figure 18: Test-Time Scaling Pareto vs parallel wall-clock latency:
+    """Figure 19: Test-Time Scaling Pareto vs parallel wall-clock latency:
       (a) GPQA Diamond (N=198, unbiased Maj@1..8) vs single-GPU parallel latency;
       (b) BrowseComp-Plus (N=830, symmetric Conf@1..k) vs parallel wall-clock E[max L].
     Fixes left-spine clipping, evenly spaced log ticks, non-crossing pointers, >=6.0pt labels.

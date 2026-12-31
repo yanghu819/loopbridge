@@ -1,5 +1,5 @@
 #!/bin/bash
-# seed2_q.sh PART GPU...: Table 4 / Table 19 with a second training seed of the loop adapter (X26-S-seed2): every cell needed to
+# seed2_q.sh PART GPU...: Table 4 / Table 20 with a second training seed of the loop adapter (X26-S-seed2): every cell needed to
 # choose m at one and two decode loops (prefill 1-4 / decode 1-2), all task-map settings under Ouro's protocol, with
 # the same tasks and settings as the seed-0 task map. PART lm: the lm-eval settings; PART rest: RULER and evalplus code;
 # PART lm34 / rest34: the same for the decode 3-4 cells.

@@ -575,8 +575,13 @@ class RootfsCacheManager:
                         raise FileNotFoundError(f"Materialized rootfs missing for {instance_id} under {self.rootfs_dir}")
                     mat_fn = self._materialize_fn
                     if mat_fn is None:
-                        import oci_stage
-
+                        try:
+                            import oci_stage
+                        except ImportError as exc:
+                            raise ImportError(
+                                "Optional helper `oci_stage` is not installed; either pre-materialize rootfs dirs "
+                                f"under {self.rootfs_dir} (and omit `--oci-cache-dir`) or provide `oci_stage.py` on PYTHONPATH."
+                            ) from exc
                         mat_fn = oci_stage.materialize_instance_rootfs
                     mat_fn(
                         self.oci_cache_dir / "manifests" / f"{instance_id}.json",
@@ -1928,6 +1933,7 @@ def run_eval_mode(args: argparse.Namespace) -> int:
     if not args.urls or not args.model or not args.output:
         raise ValueError("--mode eval requires --urls, --model, and --output")
 
+    subset_name = args.subset or "pilot50"
     rootfs_dir = Path(args.rootfs_dir)
     overlay_tmp_dir = Path(args.overlay_tmp_dir)
     oci_cache_dir = Path(args.oci_cache_dir) if args.oci_cache_dir else None
@@ -1936,7 +1942,7 @@ def run_eval_mode(args: argparse.Namespace) -> int:
     instances = select_instances(
         rows_by_id,
         rootfs_dir,
-        subset=args.subset,
+        subset=subset_name,
         cases=args.cases,
         limit=args.limit,
         subset_seed=args.subset_seed,
@@ -1970,7 +1976,7 @@ def run_eval_mode(args: argparse.Namespace) -> int:
     all_rows = list(done_by_id.values())
 
     print(
-        f"[LoopBridge SWE-bench Verified] arm={args.arm_name or out_dir.name} subset={args.subset} "
+        f"[LoopBridge SWE-bench Verified] arm={args.arm_name or out_dir.name} subset={subset_name} "
         f"prompt_style={args.prompt_style} total={len(instances)} done={len(done_by_id)} todo={len(todo)} "
         f"urls={len(args.urls)} conc={args.concurrency} max_steps={args.max_steps} "
         f"max_ctx={args.max_context_tokens} skip_grade={args.skip_grade} "
@@ -2201,7 +2207,7 @@ def run_eval_mode(args: argparse.Namespace) -> int:
     summary = _summarize_results(
         all_rows,
         arm_name=arm_label,
-        subset=args.subset,
+        subset=subset_name,
         model=args.model,
         apc_stats=apc_delta,
     )
@@ -2308,10 +2314,15 @@ def run_grade_mode(args: argparse.Namespace) -> int:
     }
     arm_label = args.arm_name or prior_summary.get("arm_name") or out_dir.name
     write_swebench_predictions(final_rows, out_dir / "predictions.jsonl", model_name=arm_label)
+    resolved_subset = (
+        prior_summary.get("subset")
+        or args.subset
+        or ("full" if len(final_rows) == len(rows_by_id) else f"n{len(final_rows)}")
+    )
     summary = _summarize_results(
         final_rows,
         arm_name=arm_label,
-        subset=prior_summary.get("subset") or args.subset,
+        subset=resolved_subset,
         model=prior_summary.get("model") or args.model,
         apc_stats=apc_stats or None,
     )
@@ -2343,7 +2354,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--oci-cache-dir", default="", help="Optional OCI manifests/blobs cache dir for on-demand LRU rootfs materialization.")
     ap.add_argument("--max-rootfs-cache", type=int, default=16, help="Max unreferenced rootfs dirs retained on local NVMe when --oci-cache-dir is set.")
     ap.add_argument("--overlay-tmp-dir", default="/dev/shm/lb_swe", help="Ephemeral tmpfs scratch root.")
-    ap.add_argument("--subset", choices=("gold3", "pilot50", "blind100", "blind450", "full"), default="pilot50")
+    ap.add_argument(
+        "--subset",
+        choices=("gold3", "pilot50", "blind100", "blind450", "full"),
+        default=None,
+        help="Subset to run: defaults to 'gold3' for --mode gold_smoke and 'pilot50' for --mode eval.",
+    )
     ap.add_argument("--subset-seed", type=int, default=0)
     ap.add_argument("--cases", nargs="+", default=None)
     ap.add_argument("--limit", type=int, default=0)

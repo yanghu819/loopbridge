@@ -1,7 +1,7 @@
 {
   "hardware": "1x NVIDIA GPU-A (isolated per arm, 8 arms in parallel across GPUs 0-7)",
   "model": "TML-d24-varloop-research (26.4B MoE)",
-  "protocol": "Live vLLM --enable-prefix-caching, Policy I-exact (--multi-turn-policy inc_exact), repeats=3, exact append-only token trajectory",
+  "protocol": "Live vLLM --enable-prefix-caching, Policy I-exact (--multi-turn-policy inc_exact), repeats=3, text-reencoded append-only trajectory (gen_tokens logs requested max_tokens budget; next-turn prompt appends tokenizer.encode(streamed_text); non-probe turns show 25.0% BPE/special-token length delta)",
   "arms": {
     "vl_lb_3_1_policy_iex": {
       "label": "vl_lb_3_1_policy_iex",

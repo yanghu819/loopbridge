@@ -1,5 +1,5 @@
 #!/bin/bash
-# seed14.sh ARM SEED GPUS PORT: another training seed of an Ouro-1.4B row of Table 14 (four prefill loops, one decode
+# seed14.sh ARM SEED GPUS PORT: another training seed of an Ouro-1.4B row of Table 15 (four prefill loops, one decode
 # loop), trained exactly as the seed-1 run but with --seed SEED (skipped if the checkpoint exists), then its benchmarks
 # run two per GPU on the same GPUs.
 #   ARM=a  LoopBridge   O14-a-seed<SEED>       cell a41   runs O14xs<SEED>-a41-<task>, RULER O14s<SEED>-a41f

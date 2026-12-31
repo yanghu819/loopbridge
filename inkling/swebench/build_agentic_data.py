@@ -20,7 +20,10 @@ import random
 import re
 from typing import Any
 
-from eval_swebench_minimal import TOOLS_SPEC, _sanitize_special
+try:
+    from inkling.swebench.eval_swebench_minimal import TOOLS_SPEC, _sanitize_special
+except ImportError:
+    from eval_swebench_minimal import TOOLS_SPEC, _sanitize_special
 
 
 SHELL_TOOL_ALIASES = frozenset({"bash", "exec_command", "execute_bash", "shell", "run_shell", "terminal"})

@@ -42,7 +42,7 @@ Consequently it updates 78.2M parameters compared with 61.0M for LoopBridge and 
 This comparison controls the training stream while changing depth, adapter placement and cache mapping together.
 
 \paragraph{Evaluation.}
-We reserve 50 issues for selecting the configuration and report the remaining 450 as our primary comparison. We also give results on all 500 for comparability (Table~\ref{tab:swe}).
+We reserve 50 issues for selecting the configuration and report the remaining 450 as our primary comparison, alongside all 500 for comparability (Table~\ref{tab:swe}; earlier pilot runs touched some of these issues before Stage~2 existed, Appendix~\ref{app:swe}).
 Our custom harness gives the agent up to 250 shell interaction steps.
 A separate offline grader executes the tests.
 All coding runs use the same class of single GPU with prefix caching.
@@ -63,7 +63,7 @@ We report pointwise 95\% percentile intervals from 5,000 draws. Appendix~\ref{ap
 
 \subsection{Resolution and time}
 
-On held-out issues, the final $4/1$ model improves over Distilled $1/1$ by 7.19 percentage points ($[4.07,10.37]$), while reducing time per resolution from 247.20 to 150.34 seconds.
+On held-out issues, the final $4/1$ model improves over Distilled $1/1$ by 7.19 percentage points ($[4.07,10.37]$; $+7.56$ at matched seed 42, and $+7.47$ excluding 142 issues seen in an earlier prototype, Appendix~\ref{app:swe}), while reducing time per resolution from 247.20 to 150.34 seconds.
 With the same sampling seed, LoopBridge alone solves 50 issues and the distilled model alone solves 16.
 The stage 1 model already solves 71.56\%, before the additional coding-agent adaptation.
 
@@ -75,7 +75,7 @@ The data support a time saving at this operating point but do not establish equi
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_swe_mechanism_decomp.pdf}
-\caption{All 500 SWE-bench Verified issues. (a) Output length and effective generation rate jointly determine model time. Dashed lines connect points of equal time. (b) Model seconds per resolved issue, counting failed attempts. Here the percentage reduction uses native $4/4$ as its reference.}
+\caption{All 500 SWE-bench Verified issues (``Orig'' denotes Native). (a) Output length and effective generation rate jointly determine model time. Dashed lines connect points of equal time. (b) Model seconds per resolved issue, counting failed attempts. Here the percentage reduction uses native $4/4$ as its reference.}
 \label{fig:tokens}
 \end{figure*}
 

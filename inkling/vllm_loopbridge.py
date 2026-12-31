@@ -22,8 +22,10 @@ Architecture:
       * Step-0 (`y_0`) Boundary Note: vLLM prefills all prompt tokens (including `prompt[-1]`) at m
         passes to emit `y_0` from frozen base weights, then folds KV maps over `prompt` before
         decoding `y_1..` at n passes (whereas the HF reference in `inkling/model.py` decodes
-        `prompt[-1]` at n passes). Empirical 31-step greedy parity vs HF is 96.8--97.9% (see
-        `inkling/test_vllm_parity.py` and `inkling/results/systems_parity_poisson/parity_lb_*.log`).
+        `prompt[-1]` at n passes). Archived `inkling/results/systems_parity_poisson/parity_lb_*.log`
+        (96.8--97.9% 31-step top-1 parity; 100.0% at 11.8K) was recorded prior to the `PIECEWISE`
+        (`<= 512`-token) CUDA-graph prefill guard (`short_128` = 36 tok); with the `PIECEWISE` and
+        twin-`G_full` prefill guards below, `<= 512`-token prefill logprob parity vs. eager is `0.0000`.
 
   Activation & Multi-Turn Policies:
   Running `python -m inkling.vllm_loopbridge serve ...` automatically injects a `sitecustomize.py`

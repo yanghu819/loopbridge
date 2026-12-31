@@ -1,5 +1,5 @@
 #!/bin/bash
-# Same-training controls for Table 19 (base Ouro-2.6B): LoRA distillation of native n/n for n = 1, 2, 3 (arms E, D, H;
+# Same-training controls for Table 20 (base Ouro-2.6B): LoRA distillation of native n/n for n = 1, 2, 3 (arms E, D, H;
 # native 4/4 is the teacher itself). Same data (mix-data-48m), 48M KL tokens, native 4/4 teacher, micro 1 and seed as
 # the loop adapter X26-S-universal, so "chosen m vs distilled n/n" isolates untying from training.
 # usage: launch_x26_distill.sh ARM GPUS PORT [first]     e.g. launch_x26_distill.sh E 0,1,2,3 29811 first

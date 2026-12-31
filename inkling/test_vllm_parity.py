@@ -77,7 +77,7 @@ def main() -> None:
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--model", type=Path, default=Path("/dev/shm/inkling/model"))
     parser.add_argument("--vllm-model", default=None,
-                        help="Served model name/path sent to vLLM API (defaults to --model; set when vLLM serves FP8 while PyTorch loads BF16 text weights)")
+                        help="Served model name/path sent to vLLM API (defaults to --model; set when vLLM serves the 19 GB quantized checkpoint while PyTorch loads BF16 text weights)")
     parser.add_argument("--mode", choices=("native", "training_free", "loopbridge", "distilled"), required=True)
     parser.add_argument("--m", type=int, default=3)
     parser.add_argument("--n", type=int, default=1)

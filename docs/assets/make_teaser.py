@@ -1,7 +1,7 @@
-"""Generate light & dark 2x2 README hero charts matching Figure 1:
+"""Generate light & dark 2x2 README hero charts matching Figure 3:
   (a) 26.4B SWE-bench Verified (Full 500, 3-seed) vs. LLM wall speedup,
   (b) 26.4B Search & Tool Agents (BrowseComp-Plus & tau2-bench, 29,944 eps) vs. wall speedup,
-  (c) 26.4B Single-Turn (3-Bench Official top_p=1.0 avg@4) vs. 128K B=4 decode speedup,
+  (c) 26.4B Single-Turn (3-Bench Official top_p=1.0 avg@4) vs. 128K B=4 pure decode speedup,
   (d) 2.6B Dense Ouro (11-Bench Avg) vs. E2E token speedup.
 
 usage: uv run --with numpy --with matplotlib python docs/assets/make_teaser.py
@@ -189,7 +189,7 @@ def _draw_inner(c):
     _draw_pareto(
         ax_st, st_ceil, st_nat, st_lb, st_nat[2:],
         title="(c) 26.4B Single-Turn (3-Task, GPU-A)",
-        xlabel="128K decode speedup vs. 4/4 (×, †proxy)", ylabel="3-task macro (%)",
+        xlabel="128K B=4 pure decode tok/s vs. 4/4 (×, †proxy)", ylabel="3-task macro (%)",
         xlim=(0.86, 2.98), ylim=(30.0, 92.5),
         xticks=[1.0, 1.5, 2.0, 2.5, 3.0], yticks=[40, 50, 60, 70, 80],
         nat_offs={"4/4": (0, 10.5, "center"), "3/3": (6, 9.0, "left"),

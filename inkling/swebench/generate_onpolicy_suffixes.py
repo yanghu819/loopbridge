@@ -138,11 +138,18 @@ def main() -> int:
 
     if args.swebench_jsonl is not None and args.swebench_jsonl.exists():
         from transformers import AutoTokenizer
-        from build_agentic_data import (
-            check_text_contamination,
-            load_swebench_decontam_index,
-            _normalize_text,
-        )
+        try:
+            from inkling.swebench.build_agentic_data import (
+                check_text_contamination,
+                load_swebench_decontam_index,
+                _normalize_text,
+            )
+        except ImportError:
+            from build_agentic_data import (
+                check_text_contamination,
+                load_swebench_decontam_index,
+                _normalize_text,
+            )
 
         tok = AutoTokenizer.from_pretrained(args.model)
         didx = load_swebench_decontam_index(args.swebench_jsonl)

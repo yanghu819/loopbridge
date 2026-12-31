@@ -199,17 +199,24 @@ Note: `eval_swebench_minimal.py` logs `repr(exc)` into `infra_error` inside the 
 
 ## 4. Non-Uniform Error Accounting Across All 9 Full-500 Runs
 
-| Arm | `err_count` | Exact Breakdown |
+In the 4 earlier Phase-2 grading runs executed with network-namespace air-gapping (`orig_4_4`, `orig_2_2`, `orig_1_1`,
+`lb_4_1_stage1`), the 4 `psf__requests-{1724,1766,1921,2317}` tasks targeting `httpbin.org` failed fast in 3.5--7.6 s as
+`RESOLVED_NO` (`status=unresolved` in the per-item CSVs, **0** `psf__requests` timeouts); in the 5 later runs where
+Phase-2 network air-gapping was disabled on the offline cluster (`orig_3_3`, `distilled_1_1_35m`, `lb_4_1_stage2_s{42,43,44}`),
+those same `httpbin.org` calls hung until the 600 s `VERIFIER_TIMEOUT` (`status=timeout`, except `s43`'s Phase-1
+`sandbox_error` on `psf__requests-2317`). Exact per-item CSV breakdown of `err_count = timeout + unparsed + sandbox_error`:
+
+| Arm | `err_count` | Exact Per-Item CSV Breakdown (`swebench_per_item_{baselines,loopbridge}.csv`) |
 |---|---:|---|
-| `orig_4_4` | 1 | 1 model-induced test crash (`UNPARSED`) |
-| `orig_3_3` | 4 | 4 offline `psf__requests-{1724,1766,1921,2317}` 600s timeouts (`0/9` tasks) |
-| `orig_2_2` | 2 | 2 offline `psf__requests` 600s timeouts |
-| `orig_1_1` | 6 | 4 `UNPARSED` + 1 timeout + 1 Phase-1 sandbox error |
-| `distilled_1_1_35m` | 5 | 4 offline `psf__requests` timeouts + 1 `django__django-15252` model-patch test crash (`UNPARSED`) |
-| `lb_4_1_stage1` | 3 | 2 offline `psf__requests` timeouts + 1 `UNPARSED` |
+| `orig_4_4` | 1 | 1 model-induced test crash (`unparsed`: `django__django-14011`, `0/9` solved) |
+| `orig_3_3` | 4 | 4 offline `psf__requests` 600s timeouts (`psf__requests-1724`, `psf__requests-1766`, `psf__requests-1921`, `psf__requests-2317`; `0/9` tasks) |
+| `orig_2_2` | 2 | 2 `scikit-learn` 600s verifier timeouts (`scikit-learn__scikit-learn-14141`, `scikit-learn__scikit-learn-25973`; `8/9` solved elsewhere; `psf__requests` failed fast as `unresolved`) |
+| `orig_1_1` | 6 | 4 `unparsed` (`astropy-14598`, `django-14170`, `sphinx-9602`, `sympy-13551`) + 1 `scikit-learn__scikit-learn-26194` 600s timeout (`0/9`) + 1 Phase-1 `sandbox_error` (`sphinx-doc__sphinx-7910`, `steps=0`, `8/9` solved elsewhere) |
+| `distilled_1_1_35m` | 5 | 4 offline `psf__requests` 600s timeouts (`psf__requests-1724`, `psf__requests-1766`, `psf__requests-1921`, `psf__requests-2317`) + 1 `django__django-15252` model-patch test crash (`unparsed`, `1/9` solved) |
+| `lb_4_1_stage1` | 3 | 2 `scikit-learn` 600s verifier timeouts (`scikit-learn__scikit-learn-13328`, `scikit-learn__scikit-learn-25931`) + 1 `django__django-13568` `unparsed` (all `8/9` solved elsewhere; `psf__requests` failed fast as `unresolved`) |
 | `lb_4_1_stage2_s42` | 4 | Exact 4 offline `psf__requests-{1724,1766,1921,2317}` 600s timeouts (0 errors on remaining 496 tasks) |
-| `lb_4_1_stage2_s43` | 4 | 3 offline `psf__requests` timeouts + 1 Phase-1 `FileExistsError` on `psf__requests-2317` |
-| `lb_4_1_stage2_s44` | 5 | 4 offline `psf__requests` timeouts + 1 `sympy__sympy-13091` model-patch `RecursionError` (`UNPARSED`) |
+| `lb_4_1_stage2_s43` | 4 | 3 offline `psf__requests-{1724,1766,1921}` 600s timeouts + 1 Phase-1 `FileExistsError` (`sandbox_error`) on `psf__requests-2317` (`0/9`) |
+| `lb_4_1_stage2_s44` | 5 | 4 offline `psf__requests-{1724,1766,1921,2317}` 600s timeouts + 1 `sympy__sympy-13091` model-patch `RecursionError` (`unparsed`, `5/9` solved) |
 
 ## 5. Final Patch Bundle Sizes (`predictions.jsonl` / `model_patch`)
 
