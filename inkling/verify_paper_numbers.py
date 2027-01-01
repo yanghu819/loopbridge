@@ -1687,6 +1687,96 @@ def verify_longbench_v2_overlap(v: Verifier) -> None:
         v.eq(f"fact:{tag}:lo", round(draws[int(0.025 * 5000)], 2), exp_lo)
         v.eq(f"fact:{tag}:hi", round(draws[int(0.975 * 5000)], 2), exp_hi)
 
+    # Expanded LCB comparator sensitivity (51 stdin + 28 functional = 79 at cap 0, 78 at cap 25; 4-bench ex-LCB)
+    lcb_ext = audit["lcb_expanded_comparator_sensitivity"]
+    s51 = set(lcb_ext["stdin_5_15_digit_any_token_ids_51"])
+    f28 = set(lcb_ext["functional_single_int_ids_28"])
+    c79 = set(lcb_ext["combined_candidate_ids_79"])
+    c78 = set(lcb_ext["combined_candidate_ids_78_cap25"])
+    v.eq("lcb_ext:s51_n", len(s51), 51)
+    v.eq("lcb_ext:f28_n", len(f28), 28)
+    v.eq("lcb_ext:c79_n", len(c79), 79)
+    v.eq("lcb_ext:c78_n", len(c78), 78)
+    v.check_true("lcb_ext:disjoint_union", len(s51 & f28) == 0 and (s51 | f28) == c79 and lcb36.issubset(s51),
+                 "Expanded LCB stdin/functional sets must be disjoint with s36 <= s51")
+    def _lcb_raw_passes(arm: str) -> dict[str, int]:
+        out: dict[str, int] = defaultdict(int)
+        for row in ea4[arm]["livecodebench_v6_high"]["items"]:
+            out[row["id"].split("#")[0]] += int(round(float(row["score"])))
+        return out
+    lp42, lp22 = _lcb_raw_passes("vl_lb_4_2_kvonly_12m"), _lcb_raw_passes("vl_kvonly_2_2_t4_12m")
+    all_lcb = set(lp42)
+    for tag, grp, exp42, exp22 in [
+        ("s36", lcb36, 92, 77),
+        ("s15", s51 - lcb36, 32, 30),
+        ("f28", f28, 84, 82),
+        ("rem96", all_lcb - c79, 278, 278),
+        ("all175", all_lcb, 486, 467),
+    ]:
+        v.eq(f"lcb_ext:pass42:{tag}", sum(lp42[i] for i in grp), exp42)
+        v.eq(f"lcb_ext:pass22:{tag}", sum(lp22[i] for i in grp), exp22)
+    for tag, drop_set, use_bks, exp_lcb, exp_m, exp_lo, exp_hi in [
+        ("ex51", s51, bks5, 0.40, 2.19, 0.71, 3.67),
+        ("ex28", f28, bks5, 2.89, 2.69, 1.18, 4.20),
+        ("ex78", c78, bks5, 0.00, 2.11, 0.53, 3.68),
+        ("ex79", c79, bks5, 0.00, 2.11, 0.48, 3.65),
+        ("ex_lcb_4b", set(), tuple(b for b in bks5 if b != "livecodebench_v6_high"), None, 2.64, 0.92, 4.35),
+    ]:
+        per_b = [[(m5["vl_lb_4_2_kvonly_12m"][bk][i] - m5["vl_kvonly_2_2_t4_12m"][bk][i]) * 100.0
+                  for i in sorted(set(m5["vl_lb_4_2_kvonly_12m"][bk]) - (drop_set if bk == "livecodebench_v6_high" else set()))]
+                 for bk in use_bks]
+        obs = sum(sum(vs) / len(vs) for vs in per_b) / len(use_bks)
+        rng = random.Random(0)
+        draws = sorted(sum(sum(vs[rng.randrange(len(vs))] for _ in range(len(vs))) / len(vs) for vs in per_b) / len(use_bks) for _ in range(5000))
+        if exp_lcb is not None:
+            v.eq(f"lcb_ext:{tag}:lcb", round(sum(per_b[1]) / len(per_b[1]), 2), exp_lcb)
+        v.eq(f"lcb_ext:{tag}:mean", round(obs, 2), exp_m)
+        v.eq(f"lcb_ext:{tag}:lo", round(draws[int(0.025 * 5000)], 2), exp_lo)
+        v.eq(f"lcb_ext:{tag}:hi", round(draws[int(0.975 * 5000)], 2), exp_hi)
+
+    # k=3 Bonferroni 98.33% vs nominal 95% CIs for LB 4/2 KV-Only vs Native 2/2 (Table 24 footnote †)
+    for tag, keys, exp_m, exp_lo95, exp_hi95, exp_lo98, exp_hi98 in [
+        ("5bench", bks5, 2.78, 1.14, 4.37, 0.82, 4.67),
+        ("pure4", bks5[:4], 2.98, 0.91, 5.00, 0.43, 5.41),
+        ("3long", ("mrcr_8n_256k_512k", "graphwalks_bfs_256k", "longbench_v2_1m"), 4.29, 1.94, 6.68, 1.37, 7.18),
+        ("mrcr", ("mrcr_8n_256k_512k",), 9.54, 4.19, 15.13, 2.91, 16.49),
+        ("lbv2", ("longbench_v2_1m",), 1.99, 0.25, 3.73, -0.20, 4.22),
+    ]:
+        per_b = [[(by_item_bench(ea4, "vl_lb_4_2_kvonly_12m", bk)[i] - by_item_bench(ea4, "vl_native_2_2", bk)[i]) * 100.0
+                  for i in sorted(by_item_bench(ea4, "vl_native_2_2", bk))] for bk in keys]
+        obs = sum(sum(vs) / len(vs) for vs in per_b) / len(keys)
+        rng = random.Random(0)
+        draws = sorted(sum(sum(vs[rng.randrange(len(vs))] for _ in range(len(vs))) / len(vs) for vs in per_b) / len(keys) for _ in range(5000))
+        v.eq(f"bonf_k3:{tag}:mean", round(obs, 2), exp_m)
+        v.eq(f"bonf_k3:{tag}:lo95", round(draws[int(0.025 * 5000)], 2), exp_lo95)
+        v.eq(f"bonf_k3:{tag}:hi95", round(draws[int(0.975 * 5000)], 2), exp_hi95)
+        v.eq(f"bonf_k3:{tag}:lo9833", round(draws[int(0.008333 * 5000)], 2), exp_lo98)
+        v.eq(f"bonf_k3:{tag}:hi9833", round(draws[int(0.991667 * 5000)], 2), exp_hi98)
+
+    # Item-paired truncation-stratified decomposition on LongBench v2 (503 & 254) and MRCR (100)
+    def _load_score_trunc(arm: str, bk: str) -> dict[str, list[tuple[float, bool]]]:
+        out: dict[str, list[tuple[float, bool]]] = defaultdict(list)
+        for row in ea4[arm][bk]["items"]:
+            out[row["id"].split("#")[0]].append((float(row["score"]), bool(row.get("trunc", False))))
+        return out
+    for tag, bk, sub_ids, exp_tn, exp_un, exp_td, exp_tlo, exp_thi, exp_ud, exp_ulo, exp_uhi in [
+        ("lbv2_503", "longbench_v2_1m", sorted(all_ids), 20, 483, 26.25, 16.25, 36.25, 0.98, -0.78, 2.85),
+        ("lbv2_254", "longbench_v2_1m", sorted(cl254), 17, 237, 27.94, 17.65, 38.24, 2.11, -0.53, 4.64),
+        ("mrcr_100", "mrcr_8n_256k_512k", sorted(mrcr_all), 20, 80, 22.68, 3.72, 40.43, 6.25, 1.67, 10.80),
+    ]:
+        sa, sb = _load_score_trunc("vl_lb_4_2_kvonly_12m", bk), _load_score_trunc("vl_native_2_2", bk)
+        t_ids = [i for i in sub_ids if any(t for _, t in sa[i]) or any(t for _, t in sb[i])]
+        u_ids = [i for i in sub_ids if i not in set(t_ids)]
+        v.eq(f"trunc_dec:{tag}:t_n", len(t_ids), exp_tn)
+        v.eq(f"trunc_dec:{tag}:u_n", len(u_ids), exp_un)
+        for st, ids_s, em, elo, ehi in [("trunc", t_ids, exp_td, exp_tlo, exp_thi), ("untrunc", u_ids, exp_ud, exp_ulo, exp_uhi)]:
+            diffs = np.array([(sum(s for s, _ in sa[i]) / len(sa[i]) - sum(s for s, _ in sb[i]) / len(sb[i])) * 100.0 for i in ids_s], dtype=float)
+            idx = np.random.default_rng(0).integers(0, len(ids_s), size=(5000, len(ids_s)))
+            lo, hi = np.percentile(diffs[idx].mean(axis=1), [2.5, 97.5])
+            v.eq(f"trunc_dec:{tag}:{st}:mean", round(float(diffs.mean()), 2), em)
+            v.eq(f"trunc_dec:{tag}:{st}:lo", round(float(lo), 2), elo)
+            v.eq(f"trunc_dec:{tag}:{st}:hi", round(float(hi), 2), ehi)
+
 
 def verify_motivation_figure(tex: str, v: Verifier) -> None:
     """Independently recompute the 800-request joint Ouro-2.6B table (Figure 1 / Intro P2) directly from
@@ -1850,6 +1940,13 @@ def verify_acl_and_repo_hygiene(v: Verifier) -> None:
                  "lcb_score accepted collapsed line break")
     v.check_true("lcb_int:decimal_equal", lcb_score("```python\nprint('42.00')\n```", [{"input": "", "output": "42\n"}], "")[0] is True,
                  "lcb_score rejected Decimal-equal output")
+    fn_case_3817 = [{"testtype": "functional", "input": "1000\n1\n100000", "output": "100000"}]
+    v.check_true("lcb_fn:exact_float_accepted", lcb_score("```python\nclass Solution:\n    def maxContainers(self, n, w, maxWeight):\n        return 100000.0\n```", fn_case_3817, "maxContainers")[0] is True,
+                 "lcb_score rejected exact float 100000.0 == 100000")
+    v.check_true("lcb_fn:off_by_1_float_rejected", lcb_score("```python\nclass Solution:\n    def maxContainers(self, n, w, maxWeight):\n        return 100001.0\n```", fn_case_3817, "maxContainers")[0] is False,
+                 "lcb_score accepted off-by-1 float 100001.0 for integer target 100000")
+    v.check_true("lcb_fn:nested_list_float_rejected", lcb_score("```python\nclass Solution:\n    def f(self):\n        return [100001.0]\n```", [{"testtype": "functional", "input": "", "output": "[100000]"}], "f")[0] is False,
+                 "lcb_score accepted off-by-1 float inside integer list")
     flag_sh = (REPO_ROOT / "inkling" / "scripts" / "train_flagship_arms.sh").read_text(encoding="utf-8")
     for v3_arm in ("vl_lb_4_1_24m", "vl_lb_3_1_24m"):
         m_blk = re.search(rf"run_train\s+{v3_arm}\b.*?(?=\n\n|\Z)", flag_sh, re.S)
@@ -1863,6 +1960,11 @@ def verify_acl_and_repo_hygiene(v: Verifier) -> None:
     v.eq("swe_sh:module_torchrun", repro_swe_sh.count("-m inkling.swebench.train_chunked_jsd_oom"), 3)
     v.check_true("swe_sh:gold_gate_guard", "gate_passed" in repro_swe_sh and "n_total" in repro_swe_sh,
                  "reproduce_commands.sh missing gate_passed/n_total guard on gold_smoke_summary.json")
+
+    # Verify Table 24 footnote † separates LBv2 nominal 95% CI from k=3 98.33% CI [-0.20, 4.22]
+    t24_blk = _extract_table_block(TEX_PATH.read_text(encoding="utf-8"), "tab:varloop")
+    v.check_true("tab24:bonf_pure4", "\\ci{0.43}{5.41}" in t24_blk, "Missing Pure-4 98.33% CI in Table 24 caption")
+    v.check_true("tab24:bonf_lbv2_9833", "\\ci{-0.20}{4.22}" in t24_blk, "Table 24 caption must state LBv2 98.33% CI [-0.20, 4.22] crosses zero")
 
     # 4. Standalone anonymous acl/ review manuscript hygiene & factual alignment
     acl_dir = REPO_ROOT / "acl"
@@ -1879,6 +1981,8 @@ def verify_acl_and_repo_hygiene(v: Verifier) -> None:
             ("acl_blind447_ci", "[4.10,10.44]"),
             ("acl_blind306_ci", "[4.03,11.00]"),
             ("acl_lbv2_211", "211"),
+            ("acl_lcb_ex79", "[0.48,3.65]"),
+            ("acl_lbv2_trunc20", "[16.25,36.25]"),
             ("acl_2x2_inter", "[-0.09,4.03]"),
             ("acl_he_discordant", "66 to 72"),
             ("acl_3long_clean", "64.0 to 65.9"),

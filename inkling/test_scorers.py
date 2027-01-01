@@ -125,6 +125,27 @@ def test_lcb_score():
     )
     assert ok_dec
 
+    # 9. Functional integer targets require exact numeric equality even when a float is returned (LCB 3817 / LC 3492)
+    fn_case = [{"testtype": "functional", "input": "1000\n1\n100000", "output": "100000"}]
+    for ret_expr, want_ok in [
+        ("100000", True),
+        ("100000.0", True),
+        ("100001", False),
+        ("100001.0", False),
+        ("100000.5", False),
+        ("float('inf')", False),
+    ]:
+        code_mc = f"```python\nclass Solution:\n    def maxContainers(self, n, w, maxWeight):\n        return {ret_expr}\n```"
+        ok_mc, _, _ = lcb_score(code_mc, fn_case, fn_name="maxContainers")
+        assert ok_mc is want_ok, f"Unexpected {ok_mc} for return {ret_expr}"
+    # Nested integer list must also reject float off-by-1
+    ok_list_bad, _, _ = lcb_score(
+        "```python\nclass Solution:\n    def f(self):\n        return [100001.0]\n```",
+        [{"testtype": "functional", "input": "", "output": "[100000]"}],
+        fn_name="f",
+    )
+    assert not ok_list_bad
+
 
 def test_mrcr():
     assert mrcr_score("XYZhello world", "XYZhello world", "XYZ") == 1.0

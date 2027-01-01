@@ -315,19 +315,25 @@ def _norm_val(v):
         return {k: _norm_val(val) for k, val in v.items()}
     return v
 
-def _val_equal(a, b):
-    a, b = _norm_val(a), _norm_val(b)
-    if type(a) is bool or type(b) is bool:
-        return a is b
-    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
-        if isinstance(a, int) and isinstance(b, int):
-            return a == b
-        return math.isclose(float(a), float(b), rel_tol=1e-5, abs_tol=1e-6)
-    if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(_val_equal(x, y) for x, y in zip(a, b))
-    if isinstance(a, dict) and isinstance(b, dict):
-        return set(a.keys()) == set(b.keys()) and all(_val_equal(a[k], b[k]) for k in a)
-    return a == b
+def _val_equal(got, expected):
+    got, expected = _norm_val(got), _norm_val(expected)
+    if type(got) is bool or type(expected) is bool:
+        return got is expected
+    if type(expected) is int:
+        if type(got) is int:
+            return got == expected
+        if type(got) is float:
+            return math.isfinite(got) and got.is_integer() and int(got) == expected
+        return False
+    if type(expected) is float:
+        if isinstance(got, (int, float)):
+            return math.isfinite(got) and math.isfinite(expected) and math.isclose(float(got), expected, rel_tol=1e-5, abs_tol=1e-6)
+        return False
+    if isinstance(got, list) and isinstance(expected, list):
+        return len(got) == len(expected) and all(_val_equal(x, y) for x, y in zip(got, expected))
+    if isinstance(got, dict) and isinstance(expected, dict):
+        return set(got.keys()) == set(expected.keys()) and all(_val_equal(got[k], expected[k]) for k in got)
+    return got == expected
 
 # Keep a private dup of real stdout FD 1 so child code writing to FD 1 cannot corrupt JSON result
 _REAL_OUT_FD = os.dup(1)

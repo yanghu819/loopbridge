@@ -8,7 +8,7 @@
 > Evaluated on Ouro-2.6B, Ouro-1.4B, Thinking models, Lev decision models, and 26.4B sparse-MoE looped models
 > (TML-d24-varloop-research and Inkling-2-Mini) in vLLM. Ouro, Lev, 26.4B single-turn/agentic, and SWE-bench Verified
 > (4,500 per-item rows in inkling/results/swebench/) numbers are recomputed directly from released per-item records by
-> ouro/scripts/paper_numbers.py, inkling/verify_paper_numbers.py (2,542 assertions), and inkling/swebench/verify_swebench_metrics.py.
+> ouro/scripts/paper_numbers.py, inkling/verify_paper_numbers.py (2,632 assertions), and inkling/swebench/verify_swebench_metrics.py.
 
 Main findings (95% paired bootstrap intervals in the paper):
 - At batch 1 on Ouro-2.6B, prefill is 0.3-2.6% of the wall time of a chain-of-thought request (0.1-0.3% on Thinking models).
@@ -58,13 +58,13 @@ Main findings (95% paired bootstrap intervals in the paper):
   * Variable-depth TML-d24-varloop at n >= 2 (24 full 5x avg@4 arms = 103,296 rollouts):
     training-free untying works natively (4/2: 68.4-68.9 vs 66.9 Orig 2/2; 4/3: 73.3-74.0 vs 73.1 Orig 3/3), and
     pure-prompt KV-Only maps (lora_rank=0, 4.46M-6.55M params = 17-25 MiB = 0.017-0.025%, frozen decoder, 0% decode
-    overhead) lead both dedicated depths: LB 4/2 KV-Only reaches 69.6% (+2.78 [+0.82, +4.67] 5-Bench, +4.29
-    [+1.37, +7.18] 3-Long, +9.54 [+2.91, +16.49] MRCR 512K over Orig 2/2, all surviving k=3 Holm-Bonferroni 98.33% CIs,
-    plus +1.99 [+0.25, +3.73] 95% CI on uncloned 1M LongBench v2 [+3.85 [+1.54, +6.25] on 20-token-ID unmatched N=292,
+    overhead) lead both dedicated depths: LB 4/2 KV-Only reaches 69.6% (+2.78 [+0.82, +4.67] 5-Bench, +2.98 [+0.43, +5.41] Pure-4, +4.29
+    [+1.37, +7.18] 3-Long, +9.54 [+2.91, +16.49] MRCR 512K over Orig 2/2, all surviving k=3 Bonferroni 98.33% CIs [3-baseline family: Orig 2/2, TF Anch., TF Tail],
+    plus +1.99 [+0.25, +3.73] nominal 95% CI [98.33% [-0.20, +4.22] crosses zero, p=0.0296] on natural 1M LongBench v2 [+3.85 [+1.54, +6.25] on 20-token-ID unmatched N=292,
     +3.34 [+0.98, +5.78] p=0.0052 on 13-word-unmatched N=307 vs -0.13 on 196 matched items, and +3.84 [+1.18, +6.50]
-    excluding both on N=254], at 1.75x decode vs 4/4). Complete 4-cell 2x2 factorial & matched twins:
+    excluding both on N=254; paired truncation decomposition: 20 truncated items +21/40 vs 483 untruncated +19/40; MRCR 80 untruncated +6.25 [+1.67, +10.80]], at 1.75x decode vs 4/4). Complete 4-cell 2x2 factorial & matched twins:
     (a) tied KV-Only 2/2 (m=2, 2.36M active) is flat at 67.0% (+0.13), so trained 4/2 (4.46M active) exceeds trained 2/2
-    by +2.65 [+1.14, +4.16] 5-Bench (p<1e-3; +2.25 [+0.76, +3.75] excluding 36 integer-target LCB problems; +3.43 3-Long,
+    by +2.65 [+1.14, +4.16] 5-Bench (p<1e-3; +2.25 [+0.76, +3.75] ex-36 single-int LCB, +2.11 [+0.48, +3.65] ex-79 all stdin+functional integer LCB candidates, +2.64 [+0.92, +4.35] 4-bench ex-LCB; +3.43 3-Long,
     +5.49 MRCR) on the full corpus; on 12M 0%-nosynth data, matched LB 4/2 0%S (68.7%) vs KV-Only 2/2 0%S (68.0%, p=0.13
     vs 2/2) gives directional +0.70 [-0.93, +2.27] (p=0.40; +1.90 3-Long p=0.12), with a paired difference-in-differences
     interaction of +1.96 [-0.09, +4.03] (p=0.062), while 0%-nosynth LB 4/2 still beats full-synthetic KV-Only 2/2 by +1.71
@@ -147,9 +147,9 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 - README.md: findings, unified official top_p=1.0 single-turn & full-scale agentic results, quick start, repository map
 - REPRODUCE.md: every table and figure -> script -> result file; Ouro and 26.4B vLLM commands
 - THIRD_PARTY_NOTICES.md: third-party attributions and upstream licenses
-- paper/loopbridge.pdf: the compiled arXiv paper (61 pages, 20 figures, 32 tables; SWE-bench Verified in Fig. 3a & Sec. 5.2 + App. P); acl/main.pdf: standalone 8-page ACL review manuscript
+- paper/loopbridge.pdf: the compiled arXiv paper (62 pages, 20 figures, 32 tables; SWE-bench Verified in Fig. 3a & Sec. 5.2 + App. P); acl/main.pdf: standalone 8-page ACL review manuscript
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (2,542 checks incl. 4,500 SWE per-item CSV rows, Blind-308/447/306 sensitivity, acl/ review checks & 20-token-ID / 13-word overlap audit + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
+- inkling/verify_paper_numbers.py: single-command automated verifier (2,632 checks incl. 4,500 SWE per-item CSV rows, Blind-308/447/306 sensitivity, acl/ review checks & 20-token-ID / 13-word overlap audit + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
 - inkling/swebench/: custom minimal bash-only runner (eval_swebench_minimal.py), ZGCM-1.5-Data prefix & 4-pass teacher continuation builders (build_agentic_data.py, generate_onpolicy_suffixes.py), chunked-JSD trainer (train_chunked_jsd_oom.py), Dual-Graph wrapper (vllm_loopbridge_dualgraph.py), standalone SWE verifier (verify_swebench_metrics.py), reproduce_commands.sh, and cluster_export_remaining.sh
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit
 - inkling/results/: swebench/ (4,500 per-item rows across 9 Full-500 runs, dev50_ids.json, holm16_mcnemar.csv, verbatim grader_offset_and_errors.md), eval_swebench_verified.json (Full 500, Blind-450, 3-seed, ref-4/4 binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 live checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs

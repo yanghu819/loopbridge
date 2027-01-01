@@ -2162,5 +2162,453 @@
       "lcb_v6/arc196_a",
       "lcb_v6/arc196_c"
     ]
+  },
+  "lcb_expanded_comparator_sensitivity": {
+    "description": "Expanded LiveCodeBench v6 (test6.jsonl @ 0fe84c39, 175 problems / 7,000 tests; 4,655 at private cap 25) comparator-sensitivity breakdown covering all 51 stdin problems accepting a +1 perturbation on a 5-15 digit whitespace-separated integer under the archived 1e-4 comparator (36 single-integer + 15 other stdin) plus all 28 functional single-integer problems (27 at cap 25) accepting float(y+1) under the archived math.isclose comparator (79 mutually exclusive union at cap 0, 78 at cap 25). Raw historical model submissions were unarchived.",
+    "pass_counts_trained_4_2_vs_2_2": {
+      "single_int_stdin_36": {
+        "n": 36,
+        "subs": 144,
+        "lb42": 92,
+        "kv22": 77,
+        "net": 15
+      },
+      "other_stdin_int_15": {
+        "n": 15,
+        "subs": 60,
+        "lb42": 32,
+        "kv22": 30,
+        "net": 2
+      },
+      "functional_int_28": {
+        "n": 28,
+        "subs": 112,
+        "lb42": 84,
+        "kv22": 82,
+        "net": 2
+      },
+      "remaining_96": {
+        "n": 96,
+        "subs": 384,
+        "lb42": 278,
+        "kv22": 278,
+        "net": 0
+      },
+      "all_175": {
+        "n": 175,
+        "subs": 700,
+        "lb42": 486,
+        "kv22": 467,
+        "net": 19
+      }
+    },
+    "sensitivity_trained_4_2_vs_2_2": {
+      "all_175": {
+        "lcb_pp": 2.71,
+        "avg_pp": 2.65,
+        "ci95": [
+          1.14,
+          4.16
+        ]
+      },
+      "excl_36": {
+        "lcb_pp": 0.72,
+        "avg_pp": 2.25,
+        "ci95": [
+          0.76,
+          3.75
+        ]
+      },
+      "excl_51_stdin": {
+        "lcb_pp": 0.4,
+        "avg_pp": 2.19,
+        "ci95": [
+          0.71,
+          3.67
+        ]
+      },
+      "excl_28_func": {
+        "lcb_pp": 2.89,
+        "avg_pp": 2.69,
+        "ci95": [
+          1.18,
+          4.2
+        ]
+      },
+      "excl_78_cap25": {
+        "lcb_pp": 0.0,
+        "avg_pp": 2.11,
+        "ci95": [
+          0.53,
+          3.68
+        ]
+      },
+      "excl_79_full": {
+        "lcb_pp": 0.0,
+        "avg_pp": 2.11,
+        "ci95": [
+          0.48,
+          3.65
+        ]
+      },
+      "excl_all_lcb_4bench": {
+        "avg_pp": 2.64,
+        "ci95": [
+          0.92,
+          4.35
+        ]
+      }
+    },
+    "stdin_5_15_digit_any_token_ids_51": [
+      "lcb_v6/abc387_a",
+      "lcb_v6/abc387_c",
+      "lcb_v6/abc387_f",
+      "lcb_v6/abc388_b",
+      "lcb_v6/abc388_c",
+      "lcb_v6/abc388_d",
+      "lcb_v6/abc389_d",
+      "lcb_v6/abc389_e",
+      "lcb_v6/abc389_f",
+      "lcb_v6/abc389_g",
+      "lcb_v6/abc390_d",
+      "lcb_v6/abc390_e",
+      "lcb_v6/abc390_f",
+      "lcb_v6/abc390_g",
+      "lcb_v6/abc391_f",
+      "lcb_v6/abc391_g",
+      "lcb_v6/abc392_c",
+      "lcb_v6/abc392_g",
+      "lcb_v6/abc393_d",
+      "lcb_v6/abc393_e",
+      "lcb_v6/abc394_a",
+      "lcb_v6/abc394_g",
+      "lcb_v6/abc395_e",
+      "lcb_v6/abc395_f",
+      "lcb_v6/abc396_c",
+      "lcb_v6/abc396_d",
+      "lcb_v6/abc396_e",
+      "lcb_v6/abc396_f",
+      "lcb_v6/abc397_d",
+      "lcb_v6/abc399_c",
+      "lcb_v6/abc399_f",
+      "lcb_v6/abc400_b",
+      "lcb_v6/abc400_c",
+      "lcb_v6/abc400_e",
+      "lcb_v6/abc400_g",
+      "lcb_v6/arc190_c",
+      "lcb_v6/arc191_a",
+      "lcb_v6/arc191_c",
+      "lcb_v6/arc192_d",
+      "lcb_v6/arc192_e",
+      "lcb_v6/arc193_a",
+      "lcb_v6/arc193_b",
+      "lcb_v6/arc193_d",
+      "lcb_v6/arc194_a",
+      "lcb_v6/arc194_b",
+      "lcb_v6/arc194_c",
+      "lcb_v6/arc194_d",
+      "lcb_v6/arc195_e",
+      "lcb_v6/arc196_a",
+      "lcb_v6/arc196_b",
+      "lcb_v6/arc196_c"
+    ],
+    "functional_single_int_ids_28": [
+      "lcb_v6/3674",
+      "lcb_v6/3692",
+      "lcb_v6/3696",
+      "lcb_v6/3714",
+      "lcb_v6/3717",
+      "lcb_v6/3720",
+      "lcb_v6/3722",
+      "lcb_v6/3725",
+      "lcb_v6/3731",
+      "lcb_v6/3737",
+      "lcb_v6/3739",
+      "lcb_v6/3743",
+      "lcb_v6/3744",
+      "lcb_v6/3754",
+      "lcb_v6/3762",
+      "lcb_v6/3764",
+      "lcb_v6/3765",
+      "lcb_v6/3776",
+      "lcb_v6/3779",
+      "lcb_v6/3781",
+      "lcb_v6/3785",
+      "lcb_v6/3789",
+      "lcb_v6/3791",
+      "lcb_v6/3794",
+      "lcb_v6/3801",
+      "lcb_v6/3805",
+      "lcb_v6/3811",
+      "lcb_v6/3817"
+    ],
+    "combined_candidate_ids_79": [
+      "lcb_v6/3674",
+      "lcb_v6/3692",
+      "lcb_v6/3696",
+      "lcb_v6/3714",
+      "lcb_v6/3717",
+      "lcb_v6/3720",
+      "lcb_v6/3722",
+      "lcb_v6/3725",
+      "lcb_v6/3731",
+      "lcb_v6/3737",
+      "lcb_v6/3739",
+      "lcb_v6/3743",
+      "lcb_v6/3744",
+      "lcb_v6/3754",
+      "lcb_v6/3762",
+      "lcb_v6/3764",
+      "lcb_v6/3765",
+      "lcb_v6/3776",
+      "lcb_v6/3779",
+      "lcb_v6/3781",
+      "lcb_v6/3785",
+      "lcb_v6/3789",
+      "lcb_v6/3791",
+      "lcb_v6/3794",
+      "lcb_v6/3801",
+      "lcb_v6/3805",
+      "lcb_v6/3811",
+      "lcb_v6/3817",
+      "lcb_v6/abc387_a",
+      "lcb_v6/abc387_c",
+      "lcb_v6/abc387_f",
+      "lcb_v6/abc388_b",
+      "lcb_v6/abc388_c",
+      "lcb_v6/abc388_d",
+      "lcb_v6/abc389_d",
+      "lcb_v6/abc389_e",
+      "lcb_v6/abc389_f",
+      "lcb_v6/abc389_g",
+      "lcb_v6/abc390_d",
+      "lcb_v6/abc390_e",
+      "lcb_v6/abc390_f",
+      "lcb_v6/abc390_g",
+      "lcb_v6/abc391_f",
+      "lcb_v6/abc391_g",
+      "lcb_v6/abc392_c",
+      "lcb_v6/abc392_g",
+      "lcb_v6/abc393_d",
+      "lcb_v6/abc393_e",
+      "lcb_v6/abc394_a",
+      "lcb_v6/abc394_g",
+      "lcb_v6/abc395_e",
+      "lcb_v6/abc395_f",
+      "lcb_v6/abc396_c",
+      "lcb_v6/abc396_d",
+      "lcb_v6/abc396_e",
+      "lcb_v6/abc396_f",
+      "lcb_v6/abc397_d",
+      "lcb_v6/abc399_c",
+      "lcb_v6/abc399_f",
+      "lcb_v6/abc400_b",
+      "lcb_v6/abc400_c",
+      "lcb_v6/abc400_e",
+      "lcb_v6/abc400_g",
+      "lcb_v6/arc190_c",
+      "lcb_v6/arc191_a",
+      "lcb_v6/arc191_c",
+      "lcb_v6/arc192_d",
+      "lcb_v6/arc192_e",
+      "lcb_v6/arc193_a",
+      "lcb_v6/arc193_b",
+      "lcb_v6/arc193_d",
+      "lcb_v6/arc194_a",
+      "lcb_v6/arc194_b",
+      "lcb_v6/arc194_c",
+      "lcb_v6/arc194_d",
+      "lcb_v6/arc195_e",
+      "lcb_v6/arc196_a",
+      "lcb_v6/arc196_b",
+      "lcb_v6/arc196_c"
+    ],
+    "combined_candidate_ids_78_cap25": [
+      "lcb_v6/3674",
+      "lcb_v6/3696",
+      "lcb_v6/3714",
+      "lcb_v6/3717",
+      "lcb_v6/3720",
+      "lcb_v6/3722",
+      "lcb_v6/3725",
+      "lcb_v6/3731",
+      "lcb_v6/3737",
+      "lcb_v6/3739",
+      "lcb_v6/3743",
+      "lcb_v6/3744",
+      "lcb_v6/3754",
+      "lcb_v6/3762",
+      "lcb_v6/3764",
+      "lcb_v6/3765",
+      "lcb_v6/3776",
+      "lcb_v6/3779",
+      "lcb_v6/3781",
+      "lcb_v6/3785",
+      "lcb_v6/3789",
+      "lcb_v6/3791",
+      "lcb_v6/3794",
+      "lcb_v6/3801",
+      "lcb_v6/3805",
+      "lcb_v6/3811",
+      "lcb_v6/3817",
+      "lcb_v6/abc387_a",
+      "lcb_v6/abc387_c",
+      "lcb_v6/abc387_f",
+      "lcb_v6/abc388_b",
+      "lcb_v6/abc388_c",
+      "lcb_v6/abc388_d",
+      "lcb_v6/abc389_d",
+      "lcb_v6/abc389_e",
+      "lcb_v6/abc389_f",
+      "lcb_v6/abc389_g",
+      "lcb_v6/abc390_d",
+      "lcb_v6/abc390_e",
+      "lcb_v6/abc390_f",
+      "lcb_v6/abc390_g",
+      "lcb_v6/abc391_f",
+      "lcb_v6/abc391_g",
+      "lcb_v6/abc392_c",
+      "lcb_v6/abc392_g",
+      "lcb_v6/abc393_d",
+      "lcb_v6/abc393_e",
+      "lcb_v6/abc394_a",
+      "lcb_v6/abc394_g",
+      "lcb_v6/abc395_e",
+      "lcb_v6/abc395_f",
+      "lcb_v6/abc396_c",
+      "lcb_v6/abc396_d",
+      "lcb_v6/abc396_e",
+      "lcb_v6/abc396_f",
+      "lcb_v6/abc397_d",
+      "lcb_v6/abc399_c",
+      "lcb_v6/abc399_f",
+      "lcb_v6/abc400_b",
+      "lcb_v6/abc400_c",
+      "lcb_v6/abc400_e",
+      "lcb_v6/abc400_g",
+      "lcb_v6/arc190_c",
+      "lcb_v6/arc191_a",
+      "lcb_v6/arc191_c",
+      "lcb_v6/arc192_d",
+      "lcb_v6/arc192_e",
+      "lcb_v6/arc193_a",
+      "lcb_v6/arc193_b",
+      "lcb_v6/arc193_d",
+      "lcb_v6/arc194_a",
+      "lcb_v6/arc194_b",
+      "lcb_v6/arc194_c",
+      "lcb_v6/arc194_d",
+      "lcb_v6/arc195_e",
+      "lcb_v6/arc196_a",
+      "lcb_v6/arc196_b",
+      "lcb_v6/arc196_c"
+    ]
+  },
+  "truncation_stratified_decomposition": {
+    "description": "Item-paired descriptive decomposition (vl_lb_4_2_kvonly_12m vs vl_native_2_2, top_p=0.95 avg@4, NumPy seed 0 5,000 paired bootstrap) grouping items where any of the 8 rollouts (4 per arm) hit the generation cap vs items where all 8 rollouts completed without truncation. Truncation is a post-treatment outcome.",
+    "lbv2_all_503": {
+      "truncated_any_20": {
+        "n": 20,
+        "trunc_42": 9,
+        "trunc_22": 33,
+        "net_solves": 21,
+        "within_pp": 26.25,
+        "ci95": [
+          16.25,
+          36.25
+        ],
+        "overall_pp_contrib": 1.04
+      },
+      "untruncated_both_483": {
+        "n": 483,
+        "trunc_42": 0,
+        "trunc_22": 0,
+        "net_solves": 19,
+        "within_pp": 0.98,
+        "ci95": [
+          -0.78,
+          2.85
+        ],
+        "overall_pp_contrib": 0.94
+      },
+      "all_503": {
+        "n": 503,
+        "trunc_42": 9,
+        "trunc_22": 33,
+        "net_solves": 40,
+        "within_pp": 1.99,
+        "ci95": [
+          0.2,
+          3.78
+        ]
+      }
+    },
+    "lbv2_doubly_clean_254": {
+      "truncated_any_17": {
+        "n": 17,
+        "trunc_42": 9,
+        "trunc_22": 28,
+        "net_solves": 19,
+        "within_pp": 27.94,
+        "ci95": [
+          17.65,
+          38.24
+        ]
+      },
+      "untruncated_both_237": {
+        "n": 237,
+        "trunc_42": 0,
+        "trunc_22": 0,
+        "net_solves": 20,
+        "within_pp": 2.11,
+        "ci95": [
+          -0.53,
+          4.64
+        ]
+      },
+      "all_254": {
+        "n": 254,
+        "trunc_42": 9,
+        "trunc_22": 28,
+        "net_solves": 39,
+        "within_pp": 3.84,
+        "ci95": [
+          1.18,
+          6.5
+        ]
+      }
+    },
+    "mrcr_all_100": {
+      "truncated_any_20": {
+        "n": 20,
+        "trunc_42": 6,
+        "trunc_22": 19,
+        "within_pp": 22.68,
+        "ci95": [
+          3.72,
+          40.43
+        ]
+      },
+      "untruncated_both_80": {
+        "n": 80,
+        "trunc_42": 0,
+        "trunc_22": 0,
+        "within_pp": 6.25,
+        "ci95": [
+          1.67,
+          10.8
+        ]
+      },
+      "all_100": {
+        "n": 100,
+        "trunc_42": 6,
+        "trunc_22": 19,
+        "within_pp": 9.54,
+        "ci95": [
+          4.08,
+          15.04
+        ]
+      }
+    }
   }
 }

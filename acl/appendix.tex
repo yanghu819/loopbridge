@@ -194,17 +194,38 @@ and score on 763 of 792 $p=1$ GPQA attempts (versus zero of 400 on
 GraphWalks and MRCR), whereas adapted $n\leq2$ runs still exercised
 their merged decoder weights on short prompts.
 
-Our archived LiveCodeBench scores also used a local standard-output
-comparator that applied a $10^{-4}$ relative tolerance to numeric
-outputs, including integers (for example, accepting an integer one unit
-above the required output on \texttt{ABC387~A} sample~4) and collapsed
-line breaks. The released scores do not identify how often this
-affected model submissions; the released scorer now enforces
-line-preserving \texttt{Decimal} equality. As a sensitivity analysis,
-excluding 36 problems containing at least one single-integer target of
-5 to 15 digits yields a five-task difference between trained $4/2$ and
-trained $2/2$ on the full mixture of $+2.25$ percentage points
-($[0.76,3.75]$).
+Our archived LiveCodeBench scores also used a local comparator that
+applied numeric tolerances to integers---$10^{-4}$ with line-break
+collapse on standard output (accepting an integer one unit above the
+required output on \texttt{ABC387~A} sample~4) and $10^{-5}$
+(\texttt{math.isclose}) when a float is returned for a functional
+integer target (accepting \texttt{100001.0} for \texttt{100000} on
+\texttt{lcb\_v6/3817} across all 33 tests despite 10 wrong outputs).
+Raw historical programs were not archived and cannot be re-graded;
+the released scorer now enforces line-preserving \texttt{Decimal}
+equality on standard output and exact integer equality (accepting
+\texttt{100000.0} and rejecting \texttt{100001.0}) on functional
+integer targets. Across full-mixture trained $4/2$ versus trained
+$2/2$ ($486$ vs.\ $467$ of $700$ passes, $+19$ net), mutually
+exclusive candidate groups account for $+15$ on 36 single-integer
+standard-output problems ($92$ vs.\ $77$), $+2$ on 15 other
+multi-token/multiline standard-output integer candidates ($32$ vs.\
+$30$, 51 total), $+2$ on 28 single-integer functional candidates ($84$
+vs.\ $82$), and $0$ on the remaining 96 problems ($278$ vs.\ $278$).
+Excluding 36, 51, 28, 78 (at private cap 25), or all 79 candidates
+leaves five-task gains of $+2.25$ ($[0.76,3.75]$), $+2.19$
+($[0.71,3.67]$), $+2.69$ ($[1.18,4.20]$), $+2.11$ ($[0.53,3.68]$),
+and $+2.11$ ($[0.48,3.65]$) percentage points; excluding LiveCodeBench
+altogether leaves a four-task gain of $+2.64$ ($[0.92,4.35]$).
+Because difficulty, problem type and output format correlate, these
+post hoc subsets cannot separate model capability from comparator
+tolerance. Finally, LiveCodeBench scores measure pass rates against
+the fixed \texttt{test6.jsonl} test cases and reference-output
+comparator rather than original contest checkers: valid solutions to
+case-insensitive (\texttt{ABC395~A}), float-tolerance
+(\texttt{ABC392~D}) or constructive multi-solution (\texttt{ARC191~C})
+AtCoder problems fail fixed-output matching in both our scorer and
+upstream LiveCodeBench (\texttt{28fef95}).
 
 \section{SWE-bench Verified}
 \label{app:swe}
@@ -420,6 +441,20 @@ prompts). Matches include table entries, legal boilerplate and
 passages shared with LongAlign. One choice matches and belongs to the
 196 flagged items. Table~\ref{app:overlap} shows how the estimated
 gain changes across both rules and their post hoc intersection.
+Decomposing LongBench v2 descriptively by whether any of an item's
+eight rollouts hit the generation limit, 20 items with at least one
+truncation (9 for 4/2 vs.\ 33 for Native 2/2) account for $+21$ of the
+$+40$ net solves ($+26.25$ points within-group, $[16.25,36.25]$,
+contributing $+1.04$ points overall), while the 483 items with zero
+truncations in either arm account for $+19$ net solves ($+0.98$,
+$[-0.78,2.85]$, contributing $+0.94$ points overall); within the 254
+doubly unmatched items, 17 truncated items contribute $+19/39$
+($+27.94$, $[17.65,38.24]$) and 237 untruncated items contribute
+$+20/39$ ($+2.11$, $[-0.53,4.64]$). Completing within a fixed budget
+has operational value, while truncation is a post-treatment outcome,
+so separating completion rate from conditional answer quality requires
+re-running under a larger budget (as a contrast, MRCR still gains
+$+6.25$ points, $[1.67,10.80]$, across its 80 untruncated-both items).
 
 \paragraph{Custom training prompts.}
 Procedural MRCR and breadth-first search prompts supply 41.05\%
