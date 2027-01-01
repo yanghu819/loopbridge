@@ -1185,7 +1185,12 @@ def generate_eval_script(inst: dict[str, Any]) -> str:
 
 
 def grade_eval_output(eval_output: str, inst: dict[str, Any]) -> dict[str, Any]:
-    """Grade verification stdout strictly with official `swebench==4.1.0` parsers (no global fallback)."""
+    """Grade marker-bounded verification stdout with `swebench==4.1.0` repo log parsers.
+
+    Unlike upstream `swebench.harness.grading.get_logs_eval` (which falls back to parsing the full
+    log when the marker block yields an empty status map), this function parses strictly between
+    `START_TEST_OUTPUT` and `END_TEST_OUTPUT` and returns `UNPARSED` when no test entries match.
+    """
     from swebench.harness.constants import EvalType, FAIL_ONLY_REPOS, FAIL_TO_PASS, PASS_TO_PASS
     from swebench.harness.grading import (
         ResolvedStatus,
@@ -1332,7 +1337,13 @@ def grade_patch_in_sandbox(
     eval_script_fn: Callable[[dict[str, Any]], str] = generate_eval_script,
     grade_output_fn: Callable[[str, dict[str, Any]], dict[str, Any]] = grade_eval_output,
 ) -> dict[str, Any]:
-    """Run official Phase-2 verification inside a fresh pristine air-gapped overlay container."""
+    """Run Phase-2 verification inside a fresh pristine overlay container on the offline grading host.
+
+    Note: default `create_overlay_sandbox` passes `airgap_network=False` (relying on the offline host
+    environment, matching the five later Phase-2 gradings: Original 3/3, Distilled 1/1, and Stage-2
+    Seeds 42-44; earlier Original 4/4, 2/2, 1/1, and Stage-1 gradings additionally enabled per-sandbox
+    network-namespace air-gapping).
+    """
     if not patch.strip() and not run_empty_in_sandbox:
         return {
             "resolved": False,

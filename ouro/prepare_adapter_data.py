@@ -37,8 +37,38 @@ class AdapterDataset:
         self.manifest = json.loads((directory / "manifest.json").read_text())
         self.samples = np.load(directory / "samples.npy", mmap_mode="r")
         self.effective_tokens = self.samples[:, 2]
-        fw_path = directory / "fineweb_train.bin"
-        self.fineweb = np.memmap(fw_path, dtype="<u4", mode="r") if fw_path.exists() else None
+        fw_env = os.environ.get("OURO_FINEWEB_BIN")
+        fw_path = Path(fw_env) if fw_env else (directory / "fineweb_train.bin")
+        has_fw_rows = bool(len(self.samples) and np.any(self.samples[:, 0] == 0))
+        if fw_path.exists():
+            self.fineweb = np.memmap(fw_path, dtype="<u4", mode="r")
+        else:
+            self.fineweb = None
+            if has_fw_rows:
+                max_win = int(self.samples[self.samples[:, 0] == 0, 1].max())
+                broken_note = (
+                    f" (broken symlink -> {os.readlink(fw_path)})"
+                    if fw_path.is_symlink()
+                    else ""
+                )
+                raise FileNotFoundError(
+                    f"FineWeb token binary missing at {fw_path}{broken_note}, required by scheduled "
+                    f"source==0 windows up to {max_win} ({max_win + 1} x {WINDOW_TOKENS} uint32 tokens). "
+                    f"Materialize it directly into {directory} via:\n"
+                    f"  python ouro/prepare_adapter_data.py --model-path /path/to/Ouro-1.4B "
+                    f"--output {directory} --cache-dir ./hf_cache --fineweb-only --min-windows {max_win + 1}\n"
+                    f"or point OURO_FINEWEB_BIN=/path/to/fineweb_train.bin to a staged base run "
+                    f"(--effective-kl-tokens 200000000)."
+                )
+        if has_fw_rows and self.fineweb is not None:
+            max_win = int(self.samples[self.samples[:, 0] == 0, 1].max())
+            need_toks = (max_win + 1) * WINDOW_TOKENS
+            if len(self.fineweb) < need_toks:
+                raise ValueError(
+                    f"FineWeb token binary {fw_path} holds {len(self.fineweb)} uint32 tokens, "
+                    f"but samples.npy references window {max_win} requiring >= {need_toks} tokens "
+                    f"(--min-windows {max_win + 1} or --effective-kl-tokens 200000000)."
+                )
         self.gsm = [json.loads(line) for line in (directory / "gsm_train.jsonl").read_text().splitlines()]
         # Optional long-context variant: same suffix, longer prefix ending at the same place.
         self.prefix_tokens = int(self.manifest.get("prefix_tokens_override", PREFIX_TOKENS))
@@ -207,29 +237,56 @@ def prepare_fineweb(tokenizer, required_tokens, cache_dir, output, batch_size):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-path", type=Path, required=True)
-    parser.add_argument("--task-yaml", type=Path, required=True)
+    parser.add_argument("--task-yaml", type=Path, default=None,
+                        help="GSM8K task YAML (required unless --fineweb-only is set)")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cache-dir", type=Path, required=True)
     parser.add_argument("--effective-kl-tokens", type=int, default=50_000_000)
+    parser.add_argument("--fineweb-only", action="store_true",
+                        help="Materialize only fineweb_train.bin into --output (e.g. for unpacked mix-data-48m)")
+    parser.add_argument("--min-windows", type=int, default=0,
+                        help="Minimum 2048-token FineWeb windows to stage (use 239395 for mix-data-48m windows 230001..239394)")
     parser.add_argument("--global-batch", type=int, default=24)
     parser.add_argument("--seed", type=int, default=31847)
     parser.add_argument("--tokenizer-batch-size", type=int, default=128)
     args = parser.parse_args()
+    if not args.fineweb_only and args.task_yaml is None:
+        parser.error("--task-yaml is required unless --fineweb-only is specified")
     os.environ["HF_HOME"] = str(args.cache_dir)
     os.environ["HF_HUB_CACHE"] = str(args.cache_dir / "hub")
     os.environ["HF_DATASETS_CACHE"] = str(args.cache_dir / "datasets")
     from transformers import AutoTokenizer
 
-    args.output.mkdir(parents=True, exist_ok=False)
+    args.output.mkdir(parents=True, exist_ok=args.fineweb_only)
     args.cache_dir.mkdir(parents=True, exist_ok=True)
+    fw_dest = args.output / "fineweb_train.bin"
+    if fw_dest.is_symlink():
+        fw_dest.unlink()
     tokenizer = AutoTokenizer.from_pretrained(args.model_path, local_files_only=True,
                                              trust_remote_code=True)
+    if args.fineweb_only:
+        inferred_min = args.min_windows
+        samples_path = args.output / "samples.npy"
+        if inferred_min <= 0 and samples_path.exists():
+            sched = np.load(samples_path, mmap_mode="r")
+            if len(sched) and np.any(sched[:, 0] == 0):
+                inferred_min = int(sched[sched[:, 0] == 0, 1].max()) + 1
+        if inferred_min <= 0:
+            inferred_min = (args.effective_kl_tokens + SUFFIX_TOKENS - 2) // (SUFFIX_TOKENS - 1)
+        fineweb_spec = prepare_fineweb(
+            tokenizer, inferred_min * WINDOW_TOKENS,
+            args.cache_dir, args.output, args.tokenizer_batch_size,
+        )
+        print(json.dumps(dict(status="fineweb_prepared", fineweb=str(fw_dest),
+                              windows=inferred_min, written_tokens=fineweb_spec["written_tokens"])), flush=True)
+        return
     gsm, gsm_spec = prepare_gsm(tokenizer, args.task_yaml, args.cache_dir, args.output)
     schedule, schedule_spec = make_schedule(gsm, args.effective_kl_tokens, args.global_batch, args.seed)
     np.save(args.output / "samples.npy", schedule)
     print(json.dumps(dict(stage="schedule", **schedule_spec)), flush=True)
+    fw_windows = max(schedule_spec["source_samples"]["fineweb"], args.min_windows)
     fineweb_spec = prepare_fineweb(
-        tokenizer, schedule_spec["source_samples"]["fineweb"] * WINDOW_TOKENS,
+        tokenizer, fw_windows * WINDOW_TOKENS,
         args.cache_dir, args.output, args.tokenizer_batch_size,
     )
     gsm_input_tokens = sum(len(gsm[int(i)]["prompt_ids"]) + len(gsm[int(i)]["target_ids"])

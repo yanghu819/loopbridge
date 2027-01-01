@@ -8,7 +8,7 @@
 > Evaluated on Ouro-2.6B, Ouro-1.4B, Thinking models, Lev decision models, and 26.4B sparse-MoE looped models
 > (TML-d24-varloop-research and Inkling-2-Mini) in vLLM. Ouro, Lev, 26.4B single-turn/agentic, and SWE-bench Verified
 > (4,500 per-item rows in inkling/results/swebench/) numbers are recomputed directly from released per-item records by
-> ouro/scripts/paper_numbers.py, inkling/verify_paper_numbers.py (2,470 assertions), and inkling/swebench/verify_swebench_metrics.py.
+> ouro/scripts/paper_numbers.py, inkling/verify_paper_numbers.py (2,542 assertions), and inkling/swebench/verify_swebench_metrics.py.
 
 Main findings (95% paired bootstrap intervals in the paper):
 - At batch 1 on Ouro-2.6B, prefill is 0.3-2.6% of the wall time of a chain-of-thought request (0.1-0.3% on Thinking models).
@@ -29,12 +29,12 @@ Main findings (95% paired bootstrap intervals in the paper):
   Ouro-2.6B-Thinking (4/2 within 0.8 points of 4/4 on average and +3.1 above Distilled 2/2, beating 4/4 on all 4 real HELMET
   RAG tasks while trailing on synthetic recall_jsonkv at 67.6% vs 100.0%; served in batches, matches
   Original 4/4 on all 1,319 GSM8K problems at 2.0x throughput and 0.47-0.57x wall time), and Lev decision models
-  (gains across 13/13 m>n pairs overall, driven by in-distribution tiers; tier=far OOD is flat/negative, -1.7 to -0.1 pp, Appendix M).
+  (gains across 13/13 m>n pairs overall, driven by in-distribution tiers; tier=far OOD 4-seed mean transfer is near zero or negative, -1.7 to -0.1 pp, Appendix M).
 - Autonomous Software Engineering on SWE-bench Verified (per-item CSV-verified across 4,500 rows in inkling/results/swebench/
   + dev50_ids.json + holm16_mcnemar.csv + verbatim grader_offset_and_errors.md, cross-checked against eval_swebench_verified.json;
   Full 500 + disjoint Blind-450, TML-d24-varloop-research, custom minimal bash-only harness inkling/swebench/eval_swebench_minimal.py,
   max_steps=250, 262K ctx, Stage-2 prefixes from MIT-licensed zgcagi/ZGCM-1.5-Data [arXiv:2612.09708], Policy I-exact append-only
-  integer token IDs with PIECEWISE/twin-G_full CUDA-graph prefill guards sustaining 98.23-98.86% APC, unmodified offline swebench==4.1.0):
+  integer token IDs with PIECEWISE/twin-G_full CUDA-graph prefill guards sustaining 98.23-98.86% APC, offline swebench==4.1.0 grading components):
   * Token-Inflation Tax: symmetric Orig 1/1 decodes 2.53x faster/tok than 4/4 (280.6 vs 110.9 tok/s) yet spends
     130.0 steps / 52.7K tokens retrying failed edits -> 187.7s (slower than Orig 2/2's 152.4s) at 58.8% resolved (319.2s/solved).
   * Full-500 Two-Point Pareto Frontier (all 7 arms): only LB 4/1 (Stage-2, 3-seed: 73.67 +- 0.42% @ 110.03 +- 2.47s, Cost/Solved
@@ -48,7 +48,7 @@ Main findings (95% paired bootstrap intervals in the paper):
     (4-pass prefill + Global-3 KV folding + decode LoRA vs 1-pass prefill + pre-loop/decode LoRA; 3 evaluation seeds of one Stage-2 checkpoint vs Seed-42 baselines), LB 4/1 beats Distilled 1/1 by
     +8.27* pp across 3 seeds (+8.60* Full-500 / +7.56* Blind-450 at matched Seed 42; +7.47 pp on post-hoc Blind-308 excluding 142 earlier prototype issues; all p <= 1.09e-5; Holm-Bonferroni max p_adj = 4.65e-3 < 0.01) and 1.47x speed, reaching
     52.78 +- 5.09% (+17.78 pp, statistically matching Orig 2/2 and 3/3 within sampling variance) at >=128K; even
-    Stage-1 LB 4/1 (24M general/reasoning/coding [~26% coding, ~4.6% APIGen, ~2.5% SWE-smith]; zero SWE-bench data) beats 35M-token Distilled 1/1 by +6.20* pp (p=6.39e-4). On the descriptive Common-239 subset (239 easiest bugs solved by
+    Stage-1 LB 4/1 (24M general/reasoning/coding [~26% coding, ~4.6% APIGen, ~2.5% SWE-smith]; zero SWE-bench data) beats 35M-token Distilled 1/1 by +6.20* pp (p=6.39e-4). On the descriptive Common-239 subset (239 issues solved by
     all 7 seed-42 arms, 47.8% of Full 500), LB 4/1 cuts output from 37.4K (Orig 1/1) / 28.7K (Distilled 1/1) to 20.5K tokens (70.2s),
     matching Orig 4/4 (19.6K) at 2.56x throughput.
 - Scales 10x to 26.4B sparse-MoE looped models in vLLM (TML-d24-varloop-research & Inkling-2-Mini) on five official
@@ -60,12 +60,14 @@ Main findings (95% paired bootstrap intervals in the paper):
     pure-prompt KV-Only maps (lora_rank=0, 4.46M-6.55M params = 17-25 MiB = 0.017-0.025%, frozen decoder, 0% decode
     overhead) lead both dedicated depths: LB 4/2 KV-Only reaches 69.6% (+2.78 [+0.82, +4.67] 5-Bench, +4.29
     [+1.37, +7.18] 3-Long, +9.54 [+2.91, +16.49] MRCR 512K over Orig 2/2, all surviving k=3 Holm-Bonferroni 98.33% CIs,
-    plus +1.99 [+0.25, +3.73] 95% CI on uncloned 1M LongBench v2 [+3.34 [+0.98, +5.78] p=0.0052 on strictly 13-gram-clean
-    N=307 vs -0.13 on 196 overlapped items], at 1.75x decode vs 4/4). Complete 4-cell 2x2 causal factorial & matched twins:
-    (a) tied KV-Only 2/2 (m=2, 2.36M active) is flat at 67.0% (+0.13), so untying m=2->4 causes +2.65 [+1.14, +4.16]
-    5-Bench (p<1e-3; +3.43 3-Long, +5.49 MRCR) on the full corpus; on 12M 0%-nosynth data, matched LB 4/2 0%S (68.7%) vs
-    KV-Only 2/2 0%S (68.0%, p=0.13 vs 2/2) gives directional +0.70 [-0.93, +2.27] (p=0.40; +1.90 3-Long p=0.12), exposing
-    an m x synth interaction (+1.96 pp), while 0%-nosynth LB 4/2 still beats full-synthetic KV-Only 2/2 by +1.71
+    plus +1.99 [+0.25, +3.73] 95% CI on uncloned 1M LongBench v2 [+3.85 [+1.54, +6.25] on 20-token-ID unmatched N=292,
+    +3.34 [+0.98, +5.78] p=0.0052 on 13-word-unmatched N=307 vs -0.13 on 196 matched items, and +3.84 [+1.18, +6.50]
+    excluding both on N=254], at 1.75x decode vs 4/4). Complete 4-cell 2x2 factorial & matched twins:
+    (a) tied KV-Only 2/2 (m=2, 2.36M active) is flat at 67.0% (+0.13), so trained 4/2 (4.46M active) exceeds trained 2/2
+    by +2.65 [+1.14, +4.16] 5-Bench (p<1e-3; +2.25 [+0.76, +3.75] excluding 36 integer-target LCB problems; +3.43 3-Long,
+    +5.49 MRCR) on the full corpus; on 12M 0%-nosynth data, matched LB 4/2 0%S (68.7%) vs KV-Only 2/2 0%S (68.0%, p=0.13
+    vs 2/2) gives directional +0.70 [-0.93, +2.27] (p=0.40; +1.90 3-Long p=0.12), with a paired difference-in-differences
+    interaction of +1.96 [-0.09, +4.03] (p=0.062), while 0%-nosynth LB 4/2 still beats full-synthetic KV-Only 2/2 by +1.71
     [+0.05, +3.35]; (b) scaling tied 2/2 to full r=64 LoRA (Distilled 2/2, 46.9M, 5.8h) hits 68.9% (tying zero-shot TF
     Tail 68.9%, p=0.98), whereas untied LB 4/2 twins at 12M r=64 (40.6M, 2.13h, 69.6%) and 24M r=128 (66.8M, 69.8%) tie
     9.1-15.0x-smaller r=0 LB 4/2 KV-Only (LoRA-KV: -0.03 p=0.98; +0.17 p=0.81); (c) one single 11.01M (0.042%, 42.0 MiB
@@ -131,8 +133,8 @@ Main findings (95% paired bootstrap intervals in the paper):
 - Baselines: the Ouro distilled baselines move by at most 0.9 points over 0.3x-3x learning rates (0.7 at rank 16, 0.9 at rank 80).
 
 Limitations stated by the author: timings measured on single GPUs up to batch 64 across two hardware classes: higher-throughput GPU-A (batch 32 on Ouro; batch 64 on 26.4B single-turn, BrowseComp-Plus, tau2-bench, and serving sweeps) and lower-throughput GPU-B (SWE-bench Verified); cross-arm speedups are always compared strictly within the same GPU class and harness; on SWE-bench Verified, LB 4/1 retains 96.7% of peak native 3/3 accuracy (-2.53 pp, motivating
-execution-guided verification or self-speculative LoopBridge) and all runs use an unmodified offline swebench==4.1.0
-grader (~2.0 pp uniform offline/parser shift plus 1.0-2.5 pp harness, test-file collision, and seed variance); under extreme cold prefill-dominated
+execution-guided verification or self-speculative LoopBridge) and all runs use offline swebench==4.1.0 grading
+components (~2.0 pp uniform offline/parser shift plus 8/4,500 marker-unparsed rows and 1.0-2.5 pp harness, test-file collision, and seed variance); under extreme cold prefill-dominated
 batching (L=240K, B=32, out=64; 3,840:1 prompt-to-output), chunked-prefill queueing yields 0.98-1.01x batch speedup vs Orig
 4/4 (0.56-0.57x vs 2/2; 0.68-0.70x prefill-interleaved decode TPOT), whereas realistic reasoning and APC multi-turn workloads achieve
 1.20-2.17x E2E (up to 2.66x live BrowseComp-Plus and 2.87x 240K TPOT); at n=3, r=0 LB 4/3 matches Orig 4/4 on tau2-bench and recovers 98.5% on BrowseComp-Plus (2-seed; 96.9% [47.35% vs 48.88%], p=0.070 across 4 seeds), but trails Orig 3/3 on
@@ -147,7 +149,7 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 - THIRD_PARTY_NOTICES.md: third-party attributions and upstream licenses
 - paper/loopbridge.pdf: the compiled arXiv paper (61 pages, 20 figures, 32 tables; SWE-bench Verified in Fig. 3a & Sec. 5.2 + App. P); acl/main.pdf: standalone 8-page ACL review manuscript
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (2,470 checks incl. 4,500 SWE per-item CSV rows, Blind-308/447 sensitivity, acl/ review checks & LBv2 196/307 clean-split audit + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
+- inkling/verify_paper_numbers.py: single-command automated verifier (2,542 checks incl. 4,500 SWE per-item CSV rows, Blind-308/447/306 sensitivity, acl/ review checks & 20-token-ID / 13-word overlap audit + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
 - inkling/swebench/: custom minimal bash-only runner (eval_swebench_minimal.py), ZGCM-1.5-Data prefix & 4-pass teacher continuation builders (build_agentic_data.py, generate_onpolicy_suffixes.py), chunked-JSD trainer (train_chunked_jsd_oom.py), Dual-Graph wrapper (vllm_loopbridge_dualgraph.py), standalone SWE verifier (verify_swebench_metrics.py), reproduce_commands.sh, and cluster_export_remaining.sh
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit
 - inkling/results/: swebench/ (4,500 per-item rows across 9 Full-500 runs, dev50_ids.json, holm16_mcnemar.csv, verbatim grader_offset_and_errors.md), eval_swebench_verified.json (Full 500, Blind-450, 3-seed, ref-4/4 binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 live checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs

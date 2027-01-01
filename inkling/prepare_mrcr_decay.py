@@ -87,8 +87,9 @@ def _load_mrcr_tasks(raw_dir: Path, from_hf: bool) -> list[tuple[str, int, dict]
     tasks = []
     for f in sorted(files):
         local = Path(hf_hub_download("openai/mrcr", f, repo_type="dataset"))
+        stem = local.stem if local.stem.startswith("mrcr_") else f"mrcr_{local.stem}"
         for idx, r in enumerate(pq.read_table(local).to_pylist()):
-            tasks.append((local.stem, idx, r))
+            tasks.append((stem, idx, r))
     return tasks
 
 

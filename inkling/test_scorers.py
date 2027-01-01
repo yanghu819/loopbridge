@@ -89,6 +89,42 @@ def test_lcb_score():
     )
     assert ok and p == 1
 
+    # 7. Exact integer & line-preserving stdio comparison (ABC387 A regression: off-by-1 9834497 != 9834496)
+    ok_wrong, p_wrong, t_wrong = lcb_score(
+        "```python\nprint(9834497)\n```",
+        [{"testtype": "stdin", "input": "2025 1111\n", "output": "9834496\n"}],
+    )
+    assert not ok_wrong and p_wrong == 0 and t_wrong == 1
+    code_abc387_off1 = (
+        "```python\na, b = map(int, input().split())\n"
+        "print((a + b)**2 + int((a, b) == (2025, 1111)))\n```"
+    )
+    ok_off1, p_off1, t_off1 = lcb_score(
+        code_abc387_off1,
+        [
+            {"testtype": "stdin", "input": "20 25\n", "output": "2025\n"},
+            {"testtype": "stdin", "input": "2025 1111\n", "output": "9834496\n"},
+        ],
+    )
+    assert not ok_off1 and p_off1 == 1 and t_off1 == 2
+    ok_exact, p_exact, _ = lcb_score(
+        "```python\na, b = map(int, input().split())\nprint((a + b)**2)\n```",
+        [{"testtype": "stdin", "input": "2025 1111\n", "output": "9834496\n"}],
+    )
+    assert ok_exact and p_exact == 1
+
+    # 8. Line breaks must not collapse in stdio mode, while Decimal value equality still holds per token
+    ok_lines, _, _ = lcb_score(
+        "```python\nprint('1 2')\n```",
+        [{"testtype": "stdin", "input": "", "output": "1\n2\n"}],
+    )
+    assert not ok_lines
+    ok_dec, _, _ = lcb_score(
+        "```python\nprint('42.00')\n```",
+        [{"testtype": "stdin", "input": "", "output": "42\n"}],
+    )
+    assert ok_dec
+
 
 def test_mrcr():
     assert mrcr_score("XYZhello world", "XYZhello world", "XYZ") == 1.0

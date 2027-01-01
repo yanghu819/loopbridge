@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import random
+import shutil
 
 import numpy as np
 import pandas as pd
@@ -38,6 +39,8 @@ def main():
     parser.add_argument("--max-target", type=int, default=1024)
     parser.add_argument("--max-prompt", type=int, default=7680)
     parser.add_argument("--fineweb-start", type=int, default=230001)
+    parser.add_argument("--copy-fineweb", action="store_true",
+                        help="Copy fineweb_train.bin instead of creating an absolute symlink (recommended for distributable archives)")
     parser.add_argument("--global-batch", type=int, default=24)
     parser.add_argument("--seed", type=int, default=31847)
     args = parser.parse_args()
@@ -93,8 +96,27 @@ def main():
             handle.write(json.dumps(row) + "\n")
     np.save(args.output / "samples.npy", np.asarray(rows, dtype=np.int64))
     fw = args.output / "fineweb_train.bin"
-    if not fw.exists() and frac["fineweb"] > 0:
-        os.symlink((args.base_data / "fineweb_train.bin").resolve(), fw)
+    if frac["fineweb"] > 0:
+        src_fw = (args.base_data / "fineweb_train.bin").resolve()
+        if not src_fw.exists():
+            raise FileNotFoundError(
+                f"Base FineWeb binary {src_fw} does not exist (stage >= {fineweb} windows via "
+                f"ouro/prepare_adapter_data.py --effective-kl-tokens 200000000 or --fineweb-only --min-windows {fineweb})."
+            )
+        need_bytes = fineweb * 2048 * 4
+        if src_fw.stat().st_size < need_bytes:
+            raise ValueError(
+                f"Base FineWeb binary {src_fw} is {src_fw.stat().st_size} bytes, "
+                f"smaller than required {need_bytes} bytes for windows up to {fineweb - 1} "
+                f"(pass --effective-kl-tokens 200000000 or --min-windows {fineweb} to prepare_adapter_data.py)."
+            )
+        if fw.is_symlink() and not fw.exists():
+            fw.unlink()
+        if not fw.exists():
+            if args.copy_fineweb:
+                shutil.copyfile(src_fw, fw)
+            else:
+                os.symlink(src_fw, fw)
     manifest = json.loads((args.base_data / "manifest.json").read_text())
     manifest.pop("math_continuation", None)
     manifest.update(prefix_tokens_override=args.max_prompt, mix=dict(

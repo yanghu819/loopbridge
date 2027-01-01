@@ -16,7 +16,7 @@ The custom shell harness, hardware and sampling settings constrain comparisons w
 
 We evaluated one class of NVIDIA GPU for the dense model and single-turn serving, and a different class for the coding agent.
 The exact device models are unspecified. All measured speed comparisons use the same hardware within each workload.
-The additional cache view consumes memory, short outputs can leave little decoding time to save, and our single-turn sparse runs preceded the short-prefill graph fix used for the coding agent (Appendix~\ref{app:inkling}).
+The additional cache view consumes memory, short outputs can leave little decoding time to save, our single-turn sparse runs preceded the short-prefill graph fix used for the coding agent, and archived LiveCodeBench stdin scores used a numeric tolerance that also applied to integers (Appendix~\ref{app:inkling}).
 Model request time excludes tool latency, so a slow test suite can reduce the saving seen by a user.
 The dense training data contain benchmark overlaps and the sparse training mixture includes task-specific templates.
 The retrospective analyses in Appendix~\ref{app:data} cannot rule out additional contamination.

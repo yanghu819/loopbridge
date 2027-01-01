@@ -17,6 +17,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from array import array
 from collections import defaultdict
 import json
 import math
@@ -207,9 +208,15 @@ def cmd_kv_geometry(args: argparse.Namespace) -> None:
 _WORD_RE = re.compile(r"[a-z0-9]+")
 
 
+def _tok20_bytes(ids: list[int]) -> list[bytes]:
+    if len(ids) < 20:
+        return []
+    arr = array("I", ids)
+    mv = memoryview(arr).cast("B")
+    return [mv[i * 4 : (i + 20) * 4].tobytes() for i in range(len(ids) - 19)]
+
+
 def cmd_decontam(args: argparse.Namespace) -> None:
-    eval_13grams: set[tuple[str, ...]] = set()
-    eval_tok20: set[tuple[int, ...]] = set()
     eval_files = sorted(args.eval_dir.glob("*.jsonl"))
     if not eval_files:
         raise FileNotFoundError(f"No *.jsonl evaluation files found in {args.eval_dir}")
@@ -218,44 +225,11 @@ def cmd_decontam(args: argparse.Namespace) -> None:
         from transformers import AutoTokenizer
         tok = AutoTokenizer.from_pretrained(str(args.model_path), local_files_only=True, trust_remote_code=True)
 
-    missing_eval_text = 0
-    for fp in eval_files:
-        with fp.open(encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                if not line.strip():
-                    continue
-                r = json.loads(line)
-                pids = r.get("prompt_ids") or r.get("prefix_ids")
-                if isinstance(pids, list) and len(pids) >= 20:
-                    for i in range(len(pids) - 19):
-                        eval_tok20.add(tuple(pids[i : i + 20]))
-                parts: list[str] = []
-                for k in ("prompt_text", "question", "problem", "input", "context"):
-                    val = r.get(k)
-                    if isinstance(val, str) and val:
-                        parts.append(val)
-                msgs = r.get("messages")
-                if isinstance(msgs, list):
-                    for m in msgs:
-                        if isinstance(m, dict) and isinstance(m.get("content"), str) and m["content"]:
-                            parts.append(m["content"])
-                if isinstance(pids, list) and pids:
-                    if tok is not None:
-                        parts.append(tok.decode(pids, skip_special_tokens=True))
-                    elif not parts:
-                        missing_eval_text += 1
-                txt = "\n".join(parts)
-                ws = _WORD_RE.findall(txt.lower())
-                for i in range(len(ws) - 12):
-                    eval_13grams.add(tuple(ws[i : i + 13]))
-    if missing_eval_text and tok is None:
-        raise ValueError(
-            f"{missing_eval_text} eval rows lack plain-text fields and require --model-path to decode token IDs for 13-gram auditing."
-        )
-
+    # Pass 1: index training corpus (~11M-24M tokens) using exact 80-byte uint32 windows so
+    # multi-hundred-million-token evaluation sets stream item-by-item in bounded memory.
+    train_tok20_all: set[bytes] = set()
+    train_13g_all: set[str] = set()
     n_rows = 0
-    hits_tok20 = 0
-    hits_13g = 0
     missing_train_text = 0
     with args.train.open(encoding="utf-8", errors="ignore") as fh:
         for line in fh:
@@ -266,9 +240,8 @@ def cmd_decontam(args: argparse.Namespace) -> None:
             pids = r.get("prefix_ids") or r.get("prompt_ids") or []
             sids = r.get("suffix_ids") or []
             full_ids = list(pids) + list(sids)
-            if len(full_ids) >= 20 and eval_tok20:
-                if any(tuple(full_ids[i : i + 20]) in eval_tok20 for i in range(len(full_ids) - 19)):
-                    hits_tok20 += 1
+            if len(full_ids) >= 20:
+                train_tok20_all.update(_tok20_bytes(full_ids))
             t_parts: list[str] = []
             for k in ("prompt_text", "completion", "response", "text"):
                 val = r.get(k)
@@ -281,13 +254,100 @@ def cmd_decontam(args: argparse.Namespace) -> None:
                     missing_train_text += 1
             txt = "\n".join(t_parts)
             ws = _WORD_RE.findall(txt.lower())
-            if len(ws) >= 13 and eval_13grams:
-                if any(tuple(ws[i : i + 13]) in eval_13grams for i in range(len(ws) - 12)):
-                    hits_13g += 1
+            for i in range(len(ws) - 12):
+                train_13g_all.add(" ".join(ws[i : i + 13]))
     if missing_train_text and tok is None:
         raise ValueError(
             f"{missing_train_text} training rows have undecoded prefix/suffix token IDs and require --model-path for full 13-gram auditing."
         )
+
+    # Pass 2: stream evaluation files one item at a time and record per-benchmark item hits.
+    matched_tok20_shingles: set[bytes] = set()
+    matched_13g_shingles: set[str] = set()
+    eval_items_by_file: dict[str, dict] = {}
+    missing_eval_text = 0
+    for fp in eval_files:
+        seen_ids: list[str] = []
+        seen_set: set[str] = set()
+        tok20_ids: set[str] = set()
+        w13_ids: set[str] = set()
+        with fp.open(encoding="utf-8", errors="ignore") as fh:
+            for idx_line, line in enumerate(fh):
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                item_id = str(r.get("id") or r.get("question_id") or r.get("_id") or f"{fp.stem}/{idx_line}").split("#")[0]
+                if item_id not in seen_set:
+                    seen_set.add(item_id)
+                    seen_ids.append(item_id)
+                pids = r.get("prompt_ids") or r.get("prefix_ids")
+                pids_list = list(pids) if isinstance(pids, list) else []
+                if len(pids_list) >= 20 and train_tok20_all:
+                    item_t20 = [w for w in _tok20_bytes(pids_list) if w in train_tok20_all]
+                    if item_t20:
+                        tok20_ids.add(item_id)
+                        matched_tok20_shingles.update(item_t20)
+                parts: list[str] = []
+                for k in ("prompt_text", "question", "problem", "input", "context"):
+                    val = r.get(k)
+                    if isinstance(val, str) and val:
+                        parts.append(val)
+                msgs = r.get("messages")
+                if isinstance(msgs, list):
+                    for m in msgs:
+                        if isinstance(m, dict) and isinstance(m.get("content"), str) and m["content"]:
+                            parts.append(m["content"])
+                if pids_list:
+                    if tok is not None:
+                        parts.append(tok.decode(pids_list, skip_special_tokens=True))
+                    elif not parts:
+                        missing_eval_text += 1
+                txt = "\n".join(parts)
+                ws = _WORD_RE.findall(txt.lower())
+                if len(ws) >= 13 and train_13g_all:
+                    item_w13 = [
+                        g for i in range(len(ws) - 12)
+                        if (g := " ".join(ws[i : i + 13])) in train_13g_all
+                    ]
+                    if item_w13:
+                        w13_ids.add(item_id)
+                        matched_13g_shingles.update(item_w13)
+        eval_items_by_file[fp.name] = {
+            "n_items": len(seen_ids),
+            "matched_20tok_items": len(tok20_ids),
+            "unmatched_20tok_items": len(seen_ids) - len(tok20_ids),
+            "matched_20tok_ids": sorted(tok20_ids),
+            "matched_13gram_items": len(w13_ids),
+            "unmatched_13gram_items": len(seen_ids) - len(w13_ids),
+            "matched_13gram_ids": sorted(w13_ids),
+        }
+    if missing_eval_text and tok is None:
+        raise ValueError(
+            f"{missing_eval_text} eval rows lack plain-text fields and require --model-path to decode token IDs for 13-gram auditing."
+        )
+
+    # Pass 3: count training rows containing at least one matched eval shingle.
+    hits_tok20 = 0
+    hits_13g = 0
+    if matched_tok20_shingles or matched_13g_shingles:
+        with args.train.open(encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                pids = r.get("prefix_ids") or r.get("prompt_ids") or []
+                sids = r.get("suffix_ids") or []
+                full_ids = list(pids) + list(sids)
+                if matched_tok20_shingles and len(full_ids) >= 20:
+                    if any(w in matched_tok20_shingles for w in _tok20_bytes(full_ids)):
+                        hits_tok20 += 1
+                if matched_13g_shingles:
+                    t_parts = [r[k] for k in ("prompt_text", "completion", "response", "text") if isinstance(r.get(k), str) and r[k]]
+                    if full_ids and tok is not None:
+                        t_parts.append(tok.decode(full_ids, skip_special_tokens=True))
+                    ws = _WORD_RE.findall("\n".join(t_parts).lower())
+                    if len(ws) >= 13 and any(" ".join(ws[i : i + 13]) in matched_13g_shingles for i in range(len(ws) - 12)):
+                        hits_13g += 1
 
     print(
         json.dumps(
@@ -295,10 +355,13 @@ def cmd_decontam(args: argparse.Namespace) -> None:
                 "train": str(args.train),
                 "eval_files": [p.name for p in eval_files],
                 "train_rows": n_rows,
-                "eval_20tok_shingles": len(eval_tok20),
-                "eval_13gram_shingles": len(eval_13grams),
+                "train_20tok_shingles": len(train_tok20_all),
+                "train_13gram_shingles": len(train_13g_all),
+                "matched_20tok_shingles": len(matched_tok20_shingles),
+                "matched_13gram_shingles": len(matched_13g_shingles),
                 "rows_with_20tok_overlap": hits_tok20,
                 "rows_with_13gram_overlap": hits_13g,
+                "eval_items_by_file": eval_items_by_file,
             },
             indent=2,
         )

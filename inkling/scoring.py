@@ -196,7 +196,7 @@ def ruler_score(task: str, prediction: str, answers: list[str]) -> float:
 
 
 def graphwalks_f1(response: str, answer_nodes: list[str]) -> float:
-    """Official OpenAI GraphWalks node-set F1 scorer (supports bold Markdown, backticks, and multiline lists)."""
+    """OpenAI GraphWalks node-set F1 metric with local answer parsing (supports bold Markdown, backticks, and multiline lists)."""
     if not response or not response.strip():
         return 0.0
     m = None
@@ -218,7 +218,7 @@ def graphwalks_f1(response: str, answer_nodes: list[str]) -> float:
 
 
 def mrcr_score(response: str, answer: str, random_string_to_prepend: str) -> float:
-    """Official OpenAI MRCR v2 SequenceMatcher grader (openai/mrcr README)."""
+    """OpenAI MRCR v2 SequenceMatcher metric with local prefix stripping (openai/mrcr README)."""
     resp = response.strip()
     if not resp.startswith(random_string_to_prepend):
         return 0.0
@@ -239,7 +239,8 @@ def extract_python_code(text: str) -> str:
 
 
 _LCB_HARNESS = r'''
-import bisect, collections, functools, heapq, io, itertools, json, math, operator, os, re, signal, string, sys, tempfile, traceback, typing
+import bisect, collections, decimal, functools, heapq, io, itertools, json, math, operator, os, re, signal, string, sys, tempfile, traceback, typing
+from decimal import Decimal, InvalidOperation
 from bisect import bisect_left, bisect_right, insort
 from collections import Counter, defaultdict, deque, OrderedDict
 from functools import cache, cmp_to_key, lru_cache, reduce
@@ -282,14 +283,28 @@ def norm_lines(s):
 def _outputs_match(got, want):
     if got == want:
         return True
-    gtoks = got.split()
-    wtoks = want.split()
-    if len(gtoks) == len(wtoks) and gtoks:
-        try:
-            return all(abs(float(g) - float(w)) <= 1e-4 * max(1.0, abs(float(w))) for g, w in zip(gtoks, wtoks))
-        except Exception:
+    glines = [ln.strip() for ln in got.strip().splitlines()]
+    wlines = [ln.strip() for ln in want.strip().splitlines()]
+    if len(glines) != len(wlines):
+        return False
+    for gl, wl in zip(glines, wlines):
+        if gl == wl:
+            continue
+        gtoks = gl.split()
+        wtoks = wl.split()
+        if len(gtoks) != len(wtoks):
             return False
-    return False
+        for g, w in zip(gtoks, wtoks):
+            if g == w:
+                continue
+            try:
+                dg = Decimal(g)
+                dw = Decimal(w)
+            except (InvalidOperation, ValueError):
+                return False
+            if not (dg.is_finite() and dw.is_finite()) or dg != dw:
+                return False
+    return True
 
 def _norm_val(v):
     if isinstance(v, tuple):

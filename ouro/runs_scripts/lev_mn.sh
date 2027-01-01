@@ -7,8 +7,8 @@ LEV_SCRIPTS="${LEV_SCRIPTS:-${REPO_ROOT}/ouro/lev}"
 LEV_WORK="${LEV_WORK:-/dev/shm/levwork}"
 R14=574fa66cb8bf5abdc979642d01cf2b79b16bfab1; R26=1ed04250da1a9936042725d302e81c8fa2ab5abd; R3=4a38e817c14b9f2c4b69b1e05cbda90395872f6b
 run() {  # model base revision gpu name m
-  "$LEV_SCRIPTS/train_rd.sh" $1 $2 $3 $4 0 "$LEV_WORK/train/$5" $6 0 > "$LEV_WORK/train-$5.log" 2>&1
-  "$LEV_SCRIPTS/after_train.sh" $5 $4 $6
+  "$LEV_SCRIPTS/train_rd.sh" $1 $2 $3 $4 0 "$LEV_WORK/train/$5" $6 0 > "$LEV_WORK/train-$5.log" 2>&1 && \
+    "$LEV_SCRIPTS/after_train.sh" $5 $4 $6
 }
 mkdir -p "$LEV_WORK/train" "$LEV_WORK/rows"
 g=0

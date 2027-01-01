@@ -1,8 +1,11 @@
-"""Verify token & top-k logit parity between PyTorch InklingRunner and Official vLLM LoopBridge/Distilled.
+"""Verify step-0 and teacher-forced top-1 token agreement between PyTorch InklingRunner and vLLM LoopBridge/Distilled.
 
 Runs greedy decoding for `steps` tokens on identical prompts spanning short (128), medium (2048),
-and >8K LogScale (9000) regimes, comparing exact top-1 token agreement and mean top-k logprob
-difference against a running vLLM server (`inkling.vllm_loopbridge serve ...`).
+and >8K LogScale (9000) regimes against a running vLLM server (`inkling.vllm_loopbridge serve ...`),
+reporting step-0 argmax match, teacher-forced decode top-1 agreement, and the within-PyTorch
+log-probability gap between PyTorch's top-1 choice and the token selected by vLLM (note: this gap
+is identically zero whenever top-1 tokens agree and does not compare full cross-backend probability
+distributions).
 """
 
 from __future__ import annotations

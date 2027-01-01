@@ -35,7 +35,7 @@ step_rollout_onpolicy() {
 }
 
 step_train_lb_v10() {
-  torchrun --standalone --nproc_per_node=8 inkling/swebench/train_chunked_jsd_oom.py \
+  torchrun --standalone --nproc_per_node=8 -m inkling.swebench.train_chunked_jsd_oom \
     --model-path ./TML-d24-varloop-bf16-text \
     --data ./data/mix_agentic_v10_onpolicy/train.jsonl \
     --output ./checkpoints/lb_4_1_agent_v10 \
@@ -48,7 +48,7 @@ step_train_lb_v10() {
 }
 
 step_train_distilled_1_1() {
-  torchrun --standalone --nproc_per_node=8 inkling/swebench/train_chunked_jsd_oom.py \
+  torchrun --standalone --nproc_per_node=8 -m inkling.swebench.train_chunked_jsd_oom \
     --model-path ./TML-d24-varloop-bf16-text \
     --data ./data/train_varloop_v8_hybrid_t4.jsonl \
     --output ./checkpoints/distilled_1_1_35m/stage1 \
@@ -58,7 +58,7 @@ step_train_distilled_1_1() {
     --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.30 \
     --gradient-checkpointing --peak-lr 1.5e-4 --min-lr 1.5e-5 --seed 31847
 
-  torchrun --standalone --nproc_per_node=8 inkling/swebench/train_chunked_jsd_oom.py \
+  torchrun --standalone --nproc_per_node=8 -m inkling.swebench.train_chunked_jsd_oom \
     --model-path ./TML-d24-varloop-bf16-text \
     --data ./data/mix_agentic_v10_onpolicy/train.jsonl \
     --output ./checkpoints/distilled_1_1_35m/stage2 \
@@ -121,7 +121,7 @@ step_eval_swebench() {
   local oci_args=()
   [[ -d ./oci_ghcr ]] && oci_args=(--oci-cache-dir ./oci_ghcr)
 
-  if [[ ! -f ./runs/gold_smoke/gold_smoke_summary.json ]]; then
+  if ! python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d.get("gate_passed") is True and d.get("n_total")==3 else 1)' ./runs/gold_smoke/gold_smoke_summary.json 2>/dev/null; then
     step_gold_smoke
   fi
 

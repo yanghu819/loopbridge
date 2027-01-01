@@ -180,15 +180,31 @@ Python's \texttt{SequenceMatcher} similarity to the remaining
 response and reference.
 
 These single-turn runs preceded the short-prefill CUDA-graph binding
-in Section~\ref{sec:method}. Unbatched prompts of at most 512 tokens
-(195 of 198 GPQA prompts and about 146 of 175 LiveCodeBench prompts)
-therefore ran $n$ passes during prefill, whereas prompts exceeding
-512 tokens---including all 16K-chunked GraphWalks, MRCR and
-LongBench v2 inputs---ran $m$-pass prefill. In particular, an
+in Section~\ref{sec:method}. With the released high-effort template,
+84 of the 175 LiveCodeBench prompts contain at most 512 tokens
+(alongside 195 of 198 GPQA prompts); because the archived evaluation
+used pre-staged inputs, we cannot verify the historical prompt-length
+distribution, private-test cap (4,655 tests at cap 25 vs.\ 7,000
+uncapped), or per-request routing from the released records. Unbatched
+prompts of at most 512 tokens ran $n$ passes during prefill, whereas
+prompts exceeding 512 tokens---including all 16K-chunked GraphWalks,
+MRCR and LongBench v2 inputs---ran $m$-pass prefill. In particular, an
 archived direct-reuse $4/3$ control matched Native $3/3$ in length
 and score on 763 of 792 $p=1$ GPQA attempts (versus zero of 400 on
 GraphWalks and MRCR), whereas adapted $n\leq2$ runs still exercised
 their merged decoder weights on short prompts.
+
+Our archived LiveCodeBench scores also used a local standard-output
+comparator that applied a $10^{-4}$ relative tolerance to numeric
+outputs, including integers (for example, accepting an integer one unit
+above the required output on \texttt{ABC387~A} sample~4) and collapsed
+line breaks. The released scores do not identify how often this
+affected model submissions; the released scorer now enforces
+line-preserving \texttt{Decimal} equality. As a sensitivity analysis,
+excluding 36 problems containing at least one single-integer target of
+5 to 15 digits yields a five-task difference between trained $4/2$ and
+trained $2/2$ on the full mixture of $+2.25$ percentage points
+($[0.76,3.75]$).
 
 \section{SWE-bench Verified}
 \label{app:swe}
@@ -269,7 +285,8 @@ check, excluding the 142 prototype-overlap issues changes Stage~2's
 advantage over Distilled~1/1 from $+7.19$ to $+7.47$ percentage points
 (74.68\% vs.\ 67.21\%, 95\% CI $[4.22,10.93]$ on $N=308$); excluding
 the three grader-check issues gives $+7.23$ points ($[4.10,10.44]$ on
-$N=447$).
+$N=447$), and excluding both leaves 306 issues with a difference of
+$+7.52$ points ($[4.03,11.00]$).
 
 On Dev-50 the 32M-token 4/2 adapter with value maps and LoRA took
 158.3 seconds per attempt, close to Native 2/2 at 155.9 seconds
@@ -295,8 +312,11 @@ allowance $R=245{,}760-L-4{,}096$ for a prompt of $L$ tokens.
 It stops if $R\leq256$ and otherwise allows up to
 $\min(16{,}384,R)$ new tokens on that call.
 
-The unmodified \texttt{swebench} 4.1.0 grader evaluates patches
-offline. Nine issues involve tests that require network access,
+Offline \texttt{swebench} 4.1.0 grading components evaluate patches
+with marker-bounded log parsing (eight of 4,500 rows return unparsed
+without upstream's full-log fallback, including one Distilled~1/1 and
+one Stage~2 seed~44 issue, spanning an arithmetic range of
+$[+6.96,+7.26]$ points on Blind-450 if either flipped). Nine issues involve tests that require network access,
 and on one further issue the log parser records a failure despite
 242 passing tests. All ten issues remain in the denominator and
 score zero across all nine runs. Two Phase~1 runs failed during
@@ -360,46 +380,58 @@ the differences do not identify an effect of training exposure.
 \toprule
 Selection & Items & Gain & 95\% CI \\
 \midrule
-All items & 503 & $+1.99$ & $[0.25,3.73]$ \\
-No 20-token match & 427 & $+2.22$ & $[0.23,4.10]$ \\
+All items & 503 & $+1.99$ & $[0.20,3.78]$ \\
+No 20-token match & 292 & $+3.85$ & $[1.54,6.25]$ \\
+20-token match & 211 & $-0.59$ & $[-3.32,2.01]$ \\
 No 13-word match & 307 & $+3.34$ & $[0.98,5.78]$ \\
-13-word match & 196 & $-0.13$ & --- \\
+13-word match & 196 & $-0.13$ & $[-2.81,2.55]$ \\
+Neither match (post hoc) & 254 & $+3.84$ & $[1.18,6.50]$ \\
 \bottomrule
 \end{tabular*}
 \caption{LongBench v2 accuracy differences in percentage points
-for KV-only 4/2 versus Native 2/2 at $p=0.95$. Each matching
-rule starts from all 503 items. The last row gives a point estimate.}
+for KV-only 4/2 versus Native 2/2 at $p=0.95$ (5,000 paired bootstrap
+draws over sorted items, NumPy seed 0). Each matching rule starts from
+all 503 items.}
 \label{app:overlap}
 \end{table}
 
 \subsection{Inkling-2}
 
-An early filter examined only a 4K-word window. A later search
-for exact spans of 20 token IDs against the 12M-token training
-mixture found matches for 76 LongBench v2 items and one
-LiveCodeBench item. It found none on GPQA Diamond or the evaluated
-100-item MRCR and GraphWalks splits.
+An early filter examined only a 4K-word window. We screened the
+released 12M-token training sequences (\texttt{prefix\_ids} plus
+\texttt{suffix\_ids} per row) against reconstructed evaluation prompts
+for exact contiguous matches of 20 token IDs, finding matches in 211 of
+503 LongBench v2 items, 4 of 175
+LiveCodeBench items (2 in training prompts, 2 in teacher completions), 7 of 100 MRCR items ($+9.23$ points,
+$[3.80,14.75]$, on the 93 unmatched items at $p=0.95$), and none of
+100 GraphWalks items (restricted GPQA prompts were not re-screened).
+Some matches consist of common names or numerical sequences.
 
 For a second comparison we decode the training prompts and answers,
 lowercase the text and extract runs of ASCII letters and digits.
 We search for matching 13-word sequences throughout the evaluated
 LongBench v2 contexts, which are truncated in the middle to at most
-990,000 tokens. This flags 196 items, or 198 with the original
-untruncated contexts. Matches include table entries, legal boilerplate
-and passages shared with LongAlign. One question or choice matches
-and belongs to the 196 flagged items. Table~\ref{app:overlap} shows
-how the estimated gain changes with the overlap definition.
+990,000 tokens (124 question stems contain fewer than 13 normalized
+words). This flags 196 items on the 12M mixture (198 untruncated; 226
+of 503 across all prompts and answers of the 24M mixture, leaving 277
+unmatched items where 3/1 gains $+10.20$ points $[6.68,13.72]$ over
+Distilled~1/1, versus 200 flagged when scanning only its LongAlign
+prompts). Matches include table entries, legal boilerplate and
+passages shared with LongAlign. One choice matches and belongs to the
+196 flagged items. Table~\ref{app:overlap} shows how the estimated
+gain changes across both rules and their post hoc intersection.
 
 \paragraph{Custom training prompts.}
 Procedural MRCR and breadth-first search prompts supply 41.05\%
 of the supervised tokens in the full KV-only mixture. Even without
 verbatim matches, these prompts teach the forms of the evaluation
-tasks. At $p=0.95$, changing from KV-only 2/2 to KV-only 4/2 with
-the full mixture improves the five-task mean by 2.65 points
-(95\% CI $[1.14,4.16]$). After removing the custom prompts from
-both runs, the estimate is 0.70 points ($[-0.93,2.27]$).
-The data therefore leave substantial uncertainty about the gain
-from extra prefill passes without this training material.
+tasks. Within the full mixture, trained 4/2 (4.46M active parameters)
+outperformed trained 2/2 (2.36M active parameters) by 2.65 points on
+the five-task mean (95\% CI $[1.14,4.16]$). Removing custom prompts
+from both runs reduced the estimated difference to 0.70 points
+($[-0.93,2.27]$). The difference between these effects was 1.96 points
+(paired 95\% CI $[-0.09,4.03]$, $p=0.062$), leaving uncertainty about
+whether custom prompts change the benefit of deeper prefill.
 
 \paragraph{Coding agent.}
 The original single-turn filter did not cover SWE-bench Verified.
@@ -419,8 +451,13 @@ scores, timing records, provenance information, 24 adapter checkpoints
 and nine prepared data archives. The SWE-bench records include 4,500
 issue-level rows, the Dev-50 identifiers, the paired counts and grader
 excerpts. These records support recomputing the reported aggregates
-without running inference. The base models and restricted benchmark
-inputs such as GPQA require separate access.
+without running inference. In \texttt{mix-data-48m.tar.gz},
+\texttt{fineweb\_train.bin} was packaged as a symlink to the staging
+host's 200M-token FineWeb stream and can be materialized directly via
+\texttt{ouro/prepare\_adapter\_data.py -\/-fineweb-only -\/-min-windows
+239395}; historical \texttt{v3} $4/1$ and $3/1$ runs trained in source
+order without \texttt{-\/-length-bucket}. The base models and restricted
+benchmark inputs such as GPQA require separate access.
 
 The stage 2 checkpoints for both 4/1 and Distilled 1/1, the tokenized
 stage 2 mixture, the full patch archive, per-turn cumulative input

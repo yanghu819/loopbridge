@@ -151,6 +151,8 @@ run_tts_arm() {
       --max-new-tokens-map "gpqa_diamond_low=131072,gpqa_diamond_medium=131072"
   fi
   if [ "$c_hi2" -lt 792 ]; then
+    # Second 4-sample high-effort batch (seed 142); note eval_vllm numbers samples #s0..#s3 locally per run,
+    # so 8-sample Maj@1..8 merges must preserve both batches (keying by batch/seed + item_id, not raw `id` alone).
     "$VLLM_PY" -u -m inkling.eval_vllm \
       --urls $URLS --model "$M_VL" --data "$DATA_TTS" --output "$out_h2" \
       --benches gpqa_diamond_high \

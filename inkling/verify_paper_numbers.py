@@ -32,6 +32,8 @@ def pct(x: float) -> float:
     return x * 100.0 if x <= 1.0001 else x
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 TEX_PATH = REPO_ROOT / "paper" / "latex" / "main.tex"
 RES_DIR = REPO_ROOT / "inkling" / "results"
 
@@ -1557,8 +1559,9 @@ def verify_swebench_tables_and_claims(tex: str, v: Verifier) -> None:
 
 
 def verify_longbench_v2_overlap(v: Verifier) -> None:
-    """Recompute the 196-overlapped / 307-clean LongBench v2 bootstrap deltas directly from longbench_v2_overlap_audit.json."""
+    """Recompute 13-word and contiguous 20-token-ID overlap splits and paired bootstrap CIs from longbench_v2_overlap_audit.json."""
     from collections import defaultdict
+    import random
     import numpy as np
 
     audit_path = RES_DIR / "longbench_v2_overlap_audit.json"
@@ -1567,6 +1570,8 @@ def verify_longbench_v2_overlap(v: Verifier) -> None:
         return
     audit = _load_json(audit_path)
     ea4 = _load_json(RES_DIR / "eval_official_exact_avg4.json")
+    ea1 = _load_json(RES_DIR / "eval_official_exact.json")
+    tp1 = _load_json(RES_DIR / "eval_official_align_topp1.json")["arms"]
     ov196 = set(audit["overlapped_ids_196"])
     cl307 = set(audit["clean_ids_307"])
     all_ids = {r["id"].split("#")[0] for r in ea4["vl_lb_4_2_kvonly_12m"]["longbench_v2_1m"]["items"]}
@@ -1575,19 +1580,19 @@ def verify_longbench_v2_overlap(v: Verifier) -> None:
     v.check_true("lbv2_audit:partition_503", len(ov196 & cl307) == 0 and (ov196 | cl307) == all_ids, "LBv2 196/307 partition mismatch")
     v.check_true("lbv2_audit:q_overlap_excluded", set(audit["matching_rule"]["question_overlap_ids"]).issubset(ov196), "Question overlap not in ov196")
 
-    def by_item(arm: str) -> dict[str, float]:
+    def by_item_bench(src: dict, arm: str, bench: str = "longbench_v2_1m") -> dict[str, float]:
         m: dict[str, list[float]] = defaultdict(list)
-        for r in ea4[arm]["longbench_v2_1m"]["items"]:
+        for r in src[arm][bench]["items"]:
             m[r["id"].split("#")[0]].append(float(r["score"]))
         return {k: sum(vs) / len(vs) for k, vs in m.items()}
 
-    m22 = by_item("vl_native_2_2")
+    m22 = by_item_bench(ea4, "vl_native_2_2")
     for tag, arm, ids, exp_m, exp_lo, exp_hi, exp_p in [
         ("lb42_clean307", "vl_lb_4_2_kvonly_12m", sorted(cl307), 3.34, 0.98, 5.78, 0.0052),
         ("lb42_ov196", "vl_lb_4_2_kvonly_12m", sorted(ov196), -0.13, -2.81, 2.55, None),
         ("nosynth42_clean307", "vl_lb_4_2_kvonly_nosynth_12m", sorted(cl307), 3.99, 1.63, 6.35, None),
     ]:
-        ma = by_item(arm)
+        ma = by_item_bench(ea4, arm)
         diffs = np.array([(ma[i] - m22[i]) * 100.0 for i in ids], dtype=float)
         idx = np.random.default_rng(0).integers(0, len(ids), size=(5000, len(ids)))
         boots = diffs[idx].mean(axis=1)
@@ -1598,6 +1603,89 @@ def verify_longbench_v2_overlap(v: Verifier) -> None:
         if exp_p is not None:
             pval = 2.0 * min(float(np.mean(boots <= 0)), float(np.mean(boots >= 0)))
             v.eq(f"lbv2_audit:{tag}:p", round(pval, 4), exp_p)
+
+    # Contiguous 20-token-ID partition & bootstrap CIs (LBv2 211/292/254, LCB 4/175, MRCR 7/100 -> 93 clean, GW 0/100)
+    t20 = audit["v5_contiguous_20tok_overlap"]
+    ov211 = set(t20["lbv2_matched_ids_211"])
+    cl292 = set(t20["lbv2_unmatched_ids_292"])
+    cl254 = set(t20["lbv2_unmatched_both_ids_254"])
+    v.eq("tok20:lbv2_ov211_n", len(ov211), 211)
+    v.eq("tok20:lbv2_cl292_n", len(cl292), 292)
+    v.eq("tok20:lbv2_cl254_n", len(cl254), 254)
+    v.check_true("tok20:lbv2_partition", len(ov211 & cl292) == 0 and (ov211 | cl292) == all_ids, "LBv2 211/292 partition mismatch")
+    v.check_true("tok20:lbv2_both254", cl254 == (all_ids - (ov211 | ov196)), "LBv2 254 doubly-clean set mismatch")
+    v.eq("tok20:lcb_n", len(t20["lcb_matched_ids_4"]), 4)
+    v.eq("tok20:mrcr_n", len(t20["mrcr_256k_512k_matched_ids_7"]), 7)
+    v.eq("tok20:gw_n", len(t20["graphwalks_matched_ids_0"]), 0)
+
+    ma42 = by_item_bench(ea4, "vl_lb_4_2_kvonly_12m")
+    for tag, ids, exp_m, exp_lo, exp_hi in [
+        ("lbv2_cl292", sorted(cl292), 3.85, 1.54, 6.25),
+        ("lbv2_ov211", sorted(ov211), -0.59, -3.32, 2.01),
+        ("lbv2_cl254", sorted(cl254), 3.84, 1.18, 6.50),
+    ]:
+        diffs = np.array([(ma42[i] - m22[i]) * 100.0 for i in ids], dtype=float)
+        idx = np.random.default_rng(0).integers(0, len(ids), size=(5000, len(ids)))
+        lo, hi = np.percentile(diffs[idx].mean(axis=1), [2.5, 97.5])
+        v.eq(f"tok20:{tag}:mean", round(float(diffs.mean()), 2), exp_m)
+        v.eq(f"tok20:{tag}:lo", round(float(lo), 2), exp_lo)
+        v.eq(f"tok20:{tag}:hi", round(float(hi), 2), exp_hi)
+
+    mrcr_all = sorted({r["id"].split("#")[0] for r in ea4["vl_native_2_2"]["mrcr_8n_256k_512k"]["items"]})
+    mrcr_cl93 = [i for i in mrcr_all if i not in set(t20["mrcr_256k_512k_matched_ids_7"])]
+    v.eq("tok20:mrcr_cl93_n", len(mrcr_cl93), 93)
+    for tag, src, a_arm, b_arm, exp_m, exp_lo, exp_hi in [
+        ("mrcr93_p095", ea4, "vl_lb_4_2_kvonly_12m", "vl_native_2_2", 9.23, 3.80, 14.75),
+        ("mrcr93_p100", tp1, "vl_lb_4_2_kvonly", "vl_orig_2_2", 2.09, -4.01, 8.03),
+    ]:
+        ma_m, mb_m = by_item_bench(src, a_arm, "mrcr_8n_256k_512k"), by_item_bench(src, b_arm, "mrcr_8n_256k_512k")
+        diffs = np.array([(ma_m[i] - mb_m[i]) * 100.0 for i in mrcr_cl93], dtype=float)
+        idx = np.random.default_rng(0).integers(0, len(mrcr_cl93), size=(5000, len(mrcr_cl93)))
+        lo, hi = np.percentile(diffs[idx].mean(axis=1), [2.5, 97.5])
+        v.eq(f"tok20:{tag}:mean", round(float(diffs.mean()), 2), exp_m)
+        v.eq(f"tok20:{tag}:lo", round(float(lo), 2), exp_lo)
+        v.eq(f"tok20:{tag}:hi", round(float(hi), 2), exp_hi)
+
+    # v3 (226 all rows -> 277 clean; 200 LongAlign prompts) & v8 (232 all rows) 13-word LBv2 splits
+    v38 = audit["v3_and_v8_lbv2_13word_overlap"]
+    v3_226 = set(v38["v3_all_rows_matched_ids_226"])
+    v.eq("v3_13w:all_n", len(v3_226), 226)
+    v.eq("v3_13w:lp_n", len(v38["v3_longalign_prompts_matched_ids_200"]), 200)
+    v.eq("v8_13w:all_n", len(v38["v8_all_rows_matched_ids_232"]), 232)
+    cl277 = sorted(all_ids - v3_226)
+    v.eq("v3_13w:cl277_n", len(cl277), 277)
+    for tag, src, a_arm, b_arm, exp_m, exp_lo, exp_hi in [
+        ("tml31_vs_d11", ea4, "vl_lb_3_1_24m", "vl_distilled_1_1_24m", 10.20, 6.68, 13.72),
+        ("mini32_vs_d22", ea4, "mini_lb_3_2_24m", "mini_distilled_2_2_v3", 6.32, 3.43, 9.21),
+        ("mini31_vs_d11", ea1, "mini_lb_3_1_24m", "mini_distilled_1_1_v3", 17.33, 11.19, 23.47),
+    ]:
+        ma_v, mb_v = by_item_bench(src, a_arm), by_item_bench(src, b_arm)
+        diffs = np.array([(ma_v[i] - mb_v[i]) * 100.0 for i in cl277], dtype=float)
+        idx = np.random.default_rng(0).integers(0, len(cl277), size=(5000, len(cl277)))
+        lo, hi = np.percentile(diffs[idx].mean(axis=1), [2.5, 97.5])
+        v.eq(f"v3_cl277:{tag}:mean", round(float(diffs.mean()), 2), exp_m)
+        v.eq(f"v3_cl277:{tag}:lo", round(float(lo), 2), exp_lo)
+        v.eq(f"v3_cl277:{tag}:hi", round(float(hi), 2), exp_hi)
+
+    # 2x2 factorial interaction CI (5 benchmarks, random.Random(0) randrange) + LCB-139 sensitivity
+    bks5 = ("gpqa_diamond_high", "livecodebench_v6_high", "mrcr_8n_256k_512k", "graphwalks_bfs_256k", "longbench_v2_1m")
+    lcb36 = set(audit["lcb_single_int_5_15_digit_sensitivity"]["candidate_ids_36"])
+    v.eq("lcb_int36:n", len(lcb36), 36)
+    m5 = {a: {bk: by_item_bench(ea4, a, bk) for bk in bks5} for a in ("vl_lb_4_2_kvonly_12m", "vl_kvonly_2_2_t4_12m", "vl_lb_4_2_kvonly_nosynth_12m", "vl_kvonly_2_2_nosynth_12m")}
+    for tag, drop_set, fn, exp_m, exp_lo, exp_hi in [
+        ("2x2_full", set(), lambda bk, i: (m5["vl_lb_4_2_kvonly_12m"][bk][i] - m5["vl_kvonly_2_2_t4_12m"][bk][i]) * 100.0, 2.65, 1.14, 4.16),
+        ("2x2_nosynth", set(), lambda bk, i: (m5["vl_lb_4_2_kvonly_nosynth_12m"][bk][i] - m5["vl_kvonly_2_2_nosynth_12m"][bk][i]) * 100.0, 0.70, -0.93, 2.27),
+        ("2x2_inter", set(), lambda bk, i: ((m5["vl_lb_4_2_kvonly_12m"][bk][i] - m5["vl_kvonly_2_2_t4_12m"][bk][i]) - (m5["vl_lb_4_2_kvonly_nosynth_12m"][bk][i] - m5["vl_kvonly_2_2_nosynth_12m"][bk][i])) * 100.0, 1.96, -0.09, 4.03),
+        ("lcb139_full", lcb36, lambda bk, i: (m5["vl_lb_4_2_kvonly_12m"][bk][i] - m5["vl_kvonly_2_2_t4_12m"][bk][i]) * 100.0, 2.25, 0.76, 3.75),
+        ("lcb139_inter", lcb36, lambda bk, i: ((m5["vl_lb_4_2_kvonly_12m"][bk][i] - m5["vl_kvonly_2_2_t4_12m"][bk][i]) - (m5["vl_lb_4_2_kvonly_nosynth_12m"][bk][i] - m5["vl_kvonly_2_2_nosynth_12m"][bk][i])) * 100.0, 1.62, -0.43, 3.79),
+    ]:
+        per_b = [[fn(bk, i) for i in sorted(set(m5["vl_lb_4_2_kvonly_12m"][bk]) - (drop_set if bk == "livecodebench_v6_high" else set()))] for bk in bks5]
+        obs = sum(sum(vs) / len(vs) for vs in per_b) / len(bks5)
+        rng = random.Random(0)
+        draws = sorted(sum(sum(vs[rng.randrange(len(vs))] for _ in range(len(vs))) / len(vs) for vs in per_b) / len(bks5) for _ in range(5000))
+        v.eq(f"fact:{tag}:mean", round(obs, 2), exp_m)
+        v.eq(f"fact:{tag}:lo", round(draws[int(0.025 * 5000)], 2), exp_lo)
+        v.eq(f"fact:{tag}:hi", round(draws[int(0.975 * 5000)], 2), exp_hi)
 
 
 def verify_motivation_figure(tex: str, v: Verifier) -> None:
@@ -1730,6 +1818,7 @@ def verify_acl_and_repo_hygiene(v: Verifier) -> None:
         for tag, excl, exp_n, exp_d, py_lo, py_hi, np_lo, np_hi in [
             ("blind308", p155, 308, 7.47, 4.22, 10.93, 4.11, 10.82),
             ("blind447", g3, 447, 7.23, 4.10, 10.44, 4.10, 10.37),
+            ("blind306", p155 | g3, 306, 7.52, 4.03, 11.00, 4.25, 11.00),
         ]:
             sub = [i for i in b450_ids if i not in excl]
             v.eq(f"swe_{tag}:n", len(sub), exp_n)
@@ -1746,6 +1835,35 @@ def verify_acl_and_repo_hygiene(v: Verifier) -> None:
             v.eq(f"swe_{tag}:np_lo", round(float(lo_np), 2), np_lo)
             v.eq(f"swe_{tag}:np_hi", round(float(hi_np), 2), np_hi)
 
+    # 3b. SWE UNPARSED count, LCB exact integer comparator, v3 source-order launcher & SWE module entrypoint
+    unparsed = []
+    for g in ("baselines", "loopbridge"):
+        with (swe_dir / f"swebench_per_item_{g}.csv").open(encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                if r["status"].lower() == "unparsed":
+                    unparsed.append((r["arm"], r["instance_id"]))
+    v.eq("swe_csv:unparsed_count", len(unparsed), 8)
+    from inkling.scoring import lcb_score
+    v.check_true("lcb_int:abc387a_rejected", lcb_score("```python\nprint(9834497)\n```", [{"input": "2025 1111\n", "output": "9834496\n"}], "")[0] is False,
+                 "lcb_score accepted ABC387 A off-by-1 program")
+    v.check_true("lcb_int:line_break_preserved", lcb_score("```python\nprint('1 2')\n```", [{"input": "", "output": "1\n2\n"}], "")[0] is False,
+                 "lcb_score accepted collapsed line break")
+    v.check_true("lcb_int:decimal_equal", lcb_score("```python\nprint('42.00')\n```", [{"input": "", "output": "42\n"}], "")[0] is True,
+                 "lcb_score rejected Decimal-equal output")
+    flag_sh = (REPO_ROOT / "inkling" / "scripts" / "train_flagship_arms.sh").read_text(encoding="utf-8")
+    for v3_arm in ("vl_lb_4_1_24m", "vl_lb_3_1_24m"):
+        m_blk = re.search(rf"run_train\s+{v3_arm}\b.*?(?=\n\n|\Z)", flag_sh, re.S)
+        v.check_true(f"train_sh:no_bucket:{v3_arm}", m_blk is not None and "--length-bucket" not in m_blk.group(0),
+                     f"{v3_arm} in train_flagship_arms.sh must preserve source order")
+    for b_arm in ("vl_lb_4_2_kvonly_12m", "vl_lb_4_1_v8_hybrid_jsd03"):
+        m_blk = re.search(rf"run_train\s+{b_arm}\b.*?(?=\n\n|\Z)", flag_sh, re.S)
+        v.check_true(f"train_sh:has_bucket:{b_arm}", m_blk is not None and "--length-bucket" in m_blk.group(0),
+                     f"{b_arm} in train_flagship_arms.sh must retain --length-bucket")
+    repro_swe_sh = (REPO_ROOT / "inkling" / "swebench" / "reproduce_commands.sh").read_text(encoding="utf-8")
+    v.eq("swe_sh:module_torchrun", repro_swe_sh.count("-m inkling.swebench.train_chunked_jsd_oom"), 3)
+    v.check_true("swe_sh:gold_gate_guard", "gate_passed" in repro_swe_sh and "n_total" in repro_swe_sh,
+                 "reproduce_commands.sh missing gate_passed/n_total guard on gold_smoke_summary.json")
+
     # 4. Standalone anonymous acl/ review manuscript hygiene & factual alignment
     acl_dir = REPO_ROOT / "acl"
     if acl_dir.exists():
@@ -1759,6 +1877,9 @@ def verify_acl_and_repo_hygiene(v: Verifier) -> None:
             ("acl_blind450_ci", "[4.07,10.37]"),
             ("acl_blind308_ci", "[4.22,10.93]"),
             ("acl_blind447_ci", "[4.10,10.44]"),
+            ("acl_blind306_ci", "[4.03,11.00]"),
+            ("acl_lbv2_211", "211"),
+            ("acl_2x2_inter", "[-0.09,4.03]"),
             ("acl_he_discordant", "66 to 72"),
             ("acl_3long_clean", "64.0 to 65.9"),
             ("acl_lcb_rev", "0fe84c39"),

@@ -69,12 +69,12 @@ run_train() {
     -m inkling.train_inkling \
     --model-path "${MODEL_VL}" \
     --output "${OUT_DIR}/${name}" \
-    --micro 1 --global-batch 32 --length-bucket \
+    --micro 1 --global-batch 32 \
     "$@"
 }
 
 if [[ "$ARM" == "all" || "$ARM" == "4_3_kv" ]]; then
-  run_train vl_lb_4_3_kvonly_12m \
+  run_train vl_lb_4_3_kvonly_12m --length-bucket \
     --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
     --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
     --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
@@ -82,7 +82,7 @@ if [[ "$ARM" == "all" || "$ARM" == "4_3_kv" ]]; then
 fi
 
 if [[ "$ARM" == "all" || "$ARM" == "4_2_kv" ]]; then
-  run_train vl_lb_4_2_kvonly_12m \
+  run_train vl_lb_4_2_kvonly_12m --length-bucket \
     --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
     --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
     --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
@@ -90,13 +90,14 @@ if [[ "$ARM" == "all" || "$ARM" == "4_2_kv" ]]; then
 fi
 
 if [[ "$ARM" == "all" || "$ARM" == "4_2_onpolicy" ]]; then
-  run_train vl_lb_4_2_onpolicy_24m \
+  run_train vl_lb_4_2_onpolicy_24m --length-bucket \
     --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
     --data "${DATA_ONPOLICY}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,24 \
     --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.0 \
     --peak-lr 1.5e-4 --min-lr 1.5e-5
 fi
 
+# Historical v3 arms (4_1 and 3_1) consumed train_inkling_v3 in source order without --length-bucket (541 updates, 24,011,615 tokens).
 if [[ "$ARM" == "all" || "$ARM" == "4_1" ]]; then
   run_train vl_lb_4_1_24m \
     --mode loopbridge --cells 4x1 --teacher-passes 3 --pass-pairing tail \
@@ -106,7 +107,7 @@ if [[ "$ARM" == "all" || "$ARM" == "4_1" ]]; then
 fi
 
 if [[ "$ARM" == "all" || "$ARM" == "5_3_kv" ]]; then
-  run_train vl_lb_5_3_kvonly_12m \
+  run_train vl_lb_5_3_kvonly_12m --length-bucket \
     --mode loopbridge --cells 5x3 --teacher-passes 4 --pass-pairing anchored \
     --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
     --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
@@ -114,7 +115,7 @@ if [[ "$ARM" == "all" || "$ARM" == "5_3_kv" ]]; then
 fi
 
 if [[ "$ARM" == "all" || "$ARM" == "4_3_onpolicy" ]]; then
-  run_train vl_lb_4_3_onpolicy_12m \
+  run_train vl_lb_4_3_onpolicy_12m --length-bucket \
     --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
     --data "${DATA_ONPOLICY}" --planned-tokens 12000000 --stop-tokens 12000000 --save-every-m 6,12 \
     --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.0 \
@@ -122,7 +123,7 @@ if [[ "$ARM" == "all" || "$ARM" == "4_3_onpolicy" ]]; then
 fi
 
 if [[ "$ARM" == "all" || "$ARM" == "univ_nosynth" ]]; then
-  run_train vl_lb_universal_kvonly_nosynth_18m \
+  run_train vl_lb_universal_kvonly_nosynth_18m --length-bucket \
     --mode loopbridge --cells 4x3,4x2,3x2 --teacher-passes 4 --pass-pairing anchored \
     --data "${DATA_NOSYNTH}" --planned-tokens 18000000 --stop-tokens 18000000 --save-every-m 6,12,18 \
     --lora-rank 0 --kv-map-layers global --no-router --no-attnres --no-rel-sink --jsd-beta 0.0 \
@@ -138,7 +139,7 @@ if [[ "$ARM" == "all" || "$ARM" == "3_1" ]]; then
 fi
 
 if [[ "$ARM" == "all" || "$ARM" == "4_1_v8" ]]; then
-  run_train vl_lb_4_1_v8_hybrid_jsd03 \
+  run_train vl_lb_4_1_v8_hybrid_jsd03 --length-bucket \
     --mode loopbridge --cells 4x1 --teacher-passes 4 --pass-pairing tail \
     --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 16,24 \
     --lora-rank 128 --kv-map-layers global --freeze-sink --jsd-beta 0.30 \
@@ -146,15 +147,15 @@ if [[ "$ARM" == "all" || "$ARM" == "4_1_v8" ]]; then
 fi
 
 if [[ "$ARM" == "all" || "$ARM" == "4_2_v7_vonly" ]]; then
-  run_train vl_lb_4_2_v7_vonly_fkl \
+  run_train vl_lb_4_2_v7_vonly_fkl --length-bucket \
     --mode loopbridge --cells 4x2 --teacher-passes 4 --pass-pairing anchored \
     --data "${DATA_ONPOLICY}" --planned-tokens 32000000 --stop-tokens 32000000 --save-every-m 24,32 \
     --lora-rank 128 --kv-map-layers global --freeze-key-maps --freeze-sink --jsd-beta 0.0 \
-    --peak-lr 1.5e-4 --min-lr 1.5e-5
+    --peak-lr 1.5e-4 --min-lr 1e-5
 fi
 
 if [[ "$ARM" == "all" || "$ARM" == "4_3_v8_vonly" ]]; then
-  run_train vl_lb_4_3_v8_vonly_fkl \
+  run_train vl_lb_4_3_v8_vonly_fkl --length-bucket \
     --mode loopbridge --cells 4x3 --teacher-passes 4 --pass-pairing anchored \
     --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,16,24 \
     --lora-rank 128 --kv-map-layers global --freeze-key-maps --freeze-sink --jsd-beta 0.0 \
@@ -165,7 +166,7 @@ fi
 if [[ "$ARM" == "4_1_agent_v10" ]]; then
   DATA_AGENT_V10="${DATA_AGENT_V10:-${DATA_DIR}/mix_agentic_v10_onpolicy.jsonl}"
   INIT_V8="${INIT_V8:-${OUT_DIR}/vl_lb_4_1_v8_hybrid_jsd03/checkpoint-24m.pt}"
-  run_train vl_lb_4_1_agent_v10 \
+  run_train vl_lb_4_1_agent_v10 --length-bucket \
     --mode loopbridge --cells 4x1 --teacher-passes 4 --pass-pairing tail \
     --data "${DATA_AGENT_V10}" --init-ckpt "${INIT_V8}" \
     --planned-tokens 11000000 --stop-tokens 11000000 --save-every-m 6,11 \
@@ -175,12 +176,12 @@ fi
 
 if [[ "$ARM" == "distilled_1_1_35m" ]]; then
   DATA_AGENT_V10="${DATA_AGENT_V10:-${DATA_DIR}/mix_agentic_v10_onpolicy.jsonl}"
-  run_train vl_distilled_1_1_s1_24m \
+  run_train vl_distilled_1_1_s1_24m --length-bucket \
     --mode distilled --cells 1x1 --teacher-passes 4 --gradient-checkpointing \
     --data "${DATA_HYBRID_V8}" --planned-tokens 24000000 --stop-tokens 24000000 --save-every-m 12,24 \
     --lora-rank 128 --freeze-sink --jsd-beta 0.30 \
     --peak-lr 1.5e-4 --min-lr 1.5e-5 --seed 31847
-  run_train vl_distilled_1_1_35m \
+  run_train vl_distilled_1_1_35m --length-bucket \
     --mode distilled --cells 1x1 --teacher-passes 4 --gradient-checkpointing \
     --data "${DATA_AGENT_V10}" --init-ckpt "${OUT_DIR}/vl_distilled_1_1_s1_24m/checkpoint-24m.pt" \
     --planned-tokens 11000000 --stop-tokens 11000000 --save-every-m 6,11 \
