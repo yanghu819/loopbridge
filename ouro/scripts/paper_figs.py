@@ -759,59 +759,73 @@ def fig_equal():
 
 
 def fig_lev():
-    """Figure 13 (Appendix M): Lev decision models accuracy against decision loops n.
-    Plots 4-seed mean ± SD gains (anchored on the same-training continued control) rather than Seed 0 alone."""
+    """Figure 14 (Appendix M): Lev decision models accuracy against decision loops n.
+    Plots 4-seed absolute mean ± SD for both untied LoopBridge m/n and continued Original n/n,
+    plus the 4-seed paired gain ± SD annotation at n = 1."""
     L = PN.get("lev", [])
-    def series(label, which):
-        return {r["depth"]: r[which] for r in L if r["label"] == label}
+    def seed_series(model, which):
+        labels = [f"{model} untied vs same-training control"] + [
+            f"{model} seed {k} untied vs same-training control" for k in (1, 2, 3)
+        ]
+        by_d = {}
+        for lb in labels:
+            for r in L:
+                if r.get("label") == lb and "depth" in r and which in r:
+                    by_d.setdefault(int(r["depth"]), []).append(float(r[which]))
+        return {
+            d: (float(np.mean(vs)), float(np.std(vs, ddof=1)) if len(vs) > 1 else 0.0)
+            for d, vs in by_d.items()
+        }
     def seed_stats(model):
-        return {r["depth"]: r for r in L if r["label"] == f"{model} seeds"}
-    models = [m for m in ("Lev-1.4B", "Lev-2.6B", "Lev-3B") if series(f"{m} untied vs same-training control", "a")]
+        return {r["depth"]: r for r in L if r.get("label") == f"{model} seeds"}
+    models = [m for m in ("Lev-1.4B", "Lev-2.6B", "Lev-3B") if seed_series(m, "a")]
     from matplotlib.ticker import MaxNLocator
     fig, axes = plt.subplots(1, len(models), figsize=(6.55, 2.02), squeeze=False)
     for ax, m in zip(axes[0], models):
         top = 2 if m == "Lev-3B" else 4
-        nat = series(f"{m} untied vs same-training control", "b")
+        nat_stats = seed_series(m, "b")
+        unt_stats = seed_series(m, "a")
         sstats = seed_stats(m)
-        ns = sorted(nat)
-        # Reconstruct 4-seed mean untied score relative to continued control + ±SD error bars
-        ours_pts = []
-        ours_sds = []
-        for n in ns:
-            if n < top and n in sstats:
-                ours_pts.append((n, nat[n] + float(sstats[n]["mean"]), ""))
-                ours_sds.append(float(sstats[n]["sd"]))
-        frontier(ax, [(n, nat[n], "") for n in ns], ours_pts, m, lines=(len(ours_pts) > 1), nat_lines=True)
+        ns = sorted(nat_stats)
+        nat_pts = [(n, nat_stats[n][0], "") for n in ns]
+        nat_sds = [nat_stats[n][1] for n in ns]
+        ours_pts = [(n, unt_stats[n][0], "") for n in ns if n < top and n in unt_stats]
+        ours_sds = [unt_stats[n][1] for n in ns if n < top and n in unt_stats]
+        frontier(ax, nat_pts, ours_pts, m, lines=(len(ours_pts) > 1), nat_lines=True)
+        if nat_pts:
+            ax.errorbar([p[0] for p in nat_pts], [p[1] for p in nat_pts], yerr=nat_sds,
+                        fmt="none", ecolor=NAT_LIGHT, elinewidth=0.8, capsize=1.8, zorder=3)
         if ours_pts:
             ax.errorbar([p[0] for p in ours_pts], [p[1] for p in ours_pts], yerr=ours_sds,
                         fmt="none", ecolor=OURS_DARK, elinewidth=0.95, capsize=2.2, zorder=5)
-        if top in nat:
-            ax.axhline(nat[top], color=NAT_LIGHT, ls=":", lw=0.9, zorder=1)
-        if 1 in sstats and 1 in nat:
+        if top in nat_stats:
+            ax.axhline(nat_stats[top][0], color=NAT_LIGHT, ls=":", lw=0.9, zorder=1)
+        if 1 in sstats and 1 in nat_stats and 1 in unt_stats:
             g1 = float(sstats[1]["mean"])
             sd1 = float(sstats[1]["sd"])
-            y0, y1 = nat[1], nat[1] + g1
-            if (y1 - sd1) - y0 >= 2.2:
-                ax.annotate("", xy=(1, y1 - sd1 - 0.45), xytext=(1, y0 + 0.55),
+            y0, y1 = nat_stats[1][0], unt_stats[1][0]
+            u_sd1 = unt_stats[1][1]
+            if (y1 - u_sd1) - y0 >= 2.0:
+                ax.annotate("", xy=(1, y1 - u_sd1 - 0.35), xytext=(1, y0 + 0.55),
                             arrowprops=dict(arrowstyle="-|>", color=OURS, lw=1.0, mutation_scale=7.5), zorder=4)
             ax.annotate(
-                f"+{g1:.1f}±{sd1:.1f}", (1.0, y1 + sd1),
-                xytext=(3, 12.0) if top == 4 else (0, 5.5), textcoords="offset points",
-                fontsize=6.5, color=OURS_DARK, fontweight="bold",
+                f"Δ +{g1:.1f}±{sd1:.1f}", (1.0, y1 + u_sd1),
+                xytext=(4, 10.5) if top == 4 else (4, 4.5), textcoords="offset points",
+                fontsize=6.4, color=OURS_DARK, fontweight="bold",
                 ha="center", va="bottom",
                 bbox=fs.HALO_TIGHT, zorder=5,
             )
         if m == "Lev-2.6B":
             ax.set_yticks([48, 54, 60, 66]); ax.set_ylim(45.5, 70.5)
         elif m == "Lev-3B":
-            ax.set_yticks([52, 56, 60, 64]); ax.set_ylim(50.5, 66.5)
+            ax.set_yticks([52, 56, 60, 64]); ax.set_ylim(50.5, 67.2)
         else:
             ax.yaxis.set_major_locator(MaxNLocator(nbins=4, integer=True))
             lo, hi = ax.get_ylim()
             ax.set_ylim(lo, hi + 2.5)
         ax.set_xticks(ns); ax.set_xlim(ns[0] - (0.45 if top == 4 else 0.35), ns[-1] + 0.45)
     axes[0][0].set_ylabel("Accuracy (%)", fontsize=8.0)
-    fig.supxlabel("Decision loops n (4-seed mean ± SD untied m > n vs. continued n/n)", fontsize=7.6, y=0.01)
+    fig.supxlabel("Decision loops n (4-seed absolute mean ± SD; Δ shows 4-seed paired gain)", fontsize=7.6, y=0.01)
     h_lev = [
         plt.Line2D([], [], color=OURS, marker="s", ms=4.2, lw=1.4),
         plt.Line2D([], [], color=NAT_LIGHT, marker="o", ms=4.0, lw=1.4),
@@ -819,9 +833,9 @@ def fig_lev():
     ]
     fig.legend(
         h_lev,
-        ["LoopBridge m/n (4-seed mean ± SD)", "Original n/n, continued (baseline)", "Full-depth ceiling"],
-        loc="upper center", ncol=3, fontsize=7.4, bbox_to_anchor=(0.5, 1.07),
-        handlelength=1.5, columnspacing=1.1, frameon=False,
+        ["LoopBridge m/n (4-seed mean ± SD)", "Original n/n, continued (4-seed mean ± SD)", "Full-depth ceiling"],
+        loc="upper center", ncol=3, fontsize=7.2, bbox_to_anchor=(0.5, 1.07),
+        handlelength=1.5, columnspacing=1.0, frameon=False,
     )
     fig.subplots_adjust(wspace=0.28, bottom=0.23, top=0.80)
     save(fig, "fig_lev")

@@ -8,7 +8,7 @@
 > Evaluated on Ouro-2.6B, Ouro-1.4B, Thinking models, Lev decision models, and 26.4B sparse-MoE looped models
 > (TML-d24-varloop-research and Inkling-2-Mini) in vLLM. Ouro, Lev, 26.4B single-turn/agentic, and SWE-bench Verified
 > (4,500 per-item rows in inkling/results/swebench/) numbers are recomputed directly from released per-item records by
-> ouro/scripts/paper_numbers.py, inkling/verify_paper_numbers.py (2,632 assertions), and inkling/swebench/verify_swebench_metrics.py.
+> ouro/scripts/paper_numbers.py, inkling/verify_paper_numbers.py (2,656 assertions), and inkling/swebench/verify_swebench_metrics.py.
 
 Main findings (95% paired bootstrap intervals in the paper):
 - At batch 1 on Ouro-2.6B, prefill is 0.3-2.6% of the wall time of a chain-of-thought request (0.1-0.3% on Thinking models).
@@ -32,7 +32,7 @@ Main findings (95% paired bootstrap intervals in the paper):
   (gains across 13/13 m>n pairs overall, driven by in-distribution tiers; tier=far OOD 4-seed mean transfer is near zero or negative, -1.7 to -0.1 pp, Appendix M).
 - Autonomous Software Engineering on SWE-bench Verified (per-item CSV-verified across 4,500 rows in inkling/results/swebench/
   + dev50_ids.json + holm16_mcnemar.csv + verbatim grader_offset_and_errors.md, cross-checked against eval_swebench_verified.json;
-  Full 500 + disjoint Blind-450, TML-d24-varloop-research, custom minimal bash-only harness inkling/swebench/eval_swebench_minimal.py,
+  Full 500 + Non-Dev-450 [450 issues outside Dev-50, archived as Blind-450; an earlier 60-step Full-500 pilot informed the 250-step limit], TML-d24-varloop-research, custom minimal bash-only harness inkling/swebench/eval_swebench_minimal.py,
   max_steps=250, 262K ctx, Stage-2 prefixes from MIT-licensed zgcagi/ZGCM-1.5-Data [arXiv:2612.09708], Policy I-exact append-only
   integer token IDs with PIECEWISE/twin-G_full CUDA-graph prefill guards sustaining 98.23-98.86% APC, offline swebench==4.1.0 grading components):
   * Token-Inflation Tax: symmetric Orig 1/1 decodes 2.53x faster/tok than 4/4 (280.6 vs 110.9 tok/s) yet spends
@@ -48,7 +48,7 @@ Main findings (95% paired bootstrap intervals in the paper):
     (4-pass prefill + Global-3 KV folding + decode LoRA vs 1-pass prefill + pre-loop/decode LoRA; 3 evaluation seeds of one Stage-2 checkpoint vs Seed-42 baselines), LB 4/1 beats Distilled 1/1 by
     +8.27* pp across 3 seeds (+8.60* Full-500 / +7.56* Blind-450 at matched Seed 42; +7.47 pp on post-hoc Blind-308 excluding 142 earlier prototype issues; all p <= 1.09e-5; Holm-Bonferroni max p_adj = 4.65e-3 < 0.01) and 1.47x speed, reaching
     52.78 +- 5.09% (+17.78 pp, statistically matching Orig 2/2 and 3/3 within sampling variance) at >=128K; even
-    Stage-1 LB 4/1 (24M general/reasoning/coding [~26% coding, ~4.6% APIGen, ~2.5% SWE-smith]; zero SWE-bench data) beats 35M-token Distilled 1/1 by +6.20* pp (p=6.39e-4). On the descriptive Common-239 subset (239 issues solved by
+    Stage-1 LB 4/1 (24.02M general/reasoning/coding JSD tokens [31.5% OpenCodeReasoning, 31.7% templates, ~4.6% APIGen, ~2.5% SWE-smith]; zero SWE-bench data) beats 35M-token Distilled 1/1 by +6.20* pp (p=6.39e-4). On the descriptive Common-239 subset (239 issues solved by
     all 7 seed-42 arms, 47.8% of Full 500), LB 4/1 cuts output from 37.4K (Orig 1/1) / 28.7K (Distilled 1/1) to 20.5K tokens (70.2s),
     matching Orig 4/4 (19.6K) at 2.56x throughput.
 - Scales 10x to 26.4B sparse-MoE looped models in vLLM (TML-d24-varloop-research & Inkling-2-Mini) on five official
@@ -79,7 +79,7 @@ Main findings (95% paired bootstrap intervals in the paper):
     (+6.06*, 59.2% full-corpus dark-memory CV vs 1.4% tied 2/2; note on the 0%-synth split, untied 4/2 drops to 18.6%,
     below matched 0%-synth tied 2/2 at 28.7%, Appendix N). LB 4/3 KV-Only reaches 74.1% (99.0% of Orig 4/4's 74.9% at 1.27-1.29x decode; 0%S 4/3
     73.5%); both beat Orig 4/4 end-to-end across all lengths up to 262K with 9/9 step-0 & 96.8-97.9% 31-step PyTorch-vLLM
-    parity, 1.25-3.58x moderate & saturated async Poisson ITL speedup, and 0 preemptions under tested load.
+    parity, 1.25-1.97x median moderate & saturated async Poisson ITL speedup for 4/3 & 4/2 (3.58x for LB 3/1 at saturated 64K), and 0 preemptions under tested load.
   * Fixed-depth Inkling-2-Mini 3/2 & un-gated n=1 VarLoop 3/1 (locked 24M, full 5x avg@4): all unadapted n=2 variants
     collapse (Mini TF 3/2 Anchored: 2.2%, 93.2% trunc; Mini Orig 2/2 & TF 3/2 Tail: 5.6% GPQA; Mini Procrustes 3/2: 11.1%
     GPQA, 81.8% trunc; VarLoop TF 3/1: 40.8%), while KV bridge + merged decoder LoRA rescues accuracy and beats
@@ -149,7 +149,7 @@ and zero-parameter TF 4/3 Anchored hits 88.7% MRCR / 78.4% avg); static CUDA-Gra
 - THIRD_PARTY_NOTICES.md: third-party attributions and upstream licenses
 - paper/loopbridge.pdf: the compiled arXiv paper (62 pages, 20 figures, 32 tables; SWE-bench Verified in Fig. 3a & Sec. 5.2 + App. P); acl/main.pdf: standalone 8-page ACL review manuscript
 - ouro/results/items/: Ouro per-item scores; ouro/results/paper_numbers.json: recomputed Ouro statistics
-- inkling/verify_paper_numbers.py: single-command automated verifier (2,632 checks incl. 4,500 SWE per-item CSV rows, Blind-308/447/306 sensitivity, acl/ review checks & 20-token-ID / 13-word overlap audit + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
+- inkling/verify_paper_numbers.py: single-command automated verifier (2,656 checks incl. 4,500 SWE per-item CSV rows, Non-Dev-308/447/306 sensitivity, acl/ review checks & 20-token-ID / 13-word overlap audit + full Ouro verification, 0 discrepancies across all SWE-bench, 26.4B MoE, and Ouro tables, captions, dark-memory CV, citations, and SHA256s)
 - inkling/swebench/: custom minimal bash-only runner (eval_swebench_minimal.py), ZGCM-1.5-Data prefix & 4-pass teacher continuation builders (build_agentic_data.py, generate_onpolicy_suffixes.py), chunked-JSD trainer (train_chunked_jsd_oom.py), Dual-Graph wrapper (vllm_loopbridge_dualgraph.py), standalone SWE verifier (verify_swebench_metrics.py), reproduce_commands.sh, and cluster_export_remaining.sh
 - inkling/audit_dark_memory_and_geometry.py: reproducible 2-fold split-half dark-memory CV (N=71/50), KV-map SVD geometry, and decontamination audit
 - inkling/results/: swebench/ (4,500 per-item rows across 9 Full-500 runs, dev50_ids.json, holm16_mcnemar.csv, verbatim grader_offset_and_errors.md), eval_swebench_verified.json (Full 500, Blind-450, 3-seed, ref-4/4 binary 128K=131,072 buckets, Common-239, Dev-50 ablations, grader audit), eval_official_align_topp1.json (all 6/6 native official models = 18/18 cells + LoopBridge), eval_mrcr_capacity_decay.json, eval_hardware_pareto.json, eval_gpqa_tts_pareto.json, eval_browsecomp_agent_tts.json, eval_browsecomp_plus_v2_avg2.json (16,600 core eps), eval_browsecomp_plus_s100_extended.json, eval_browsecomp_plus_v2.json, eval_tau2_bench_qwen235b_avg4.json (12 arms = 13,344 eps), eval_systems_hero.json (isolated 8-GPU single-GPU-per-arm live vLLM systems & VRAM hero matrix), provenance.json (all 24 live checkpoint & 9 dataset SHA256s + 32 training run entries + 7 data manifests), plus Appendix control JSONs

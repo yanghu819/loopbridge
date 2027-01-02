@@ -5,7 +5,7 @@ We use two types of comparisons. First we change only the loop counts within a s
 
 \subsection{Varying depth with fixed weights}
 
-We train one adapter on 48M answer tokens for the dense Ouro-2.6B model~\citep{ouro}, drawing prefill and decode depths independently from one to four during training. The same 63.3M trainable parameters serve all 16 combinations at evaluation. They include per-pass KV maps and rank-16 attention updates shared across decode passes. We score each combination on eleven tasks covering knowledge, reasoning, code generation and long-context retrieval. Each task has equal weight regardless of its size (Appendix~\ref{app:training}).
+We train one adapter on 48M answer tokens for the dense Ouro-2.6B model~\citep{ouro}, drawing prefill and decode depths independently from one to four during training. The same 63.3M trainable parameters serve all 16 combinations at evaluation. They include per-pass KV maps and rank-16 attention updates shared across decode passes. We score each combination on an eleven-task macro-average covering knowledge, reasoning, code generation (EvalPlus extra tests only; Appendix~\ref{app:training}) and long-context retrieval, weighting tasks equally regardless of size.
 
 \begin{table}[t]
 \centering
@@ -24,39 +24,38 @@ Prefill $m$ & 1 & 2 & 3 & 4 \\
 Native $n/n$ & 44.2 & 63.7 & 70.8 & 71.9 \\
 \bottomrule
 \end{tabular*}
-\caption{Eleven-task mean score (\%) on Ouro-2.6B. Each column holds decoding depth fixed. The upper four rows use the same LoopBridge weights. The last row uses the unmodified backbone.}
+\caption{Eleven-task macro-average score (\%) on Ouro-2.6B (training seed~1; HumanEval+ and MBPP+ use EvalPlus extra tests only). The upper four rows share one LoopBridge adapter; the last row uses the unmodified backbone.}
 \label{tab:depth}
 \end{table}
 
-Starting at $2/2$, two extra prefill passes raise the mean from 65.1 to 69.1, while two extra decode passes raise it to 66.3 (Table~\ref{tab:depth}).
-These changes have different costs. The latter adds two passes for \emph{each} generated token.
-At $n=1$, moving from one to four prefill passes gains 11.2 points, with 8.3 of those points coming from the second pass alone.
+The preferred allocation depends on the starting depth (Table~\ref{tab:depth}).
+From $1/1$, an extra decode pass improves the macro score more than an extra prefill pass ($+10.19$ vs.\ $+8.31$ points before rounding; $+12.67$ vs.\ $+10.62$ for two added passes, and $+13.39$ vs.\ $+11.23$ for three).
+From $2/2$, the ordering reverses ($+0.95$ vs.\ $+3.86$ for one added pass, and $+1.21$ vs.\ $+4.03$ for two; from $3/3$, $+0.61$ prefill vs.\ $-0.19$ decode).
+Excluding the two code tasks leaves the same ordering on the nine non-code benchmarks ($2/2$, $4/2$ and $2/4$ average 65.28, 69.51 and 66.56, a $+2.95$-point lead for $4/2$ over $2/4$, 95\% CI $[2.05,3.83]$).
+Across all eleven tasks, the fourth prefill pass adds little on average ($4/2$ minus $3/2$ is $+0.17$ points, $[-0.60,0.94]$).
+These comparisons add equal numbers of passes, which have different runtime costs because each extra decode pass runs on every generated token.
 
-The mean hides different responses to depth.
-At $n=2$, the fourth prefill pass raises MATH-500 from 58.2 to 66.4 but lowers GSM8K from 68.7 to 66.3 and RULER-16K from 76.1 to 73.5.
-At $n=3$, even $4/3$ only matches native $3/3$ on average.
-The largest gains occur at low decode depths, where the native model has lost the most accuracy.
-Even then, task overlap matters.
-On HumanEval+, the shared adapter's $4/2$ gain over $2/2$ is 6.4 points on prompts with a detected 13-token match in the training mixture and zero on the remaining 70 prompts (Appendix~\ref{app:data}).
+Individual tasks respond differently.
+At $n=2$, the fourth prefill pass raises zero-shot MATH-500 from 58.2 to 66.4 (whereas four-shot MATH-500 falls from 63.8 at $1/2$ to 45.8 at $4/2$; Appendix~\ref{app:training}) and lowers GSM8K from 68.7 to 66.3 and RULER-16K from 76.1 to 73.5.
+At $n=3$, $4/3$ only matches native $3/3$ on average.
+On HumanEval+, the shared adapter's $4/2$ gain over $2/2$ is 6.4 points on prompts with a detected 13-token training match and zero on the remaining 70 prompts (Appendix~\ref{app:data}).
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_batched.pdf}
-\caption{Ouro-2.6B on 800 requests across four tasks. ``Original'' denotes Native $n/n$; blue markers show rank-16/80 distilled baselines. The gray line interpolates between serving requests at native $1/1$ and $2/2$. The arrows measure the gain in percentage points over this mixture at the same mean time. For continuous batching, time is total elapsed time divided by requests served.}
+\caption{Ouro-2.6B on 800 requests across four tasks. ``Original'' denotes Native $n/n$; blue markers show symmetric rank-16/80 distilled $n/n$ students. The gray line is an analytical request mixture of native $1/1$ and $2/2$; arrows show the gain over that mixture at matched mean time. For continuous batching, time is elapsed batch time divided by requests served (not single-user latency).}
 \label{fig:batch}
 \end{figure*}
 
 \subsection{Accuracy at a fixed time budget}
 
-To measure the cost of the extra prefill passes, we serve 200 requests each from GSM8K, MATH-500, BBH and MMLU-Pro on one GPU. We use greedy generation and compare configurations on the same prompts. At batch size one, native $4/4$ and $2/2$ take 40.01 and 20.36 seconds per request, respectively. Decoding accounts for 19.52 seconds of this difference, including changes in output length.
+To measure the cost of the extra prefill passes, we serve 200 requests each from GSM8K, MATH-500, BBH and MMLU-Pro on one GPU with greedy decoding. At batch size one, native $4/4$ and $2/2$ take 40.01 and 20.36 seconds per request; decoding accounts for 19.52 seconds of the difference, including output-length changes.
 We also time continuous batching at 8 and 32 active requests (Appendix~\ref{app:timing}).
 
-A simple alternative to splitting phases is to give some requests two passes throughout and others only one.
-We choose the proportion of $2/2$ requests so that the mixture has the same mean time as LoopBridge $4/1$. This comparison assumes assignment independent of task difficulty.
-LoopBridge improves accuracy over the mixture by 10.5, 9.8 and 12.4 points at batches 1, 8 and 32 (Figure~\ref{fig:batch}).
-At batch 32, however, it still takes 0.691 seconds per request versus 0.586 for native $1/1$.
-Its answers are longer (354 vs.\ 300 tokens), and prefill occupies 27\% of elapsed time versus 15\%.
-At the same decode depth, both the extra prefill and the longer answers cost time.
+An analytical baseline mixes independent $2/2$ and $1/1$ requests to match the mean time of shared LoopBridge $4/1$ (not a single deployed model).
+At batch size one, shared $4/1$ (45.0\%, 12.82~s) exceeds the native $1/1$--$2/2$ mixture by 10.54 points and the rank-16 distilled $1/1$--$2/2$ mixture by 7.84 points (and leads the native mixture by 9.8 and 12.4 points at batches 8 and 32; Figure~\ref{fig:batch}).
+Under the identical four batch-1 timing passes, a rank-16 LoRA-only adapter specialized to fixed $m=4$ reaches 46.4\% in 12.03~s.
+At batch 32, shared $4/1$ takes 0.691 seconds per request versus 0.586 for native $1/1$: its answers are longer (354 vs.\ 300 tokens) and prefill takes 27\% of elapsed time versus 15\%.
 
 \subsection{Separating the map from adaptation}
 \label{sec:ablation}
@@ -64,17 +63,18 @@ At the same decode depth, both the extra prefill and the longer answers cost tim
 \begin{table}[t]
 \centering
 \small
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{2.5pt}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrr@{}}
 \toprule
-\textbf{Ouro-2.6B} ($4/1$) & Mean & RULER \\
+\textbf{Ouro-2.6B} ($4/1$, seed~1) & Mean & RULER \\
 \midrule
 Direct reuse & 28.7 & 8.0 \\
-LoRA only, fixed $m=4$ & \textbf{58.6} & 58.3 \\
-LoRA only, varying $m$ & 56.6 & 49.8 \\
-LoRA + map, varying $m$ & 58.2 & \textbf{64.7} \\
+LoRA only, rank 16, fixed $m=4$ & \textbf{58.6} & 58.3 \\
+LoRA only, rank 16, varying $m$ & 56.6 & 49.8 \\
+LoRA only, rank 80, varying $m$ & 57.7 & 55.8 \\
+LoRA (rank 16) + map, varying $m$ & 58.2 & \textbf{64.7} \\
 \midrule
-\textbf{Inkling-2} ($4/2$) & Mean & MRCR \\
+\textbf{Inkling-2} ($4/2$, $r=0$) & Mean & MRCR \\
 \midrule
 Native $2/2$ & 66.9 & 72.6 \\
 Learned map, $2/2$ & 67.0 & 76.7 \\
@@ -83,38 +83,34 @@ Direct reuse, tail & 68.9 & 78.9 \\
 Learned map, anchored & \textbf{69.6} & \textbf{82.2} \\
 \bottomrule
 \end{tabular*}
-\caption{Effect of cache mapping. The upper block uses tail pairing and reports the eleven-task mean and RULER-16K. The lower block freezes the decoder and reports the five-task mean and MRCR at 512K. All scores are on a 0--100 scale.}
+\caption{Effect of cache mapping. Upper block: Ouro-2.6B at $4/1$ with tail pairing (training seed~1, 48M tokens; eleven-task macro-average with extra-tests-only code scoring, and RULER-16K). Lower block: frozen-decoder Inkling-2 at $4/2$ ($p=0.95$; five-task mean and 256K--512K MRCR).}
 \label{tab:map}
 \end{table}
 
 \paragraph{Adapted decoder.}
-Ouro's backbone was trained to run four passes in its final training phase.
-At $4/1$, training just the rank-16 LoRA weights with the tail cache already recovers much of the loss from direct reuse (Table~\ref{tab:map}).
-When prefill depth varies during training, adding the learned map raises the mean by 1.6 points and RULER-16K by 14.9.
-A LoRA-only adapter specialized to $m=4$ slightly exceeds the shared adapter on the overall mean.
-The clearest advantage of the map in this comparison is in long-context retrieval.
+Ouro's backbone ran four passes in its final pretraining phase, and rank-16 LoRA with tail reuse already recovers most of the direct-reuse drop at $4/1$ (Table~\ref{tab:map}).
+Because adding KV maps expands trainable parameters from 12.6M (rank-16 LoRA) to 63.3M, we compare against a parameter-matched rank-80 LoRA-only adapter trained across varying $m,n\in\{1,\dots,4\}$ (62.9M parameters; distinct from the symmetric $n/n$ distilled students in Figure~\ref{fig:batch}).
+With comparable trainable parameter counts, the three-seed $4/1$ eleven-task means are 58.31 with learned maps and 58.23 with rank-80 LoRA alone ($+0.09$ unrounded; per-seed differences $+0.55$, $+0.11$, $-0.40$; 57.76 vs.\ 58.29 excluding RULER-16K).
+On RULER-16K at $4/1$, the three-seed scores are 63.89 and 57.63 ($+6.26$ points; $+8.9$ on seed~1, 95\% CI $[6.1,11.7]$).
+At $4/2$, the corresponding retrieval scores are 72.80 and 73.40 (eleven-task means 68.64 and 68.87), and a rank-16 LoRA specialized to fixed $m=4$ averages 58.33 at $4/1$ (58.10 on RULER-16K) and 69.01 at $4/2$ (74.26 on RULER-16K).
+On Ouro, learned maps thus specifically benefit variable-depth retrieval at $n=1$.
 
 \paragraph{Frozen decoder.}
-On the variable-depth 26.4B sparse model \texttt{TML-d24-varloop}~\citep{inkling2}, we can hold decoder weights fixed and train only the 4.46M mapping parameters.
-For this experiment we use nucleus sampling with $p=0.95$ and average GPQA Diamond, LiveCodeBench, LongBench v2, GraphWalks and MRCR (Appendix~\ref{app:inkling}).
+On variable-depth \texttt{TML-d24-varloop}~\citep{inkling2}, we freeze the decoder and train 4.46M mapping parameters ($p=0.95$ across GPQA Diamond, LiveCodeBench, LongBench v2, GraphWalks and the 256K--512K MRCR split; Appendix~\ref{app:inkling}).
 Because these runs preceded the short-prefill graph binding (Section~\ref{sec:method}), unbatched prompts of at most 512 tokens on GPQA and LiveCodeBench ran $n$ passes, whereas the three $\ge$11K-token tasks used 16K-chunked $m$-pass prefill.
-At fixed anchored pairing, learning the map raises the five-task mean by 1.19 points before rounding (and the three-long-task mean from 64.0 to 65.9, vs.\ 61.6 for native $2/2$ and 62.5 for a learned $2/2$ map).
-Direct tail reuse is already competitive (65.3 on the three long tasks). The mapped model's five-task advantage over it is 0.77 points (95\% interval $[-0.77,2.38]$).
+Holding $4/2$ depth and anchored pairing fixed, learning the map changes the five-task mean by $+1.19$ points ($[-0.15,2.53]$) and raises the three-long-task mean by $+1.98$ points ($[0.13,3.78]$, from 64.0 to 65.9; $+1.42$, $[-0.09,2.92]$ across the four non-LiveCodeBench tasks).
+Against direct tail reuse at $4/2$, the differences are $+0.77$ points on five tasks ($[-0.77,2.38]$) and $+0.63$ on the three long tasks ($[-1.62,2.90]$).
 
-The training mixture also matters.
-Custom retrieval and graph prompts account for 41\% of supervised tokens in this experiment.
-Comparing learned $4/2$ and $2/2$ maps trained with these prompts gives a 2.65-point gain.
-Removing the prompts from both training runs at the same token budget reduces the estimate to 0.70 points (interaction $+1.96$, $[-0.09,4.03]$).
-Appendix~\ref{app:data} reports the overlap analysis.
+Comparing the trained $4/2$ map (4.46M active parameters) with a trained $2/2$ map (2.36M active parameters) instead compares depth configurations---changing prefill depth, accessible pass states and active map capacity together---and gives $+2.65$ points on five tasks ($[1.14,4.16]$) and $+3.43$ on the three long tasks ($[1.28,5.60]$).
+Excluding LiveCodeBench, whose archived comparator applied numeric tolerances to integer outputs (Appendix~\ref{app:inkling}), the trained $4/2$ and $2/2$ maps differ by 2.64 points on the remaining four tasks (95\% CI $[0.92,4.35]$).
+Custom retrieval and graph prompts supply 41\% of supervised tokens here; removing them from both runs at the same 12M budget shifts the five-task point estimate from $+2.65$ to $+0.70$ (interaction $+1.96$, $[-0.09,4.03]$; Appendix~\ref{app:data}).
 
 \subsection{Single-turn generation at long context}
 \label{sec:single}
 
 Do the gains extend to longer generations without tools?
-We use three tasks from the variable-depth model's evaluation protocol with unrestricted sampling ($p=1$) and average four attempts per item.
-GPQA Diamond measures reasoning accuracy, GraphWalks measures F1 for sets of reachable nodes in 256K contexts, and MRCR measures retrieval by string similarity in contexts of up to 512K tokens.
-This protocol uses larger generation limits than the five-task comparison above and likewise preceded the short-prefill graph fix on GPQA (Appendix~\ref{app:inkling}).
-Table~\ref{tab:single} reports each metric separately.
+We evaluate three tasks with unrestricted sampling ($p=1$, four attempts per item): GPQA Diamond, GraphWalks in 256K contexts, and the 256K--512K MRCR split (reaching up to 586,074 model tokens).
+This protocol uses larger generation caps than the five-task evaluation and likewise preceded the short-prefill graph fix on GPQA (Appendix~\ref{app:inkling}).
 
 \begin{table}[t]
 \centering
@@ -136,14 +132,11 @@ Native $1/1$ & 69.6 & 20.2 & 21.5 & 37.1 \\
 $4/1$ + LoRA & 72.7 & 50.0 & 36.8 & 53.2 \\
 \bottomrule
 \end{tabular*}
-\caption{Single-turn scores on variable-depth Inkling-2. All asymmetric rows use learned maps. The LoRA variants train on 24M tokens and the KV-only variants on 12M. Graph denotes GraphWalks.}
+\caption{Single-turn scores on variable-depth Inkling-2 ($p=1$). KV-only variants train on 12M forward-KL tokens; $4/2$ + LoRA trains on 24M forward-KL on-policy tokens (anchored), whereas $4/1$ + LoRA uses the 24M generalized-JSD hybrid Stage~1 checkpoint (tail; Section~\ref{sec:agent}).}
 \label{tab:single}
 \end{table}
 
-At one decode pass, the largest gain over the native model is on GraphWalks, where the score rises from 20.2 to 50.0.
-The same configuration remains far below native $2/2$ on MRCR.
-Truncated responses depress our native $1/1$ mean by 1.9 points relative to the published model card~\citep{inkling2}, so we limit comparisons to our own runs.
-At two decode passes, $4/2$ with decoder adaptation improves the three-task mean by 5.3 points over $2/2$.
-Its gain over the KV-only model combines a larger training budget with a change in trainable parameters.
-At three passes, the mapped model falls below native $3/3$ on retrieval and in the mean.
-The small gap between native $3/3$ and $4/4$ leaves less to recover, while the cache must still work far beyond the context lengths used for adapter training.
+At $n=1$, $4/1$ + LoRA raises GraphWalks from 20.2 to 50.0 while remaining below native $2/2$ on MRCR (Table~\ref{tab:single}).
+Native $1/1$ reaches the generation cap on 60/400 GraphWalks and 30/400 MRCR attempts (0/792 on GPQA), and its three-task mean sits 1.9 points below the published model card~\citep{inkling2}; lacking matched counterfactual runs, we state both facts separately and restrict comparisons to our own runs.
+At $n=2$, $4/2$ + LoRA exceeds native $2/2$ by 5.3 points (combining rank-128 decoder updates with a larger 24M budget relative to $4/2$ KV-only, and differing in data and loss from $4/1$ + LoRA).
+At $n=3$, $4/3$ KV-only trails native $3/3$ on MRCR and overall, where little gap separates $3/3$ from $4/4$ and evaluation lengths far exceed adapter training lengths.

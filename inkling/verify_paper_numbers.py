@@ -1143,8 +1143,10 @@ def verify_mini_sse_parity_and_mt_logs(tex: str, v: Verifier) -> None:
 def verify_table5_mechanism(tex: str, v: Verifier) -> None:
     """Verify every numeric cell in Main-Body Table 5 (tab:mechanism_ablation, 6 cols) against live JSONs."""
     t5_rows = [r for r in _parse_rows(_extract_table_block(tex, "tab:mechanism_ablation")) if not r[0].startswith("Variant")]
-    ouro_nums = _load_json(REPO_ROOT / "ouro" / "results" / "paper_numbers.json")["main_table"]
+    ouro_full = _load_json(REPO_ROOT / "ouro" / "results" / "paper_numbers.json")
+    ouro_nums = ouro_full["main_table"]
     ruler_row = next(r for r in ouro_nums if r["bench"] == "RULER-16K")
+    r80_a41 = ouro_full["lora80"]["a41"]
     ea4 = _load_json(RES_DIR / "eval_official_exact_avg4.json")
     ex1 = _load_json(RES_DIR / "eval_official_exact.json")
 
@@ -1154,12 +1156,13 @@ def verify_table5_mechanism(tex: str, v: Verifier) -> None:
     def avg_b(src: dict, arm: str, keys: list[str]) -> float:
         return sum(pct(src[arm][k]["score"]) for k in keys) / len(keys)
 
-    # Row order matches the 3 panels in tab:mechanism_ablation: Ouro (6), Mini (3), VarLoop (5) = 14 rows
+    # Row order matches the 3 panels in tab:mechanism_ablation: Ouro (7 incl. param-matched r80), Mini (3), VarLoop (5) = 15 rows
     ouro_cols = [
         "native 1/1",
         "distilled r80 1/1",
         "training-free 4/1",
         "aligned LoRA-only 4/1",
+        "__lora80_a41__",
         "fixed-4 LoRA 4/1",
         "aligned adapter 4/1",
     ]
@@ -1175,8 +1178,12 @@ def verify_table5_mechanism(tex: str, v: Verifier) -> None:
     ]
     v.eq("tab5_row_count", len(t5_rows), len(ouro_cols) + len(ink_specs))
     for row, col in zip(t5_rows[:len(ouro_cols)], ouro_cols):
-        exp_avg = sum(r[col] for r in ouro_nums) / len(ouro_nums)
-        exp_rlr = ruler_row[col]
+        if col == "__lora80_a41__":
+            exp_avg = r80_a41["avg"]["LoRA r80, maps frozen"]
+            exp_rlr = r80_a41["ruler"]["LoRA r80, maps frozen"]
+        else:
+            exp_avg = sum(r[col] for r in ouro_nums) / len(ouro_nums)
+            exp_rlr = ruler_row[col]
         v.eq(f"tab5:{col}:avg", _floats(row[4])[0], r_hu(exp_avg, 1))
         v.eq(f"tab5:{col}:ruler", _floats(row[5])[0], r_hu(exp_rlr, 1))
     for row, (src, ak, k_all, k_long) in zip(t5_rows[len(ouro_cols):], ink_specs):
@@ -1962,20 +1969,56 @@ def verify_acl_and_repo_hygiene(v: Verifier) -> None:
                  "reproduce_commands.sh missing gate_passed/n_total guard on gold_smoke_summary.json")
 
     # Verify Table 24 footnote † separates LBv2 nominal 95% CI from k=3 98.33% CI [-0.20, 4.22]
-    t24_blk = _extract_table_block(TEX_PATH.read_text(encoding="utf-8"), "tab:varloop")
+    full_tex = TEX_PATH.read_text(encoding="utf-8")
+    t24_blk = _extract_table_block(full_tex, "tab:varloop")
     v.check_true("tab24:bonf_pure4", "\\ci{0.43}{5.41}" in t24_blk, "Missing Pure-4 98.33% CI in Table 24 caption")
     v.check_true("tab24:bonf_lbv2_9833", "\\ci{-0.20}{4.22}" in t24_blk, "Table 24 caption must state LBv2 98.33% CI [-0.20, 4.22] crosses zero")
+    v.check_true("main_tex:no_26pct_coding", "26\\% coding" not in full_tex and "{\\sim}26\\%" not in full_tex,
+                 "main.tex still contains unrecoverable ~26% coding summary note")
+    v.check_true("main_tex:dev50_rounding", "244.6~s" in full_tex and "156.0~s" in full_tex and "244.7~s" not in full_tex and "155.9~s" not in full_tex,
+                 "main.tex Dev-50 subset timings must be rounded to 244.6 s and 156.0 s")
+    v.check_true("main_tex:no_007_boot_claim", "at most 0.07" not in full_tex,
+                 "main.tex Table 30 must not claim 0.07 pp max bootstrap difference")
+    v.check_true("main_tex:sse_197", "1.25$--$1.97\\times" in full_tex,
+                 "main.tex Table 26 caption must state 1.25--1.97x median SSE speedup for 4/3 & 4/2")
+    v.check_true("main_tex:net_correct_rollouts", "net\ncorrect rollouts" in full_tex or "net correct rollouts" in full_tex,
+                 "main.tex LBv2 truncation decomposition must say net correct rollouts")
+
+    # Verify Dev-50 subset of Full-500 timings (244.6459 -> 244.6, 155.9557 -> 156.0) from raw CSVs
+    d50_llm = defaultdict(list)
+    with (swe_dir / "swebench_per_item_baselines.csv").open(encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if r["in_dev50"] == "true":
+                d50_llm[r["arm"]].append(float(r["llm_seconds"]))
+    v.eq("swe_dev50_sub:orig_4_4_s", round(sum(d50_llm["orig_4_4"]) / len(d50_llm["orig_4_4"]), 1), 244.6)
+    v.eq("swe_dev50_sub:orig_2_2_s", round(sum(d50_llm["orig_2_2"]) / len(d50_llm["orig_2_2"]), 1), 156.0)
 
     # 4. Standalone anonymous acl/ review manuscript hygiene & factual alignment
     acl_dir = REPO_ROOT / "acl"
     if acl_dir.exists():
         acl_files = sorted(list(acl_dir.glob("*.tex")) + [acl_dir / "references.bib"])
         acl_blob = "\n".join(p.read_text(encoding="utf-8") for p in acl_files if p.exists())
-        for leak in ("yanghu819", "torushy", "Yang Hu", "loopbridge.pdf", "B300", "H200", "H100", "B200", "A100"):
+        for leak in ("yanghu819", "torushy", "Yang Hu", "loopbridge.pdf", "Antigravity", "B300", "H200", "H100", "B200", "A100"):
             v.check_true(f"acl_scrub:{leak}", leak not in acl_blob, f"Identity/SKU leak {leak!r} in acl/")
+        v.check_true("acl_no_unicode_emdash", "\u2014" not in acl_blob and "\u2013" not in acl_blob,
+                     "Unicode dash in acl/*.tex causes missing glyph in ptmr8t")
+        v.check_true("acl_no_26pct_coding", "26\\%" not in acl_blob,
+                     "acl/*.tex still contains unrecoverable 26% coding summary")
         v.check_true("acl_mmlupro_eos", "without emitting an end-of-sequence token" in acl_blob and "without an answer" not in acl_blob,
                      "MMLU-Pro 2,048-cap wording not updated in acl/appendix.tex")
         for tag, needle in [
+            ("acl_nondev450", "Non-Dev-450"),
+            ("acl_pilot60_timeline", "60-step"),
+            ("acl_r80_row", "57.7 & 55.8"),
+            ("acl_r80_3seed", "58.31"),
+            ("acl_anch_ci5", "[-0.15,2.53]"),
+            ("acl_anch_ci3", "[0.13,3.78]"),
+            ("acl_exlcb_4t", "[0.92,4.35]"),
+            ("acl_evalplus_extra", "extra tests only"),
+            ("acl_bidir_11", "+10.19"),
+            ("acl_noncode9", "69.51"),
+            ("acl_dev50_156", "156.0 seconds"),
+            ("acl_net_rollouts", "net correct rollouts"),
             ("acl_blind450_ci", "[4.07,10.37]"),
             ("acl_blind308_ci", "[4.22,10.93]"),
             ("acl_blind447_ci", "[4.10,10.44]"),

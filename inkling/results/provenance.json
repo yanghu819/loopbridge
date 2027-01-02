@@ -1470,7 +1470,7 @@
     },
     "train_varloop_v8_hybrid_t4": {
       "total_rows": 16686,
-      "composition": "50/50 row mix of train_inkling_v3 (8,343 rows, Orig 3/3 rollouts) + train_varloop_v5_onpolicy_t4 (8,343 rows, Orig 4/4 rollouts); ~32.4% custom MRCR/BFS templates, ~26% coding, ~4.6% APIGen-MT-5k rows, ~2.5% SWE-smith rows",
+      "composition": "50/50 row mix of train_inkling_v3 (8,343 rows, Orig 3/3 rollouts) + train_varloop_v5_onpolicy_t4 (8,343 rows, Orig 4/4 rollouts); in the 558 consumed Stage-1 updates (24,018,228 suffix tokens), OpenCodeReasoning prompts supply 31.52% of supervised tokens and custom MRCR/BFS templates supply 31.70% (~32.4% across all 16,686 rows), alongside ~4.6% APIGen-MT-5k rows and ~2.5% SWE-smith rows",
       "pre_patch_4k_window_eval_13gram_leaks": 0,
       "post_hoc_fulltext_audit": "232/503 LBv2 full-text 13-word overlap across all 16,686 decoded rows (union of v3 + v5; 271/503 unmatched); agent benchmarks & eval_mrcr_decay unaudited",
       "archive": "train-varloop-v8-hybrid-t4.tar.gz",

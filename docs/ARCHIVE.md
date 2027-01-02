@@ -4,7 +4,7 @@ The Ouro phase finished on 2026-11-19, the 26.4B sparse-MoE vLLM phase (31-arm c
 unified official `top_p=1.0` single-turn frontier, 16K–512K MRCR capacity decay, single-GPU hardware Pareto & `≤80 GiB` VRAM check,
 parallel test-time scaling on GPQA `Maj@1..8` & BrowseComp-Plus `SymConf@1..4`, full `BrowseComp-Plus avg@2` [16,600 core eps],
 external `Qwen3-235B` `τ²-bench avg@4` [13,344 eps], and isolated single-GPU live vLLM hero systems matrix) finished on 2026-12-02,
-and the autonomous software engineering **SWE-bench Verified** phase (Full 500 & disjoint Blind-450, 3-seed `N=1,500`, equal-budget
+and the autonomous software engineering **SWE-bench Verified** phase (Full 500 & Non-Dev-450 [450 issues outside Dev-50, archived as Blind-450], 3-seed `N=1,500`, equal-budget
 `Distilled 1/1 (35M tok)` control, `PIECEWISE`/twin-`G_full` vLLM fix, and offline `swebench==4.1.0` forensic audit in
 `inkling/results/eval_swebench_verified.json`) finished on 2026-12-17. Working directories from the 8-GPU training nodes
 are archived to private cold storage once all results and winning checkpoints are verified. This file says what survived, and where.
@@ -21,7 +21,7 @@ Everything the paper's directly verifiable numbers are made of: the source, laun
 (`ouro/results/provenance/`: `runs/` manifests, `training/` configs/logs, and the 2 BBH early-stop `outputs/` traces; bulk raw logs and generative text dumps stay in cold storage), plus the 26.4B sparse-MoE SWE-bench Verified **per-item CSVs (4,500 rows across 9 Full-500 runs), `dev50_ids.json`, `historical_pilot155_ids.json`, `holm16_mcnemar.csv`, and verbatim `swebench==4.1.0` grader/error logs** (`inkling/results/swebench/`, cross-checked with `eval_swebench_verified.json`),
 official-exact `avg@4` & `avg@1` per-item records, and isolated single-GPU vLLM timing logs (`inkling/results/`), all figures,
 and the LaTeX source.
-`python inkling/verify_paper_numbers.py --with-ouro` and `python ouro/scripts/paper_numbers.py compute` recompute Ouro, Lev, Inkling, LongBench v2 / LCB / MRCR / GraphWalks 20-token-ID & 13-word clean-split audits (`inkling/results/longbench_v2_overlap_audit.json`), and SWE-bench per-item statistics and assert 2,632 assertions on a CPU, and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` + `paper/make_swe_figs.py` +
+`python inkling/verify_paper_numbers.py --with-ouro` and `python ouro/scripts/paper_numbers.py compute` recompute Ouro, Lev, Inkling, LongBench v2 / LCB / MRCR / GraphWalks 20-token-ID & 13-word clean-split audits (`inkling/results/longbench_v2_overlap_audit.json`), and SWE-bench per-item statistics and assert 2,656 assertions on a CPU, and `ouro/scripts/paper_figs.py` + `inkling/make_figs.py` + `paper/make_swe_figs.py` +
 `docs/assets/make_teaser.py` redraw every figure. The Ouro environment is pinned in
 `environments/ouro/` (`pyproject.toml`, `uv.lock`).
 

@@ -23,14 +23,14 @@ Under these conditions, reducing symmetric depth to `Original 1/1` incurs a **to
 
 Evaluated on all 500 SWE-bench Verified issues on single GPU-B servers using `TML-d24-varloop-research` under our custom minimal bash-only harness (`inkling/swebench/eval_swebench_minimal.py`, `max_steps=250`, `262K` context, `T=1.0, top_p=1.0, reasoning_effort="high"`; 4,500 per-item rows, `dev50_ids.json`, `holm16_mcnemar.csv`, and verbatim grader logs in `inkling/results/swebench/`) with **offline `swebench==4.1.0` grading components** (marker-bounded log parsing, which introduces a uniform `≤2.0 pp` upper-bound shift across all arms from 9 live-internet unit tests plus 1 parser false negative `astropy-7606`, 8/4,500 `UNPARSED` marker blocks, and ~1.0–2.5 pp of test-file collisions, harness differences, and seed variance; Appendix P.3):
 
-| Method (`m/n`) | Full 500 | Blind-450 | Δ vs. Distilled 1/1 (McNemar `p`) | Mean LLM s (vs. 3/3) | Time/Solved (Δ vs. 4/4) | ≥128K (`N=60`) |
+| Method (`m/n`) | Full 500 | Non-Dev-450 | Δ vs. Distilled 1/1 (McNemar `p`) | Mean LLM s (vs. 3/3) | Time/Solved (Δ vs. 4/4) | ≥128K (`N=60`) |
 |---|---:|---:|---:|---:|---:|---:|
 | Original 4/4 | 75.80% | **76.22%** | +10.40\* (`2.08e-8`) | 256.9 s (`0.77×`) | 338.9 s (+0.0%) | **61.67%** |
 | Original 3/3 | **76.20%** | 76.00% | +10.80\* (`6.42e-10`) | 197.9 s (`1.00×`) | 259.8 s (−23.4%) | 55.00% |
 | Original 2/2 | 72.00% | 72.22% | +6.60\* (`8.10e-4`) | 152.4 s (`1.30×`) | 211.6 s (−37.6%) | 51.67% |
 | Original 1/1 | 58.80% | 58.00% | −6.60\* (`6.10e-4`) | 187.7 s (`1.05×`) | 319.2 s (−5.8%) | 35.00% |
 | Distilled 1/1 *(35M-token equal-budget, +28% params)* | 65.40% | 66.00% | — | 161.5 s (`1.23×`) | 247.0 s (−27.1%) | 35.00% (+0.0 pp) |
-| LB 4/1 *(Stage-1, 24M tok, no SWE-bench; ~26% coding, ~4.6% APIGen, ~2.5% SWE-smith)* | 71.60% | 71.56% | +6.20\* (`6.39e-4`) | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
+| LB 4/1 *(Stage-1, 24.02M JSD tok, no SWE-bench; 31.5% OpenCodeReasoning, 31.7% templates, ~4.6% APIGen, ~2.5% SWE-smith)* | 71.60% | 71.56% | +6.20\* (`6.39e-4`) | 132.5 s (`1.49×`) | 185.1 s (−45.4%) | 53.33% |
 | LB 4/1 *(Stage-2, 3-Eval-Seed Mean ± SD)* | 73.67 ± 0.42% | 73.19 ± 0.46% | +8.27\* (all `p ≤ 1.09e-5`) | **110.0 ± 2.5 s (`1.80×`)** | **149.4 ± 4.0 s (−55.9%)** | 52.78 ± 5.09% |
 
 <p align="center">
@@ -40,7 +40,7 @@ Evaluated on all 500 SWE-bench Verified issues on single GPU-B servers using `TM
 On Full 500, only `LB 4/1 (Stage-2)` and `Original 3/3` sit on the empirical Pareto frontier (on Blind-450, `Original 4/4` edges `3/3` by one issue at `76.22%` vs. `76.00%`, forming a 3-point frontier):
 - Relative to `Original 3/3`, 3-seed `LB 4/1 (Stage-2)` retains **96.7%** of peak accuracy (`−2.53 pp [−4.73, −0.33]`) while running **1.80× faster** (`[1.71, 1.89]`; **2.33×** vs. `4/4`) and reducing GPU-seconds per solved issue by **42.5%** (**55.9%** vs. `4/4`).
 - Across three evaluation seeds of one Stage-2 checkpoint (`74.0% / 73.8% / 73.2%`), `LB 4/1 (Stage-2)` matches `Original 2/2` accuracy (3-seed pooled `+1.67 pp [−0.54, +4.00]`, seed-42 `+2.00 pp`, `p = 0.154`) at **1.38×** higher speed and **29.4%** lower Cost/Solved.
-- Configuration selection used a stratified 50-task dev split (`Dev-50`), and every headline comparison replicates on the disjoint **Blind-450** holdout (`Full 500 \ Dev-50`, `N=450`; excluding 142 pure-Python issues touched in an earlier pre-Stage-2 prototype yields `+7.47 pp` over `Distilled 1/1` on `N=308`, `historical_pilot155_ids.json`).
+- Chronologically, an earlier 60-step, 180K-context baseline pilot on all 500 issues informed the common 250-step limit, after which configuration selection used a stratified 50-task dev split (`Dev-50`); every headline comparison replicates on the 450 issues outside `Dev-50` (**Non-Dev-450**, archived as `Blind-450`, `N=450`; excluding 142 pure-Python issues touched in an earlier pre-Stage-2 prototype yields `+7.47 pp` [`+4.22, +10.93`] over `Distilled 1/1` on `N=308`, `historical_pilot155_ids.json`).
 
 ---
 
@@ -57,7 +57,7 @@ Could standard tied-loop 1/1 distillation on the exact same 35M KL tokens achiev
 
 This compares complete systems on the identical supervised token stream (changing `4-pass prefill + Global-3 KV folding` vs. `1-pass prefill + pre-loop LoRA` together; a separate coding-adapted `4/1` identity-map LoRA-only control was not trained):
 1. `Distilled 1/1 (35M-token)` stalls at **65.40% @ 161.5 s**, trailing `LB 4/1 (Stage-2)` by **−8.27 pp across 3 seeds** (`s42`: `−8.60 pp`, exact two-sided McNemar `p = 1.27e-6`; all 16 comparisons vs. `Distilled 1/1` across Full 500 and Blind-450 [paper Table 30, Appendix P.1] survive Holm–Bonferroni correction at `max p_adj = 4.65e-3 < 0.01`) and **1.47× slower latency**.
-2. Even **`LB 4/1 (Stage-1)`** (24M general/reasoning/coding tokens [`~26%` coding, `~4.6%` APIGen, `~2.5%` SWE-smith]; zero SWE-bench Verified data) beats 35M-token `Distilled 1/1` by **+6.20 pp (`p = 6.39e-4`)** and **1.22× faster latency**.
+2. Even **`LB 4/1 (Stage-1)`** (24.02M general/reasoning/coding JSD tokens [31.5% OpenCodeReasoning, 31.7% templates, `~4.6%` APIGen, `~2.5%` SWE-smith]; zero SWE-bench Verified data) beats 35M-token `Distilled 1/1` by **+6.20 pp (`p = 6.39e-4`)** and **1.22× faster latency**.
 3. **Long-context cliff (`≥128K`, `N=60`, grouped by reference `Orig 4/4` prompt length):** On tasks exceeding binary `128K` (`131,072` tokens), 35M tokens of tied-loop distillation give `Distilled 1/1` **+0.00 pp** over bare `Original 1/1` (`35.0%` vs. `35.0%`), whereas `LB 4/1 (Stage-2)` reaches **52.8% ± 5.1% (+17.8 pp)**, statistically matching `Orig 2/2` (`51.7%`) and `Orig 3/3` (`55.0%`) within sampling variance.
 4. **Descriptive `Common-239` subset:** Restricting to the 239 issues solved by all 7 seed-42 arms (47.8% of Full 500; post-treatment intersection, reported alongside Full 500 above), `Orig 1/1` generates `37.4K` tokens (`127.7 s`) and `Distilled 1/1` generates `28.7K` tokens (`97.0 s`, slower than `Orig 2/2`'s `96.0 s`), whereas `LB 4/1 (Stage-2)` solves the same bugs in **20.5K tokens (`70.2 s`)**, matching `Orig 4/4`'s `19.6K` tokens at 2.56× higher throughput.
 
@@ -72,8 +72,8 @@ This compares complete systems on the identical supervised token stream (changin
 
 ## Negative Results
 
-1. **General-purpose `LB 4/2` bridges on SWE-bench `Dev-50`:** On directional `N=50` screening (where single-seed `T=1.0` variance spans `±10–14 pp`), coupled `r=0 4/2` ran at `208.2 s` while decoupled 32M-trained `4/2` (without SWE adaptation) hit decoupled `Orig 2/2`'s latency floor (`158.3` vs. `155.9 s`), motivating focusing Full-500 evaluation on `4/1`.
-2. **Length-threshold switching (`L_th=64K`, `4/1 → 4/4`):** Evaluated on a prototype server branch and failed via bandwidth inversion (`39.4%` of generated tokens fall `≥64K` at `9.84 ms/tok`, raising mean latency by `50.1%` vs. static `4/1` and finishing slower than decoupled `Orig 2/2` at `155.9 s`).
+1. **General-purpose `LB 4/2` bridges on SWE-bench `Dev-50`:** On directional `N=50` screening (where single-seed `T=1.0` variance spans `±10–14 pp`), coupled `r=0 4/2` ran at `208.2 s` while decoupled 32M-trained `4/2` (without SWE adaptation) hit decoupled `Orig 2/2`'s latency floor (`158.3` vs. `156.0 s`), motivating focusing Full-500 evaluation on `4/1`.
+2. **Length-threshold switching (`L_th=64K`, `4/1 → 4/4`):** Evaluated on a prototype server branch and failed via bandwidth inversion (`39.4%` of generated tokens fall `≥64K` at `9.84 ms/tok`, raising mean latency by `50.1%` vs. static `4/1` and finishing slower than decoupled `Orig 2/2` at `156.0 s`).
 3. **Zero-oracle text-only Test-Time Scaling (`Best-of-2/3`):** Despite high oracle coverage (`pass@2 = 78.3%`, `pass@3 = 80.8%`), exploratory static text-only diff judging stalled at `74.8% / 75.0%` (`0.8%` pairwise diff match; `42.9%` [6/14] and `45.5%` [5/11] on parsed disagreements — too small to distinguish from chance, offering no evidence of useful diff selection; dominated by `Orig 3/3` in serial time `224.4 / 337.2 s`, while parallel wall time `138.1 / 153.4 s` trades 2–3× parallel GPU cost for lower accuracy than `3/3`). Closing the `73.7% → 80.8%` gap motivates execution-guided sandbox verification, or lossless **self-speculative LoopBridge** (where preliminary pure 1-pass acceptance probes measure `92.0%–95.3%`, stabilizing at `92%–93%` out to `139K`).
 
 ---

@@ -59,9 +59,11 @@ Macro mean     &        & 65.1 & 68.9 & 69.1 \\
 \bottomrule
 \end{tabular*}
 \caption{Ouro-2.6B scores (\%) with two decode passes and a single
-shared adapter (training seed 1). The small change in the mean from
-3/2 to 4/2 includes a gain on MATH-500 and losses on GSM8K,
-HumanEval+ and RULER.}
+shared adapter (training seed 1; HumanEval+ and MBPP+ report EvalPlus
+extra tests only). The small change in the macro mean from 3/2 to 4/2
+($+0.17$ points) combines a gain on MATH-500 with losses on GSM8K,
+HumanEval+ and RULER; the nine non-code tasks average 65.28, 69.08 and
+69.51.}
 \label{app:ouro-tasks}
 \end{table}
 
@@ -87,8 +89,16 @@ the direction of this effect depends on the prompt.
 
 For HumanEval+ and MBPP+~\citep{humaneval,mbpp}, we use the EvalPlus
 chat template, decode greedily for at most 768 tokens, sanitize the
-code and run the extended tests~\citep{evalplus}. RULER-16K
-uses 40 examples for each of 13 tasks~\citep{ruler}.
+code and score \texttt{plus\_status} (the EvalPlus extra tests only,
+rather than upstream EvalPlus v0.3.1's conjunction of base and extra
+tests~\citep{evalplus}). Archived per-item base-test statuses are
+available only for Native 4/4, where extra-tests-only versus
+base-and-extra pass counts are 114/164 versus 113/164 on HumanEval and
+244/378 versus 241/378 on MBPP; we retain the archived extra-tests-only
+column across all configurations rather than extrapolating Native 4/4's
+offset, and separately report nine-task non-code sensitivity averages in
+Section~\ref{sec:experiments}. RULER-16K uses 40 examples for each of
+13 tasks~\citep{ruler}, including partial-credit recall items.
 
 \subsection{What the timing runs measure}
 \label{app:timing}
@@ -131,10 +141,13 @@ Removing our templates still leaves upstream synthetic data.
 We use the AdamW settings above with a global batch of 32, length
 bucketing, a linear warmup over 3\% of the token budget and cosine
 decay to one tenth of the peak rate. The peak is $10^{-4}$ for the
-KV-only runs. The 24M-token 4/2 variant with rank-128 decoder LoRA
-uses the same full mixture, frozen attention sinks and a peak rate
-of $1.5\times10^{-4}$. Its comparison with KV-only changes both
-the adapter and training budget.
+KV-only runs. The 24M-token 4/2 variant with rank-128 decoder LoRA (Table~\ref{tab:single})
+uses the same full mixture with anchored pairing, forward KL, frozen
+attention sinks and a peak rate of $1.5\times10^{-4}$; its comparison
+with 12M KV-only changes both the adapter and training budget, while the
+24M-token 4/1 + LoRA row in Table~\ref{tab:single} evaluates the
+tail-paired generalized-JSD ($\beta=0.30$) hybrid Stage~1 checkpoint
+from Appendix~\ref{app:swe}.
 
 \begin{table}[t]
 \centering
@@ -174,7 +187,8 @@ BFS 256K~\citep{openai_graphwalks}, we compute F1 on the set of
 nodes in the last bracketed list marked as the final answer. Our
 parser accepts bold text, backticks and multiline lists. Missing
 lists score zero. On eight-needle MRCR v2~\citep{openai_mrcr},
-we use the 256K--512K split. Responses missing the required random
+we use the 256K--512K split (tokenized prompts reach up to 586,074 model
+tokens). Responses missing the required random
 prefix receive zero. Otherwise we remove that prefix and apply
 Python's \texttt{SequenceMatcher} similarity to the remaining
 response and reference.
@@ -183,9 +197,12 @@ These single-turn runs preceded the short-prefill CUDA-graph binding
 in Section~\ref{sec:method}. With the released high-effort template,
 84 of the 175 LiveCodeBench prompts contain at most 512 tokens
 (alongside 195 of 198 GPQA prompts); because the archived evaluation
-used pre-staged inputs, we cannot verify the historical prompt-length
-distribution, private-test cap (4,655 tests at cap 25 vs.\ 7,000
-uncapped), or per-request routing from the released records. Unbatched
+used pre-staged inputs---including a fixed GPQA option permutation that
+is internally consistent across all archived arms while matching the
+released builder's default seed-42 option positions on 57 of 198
+items---we cannot verify the historical prompt-length distribution,
+private-test cap (4,655 tests at cap 25 vs.\ 7,000 uncapped), or
+per-request routing from the released records. Unbatched
 prompts of at most 512 tokens ran $n$ passes during prefill, whereas
 prompts exceeding 512 tokens---including all 16K-chunked GraphWalks,
 MRCR and LongBench v2 inputs---ran $m$-pass prefill. In particular, an
@@ -248,15 +265,20 @@ and rank-128 LoRA. LoopBridge uses tail pairing. Distilled 1/1
 also adapts layers before the recurrent block, bringing its
 trainable parameter count to 78.2M versus 61.0M for LoopBridge.
 
-Stage 1 runs for 558 updates at a peak learning rate of
-$1.5\times10^{-4}$. Coding accounts for about 26\% of the tokens
-and custom retrieval and graph templates for about 32\%.
+Stage 1 runs for 558 updates (24,018,228 supervised tokens) at a peak
+learning rate of $1.5\times10^{-4}$ on a 50/50 row mixture of an
+8,343-row 3/3-teacher general/coding set and the 8,343-row 4/4-teacher
+single-turn set (in the 558 consumed updates, OpenCodeReasoning prompts
+supply 31.5\% of supervised tokens and custom retrieval and graph
+templates supply 31.7\%; the exact aggregation rule behind an earlier
+summary note lacks a preserved breakdown).
 Stage 2 starts from the learned weights with a fresh optimizer
 and a peak rate of $5\times10^{-5}$. We pair 9,647 coding-agent
 prefixes from ZGCM-1.5-Data~\citep{zgcm2026} with continuations
 sampled from Native 4/4 and mix them with 4,175 general examples.
-Each source contributes about 5.62M available answer tokens.
-Training consumes 13,536 of 13,822 examples in 423 updates.
+Each source contributes about 5.62M available answer tokens (11.25M
+available across 13,822 sequences), of which training consumes 11.02M
+supervised tokens across 13,536 examples in 423 updates.
 
 \begin{table*}[t]
 \centering
@@ -264,7 +286,7 @@ Training consumes 13,536 of 13,822 examples in 423 updates.
 \setlength{\tabcolsep}{3pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
 \toprule
- & & \multicolumn{4}{c}{Full 500} & \multicolumn{4}{c}{Blind-450} \\
+ & & \multicolumn{4}{c}{Full 500} & \multicolumn{4}{c}{Non-Dev-450} \\
 \cmidrule(lr){3-6}\cmidrule(l){7-10}
 Configuration & Seed & Solved & $b$ & $c$ & $p_{\rm adj}$ &
 Solved & $b$ & $c$ & $p_{\rm adj}$ \\
@@ -291,27 +313,30 @@ adjustment across all 16 comparisons. The two splits share 450 issues.}
 \subsection{Development decisions}
 
 We drew Dev-50 proportionally by repository with at least one issue
-from each of the 12 repositories (split seed 0). These issues guided
-the choice of depth, training recipe and harness. Blind-450 excludes
-them. Some early development runs graded patches inline, so we
-restrict timing comparisons to runs with separate offline grading.
+from each of the 12 repositories (split seed 0). Chronologically,
+earlier pilot evaluations before Stage~2, Distilled~1/1 or the
+short-prefill graph fix existed ran baselines at a 60-step, 180K budget
+on all 500 issues (which motivated the common 250-step limit) and on 155
+pure-Python issues (13 in Dev-50, 142 outside Dev-50), after which
+Dev-50 guided the choice of depth, training recipe and harness; three
+issues used to sanity-check the offline grader with gold and empty
+patches also fall outside Dev-50. Non-Dev-450 (archived in scripts as
+\texttt{Blind-450}) comprises the 450 issues outside Dev-50. Some early
+development runs graded patches inline, so we restrict timing
+comparisons to runs with separate offline grading.
 
-Earlier pilot evaluations before Stage~2, Distilled~1/1 or the
-short-prefill graph fix existed had already run baselines on 155
-pure-Python issues (13 in Dev-50, 142 in Blind-450) and at a 60-step,
-180K budget on all 500 issues (which motivated the 250-step budget),
-and three issues used to sanity-check the offline grader with gold
-and empty patches also fall in Blind-450. In a post hoc sensitivity
-check, excluding the 142 prototype-overlap issues changes Stage~2's
-advantage over Distilled~1/1 from $+7.19$ to $+7.47$ percentage points
-(74.68\% vs.\ 67.21\%, 95\% CI $[4.22,10.93]$ on $N=308$); excluding
-the three grader-check issues gives $+7.23$ points ($[4.10,10.44]$ on
-$N=447$), and excluding both leaves 306 issues with a difference of
-$+7.52$ points ($[4.03,11.00]$).
+In a post hoc sensitivity check---whose remaining issues likewise
+experienced the earlier 60-step Full-500 budget pilot---excluding the 142
+prototype-overlap issues changes Stage~2's advantage over Distilled~1/1
+from $+7.19$ to $+7.47$ percentage points (74.68\% vs.\ 67.21\%, 95\% CI
+$[4.22,10.93]$ on $N=308$); excluding the three grader-check issues
+gives $+7.23$ points ($[4.10,10.44]$ on $N=447$), and excluding both
+leaves 306 issues with a difference of $+7.52$ points ($[4.03,11.00]$).
 
 On Dev-50 the 32M-token 4/2 adapter with value maps and LoRA took
-158.3 seconds per attempt, close to Native 2/2 at 155.9 seconds
-on these issues in the full run. Stage 2 at 4/1 took 113.0 seconds.
+158.3 seconds per attempt, close to Native 2/2 at 156.0 seconds
+(and 244.6 seconds for Native 4/4) on the Dev-50 subset of the full
+run. Stage 2 at 4/1 took 113.0 seconds.
 This motivated the focus on 4/1. We did not train a stage 2
 counterpart at 4/2.
 
@@ -337,7 +362,7 @@ Offline \texttt{swebench} 4.1.0 grading components evaluate patches
 with marker-bounded log parsing (eight of 4,500 rows return unparsed
 without upstream's full-log fallback, including one Distilled~1/1 and
 one Stage~2 seed~44 issue, spanning an arithmetic range of
-$[+6.96,+7.26]$ points on Blind-450 if either flipped). Nine issues involve tests that require network access,
+$[+6.96,+7.26]$ points on Non-Dev-450 if either flipped). Nine issues involve tests that require network access,
 and on one further issue the log parser records a failure despite
 242 passing tests. All ten issues remain in the denominator and
 score zero across all nine runs. Two Phase~1 runs failed during
@@ -357,13 +382,13 @@ one on Native~1/1).
 Table~\ref{app:pairs} separates sampling variability from variation
 across issues. Across three evaluation seeds of one stage 2
 checkpoint, the mean and sample standard deviation of resolution
-are $73.67\pm0.42$\% on Full 500 and $73.19\pm0.46$\% on Blind-450.
+are $73.67\pm0.42$\% on Full 500 and $73.19\pm0.46$\% on Non-Dev-450.
 The corresponding model times per attempt are $110.03\pm2.47$
 and $110.02\pm2.83$ seconds. We compute time per resolution within
 each run, including all failures in total model time, then average
 these ratios across seeds. Tool execution and grading are excluded.
 
-For the held-out confidence intervals we first average the three binary outcomes
+For the Non-Dev-450 confidence intervals we first average the three binary outcomes
 for each issue, subtract the comparator's outcome for that same
 issue and resample issues with replacement 5,000 times (Python random seed 0, issue identifiers in sorted order). We use the
 2.5th and 97.5th percentiles of the mean differences. These intervals
@@ -444,13 +469,13 @@ gain changes across both rules and their post hoc intersection.
 Decomposing LongBench v2 descriptively by whether any of an item's
 eight rollouts hit the generation limit, 20 items with at least one
 truncation (9 for 4/2 vs.\ 33 for Native 2/2) account for $+21$ of the
-$+40$ net solves ($+26.25$ points within-group, $[16.25,36.25]$,
+$+40$ net correct rollouts ($+26.25$ points within-group, $[16.25,36.25]$,
 contributing $+1.04$ points overall), while the 483 items with zero
-truncations in either arm account for $+19$ net solves ($+0.98$,
+truncations in either arm account for $+19$ net correct rollouts ($+0.98$,
 $[-0.78,2.85]$, contributing $+0.94$ points overall); within the 254
-doubly unmatched items, 17 truncated items contribute $+19/39$
-($+27.94$, $[17.65,38.24]$) and 237 untruncated items contribute
-$+20/39$ ($+2.11$, $[-0.53,4.64]$). Completing within a fixed budget
+doubly unmatched items, 17 truncated items contribute $+19/39$ net
+correct rollouts ($+27.94$, $[17.65,38.24]$) and 237 untruncated items
+contribute $+20/39$ ($+2.11$, $[-0.53,4.64]$). Completing within a fixed budget
 has operational value, while truncation is a post-treatment outcome,
 so separating completion rate from conditional answer quality requires
 re-running under a larger budget (as a contrast, MRCR still gains

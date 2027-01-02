@@ -1,10 +1,9 @@
 \section{Conclusion}
 
-A looped model can invest more computation in the context while keeping generation shallow.
-With fixed weights, extra prompt passes account for much of the improvement available at small decode depths.
-The value of a learned cache map depends on the backbone and training mixture.
-On software issues, the practical gain comes from combining a fast decoder with shorter trajectories.
-For workloads that prioritize the highest resolution rate, deeper native inference remains preferable.
+How a looped model should split additional passes between prefill and decoding depends on the starting depth: from $1/1$ on Ouro-2.6B, an extra decode pass yields a larger macro gain, whereas from $2/2$ extra prefill passes help more.
+Learned cache maps improve one-pass long-context retrieval under variable-depth training, while parameter-matched or fixed-depth LoRA matches overall eleven-task means.
+On SWE-bench Verified (Non-Dev-450), our $4/1$ system resolves more issues than a token-matched distilled one-pass student by generating fewer tokens at a similar effective output rate, whereas compared with native $3/3$ it generates more tokens at a higher effective rate, lowers request time per resolution, and resolves fewer issues.
+For workloads prioritizing peak resolution rate, deeper native inference remains preferable.
 
 \section*{Limitations}
 

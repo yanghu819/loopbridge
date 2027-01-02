@@ -1,4 +1,4 @@
-"""Recompute the held-out comparisons. Pass --plot to redraw Figure 1 with ReportLab."""
+"""Recompute the Non-Dev-450 comparisons (450 issues outside Dev-50). Pass --plot to redraw Figure 1 with ReportLab."""
 import csv
 import random
 import sys
@@ -41,7 +41,7 @@ for label, runs in [("LoopBridge 4/1", lb), ("Stage 1", ["lb_4_1_stage1"]),
     cost = mean(seconds[a] / sum(scores[a].values()) for a in runs)
     points[label] = cost, rate
     print(f"{label:16} {rate:.2f}%   {mean(seconds[a] for a in runs)/n:.2f} s/issue   {cost:.2f} s/solved")
-print(f"Blind-{n}   difference (pp)   95% paired percentile CI (unadjusted)")
+print(f"Non-Dev-{n} (outside Dev-50)   difference (pp)   95% paired percentile CI (unadjusted)")
 for a, d in deltas.items():
     q = quantiles(samples[a], n=1000, method="inclusive")
     print(f"{a:19} {100 * mean(d) / 3:+7.2f}          [{q[24]:+.2f}, {q[974]:+.2f}]")
@@ -52,9 +52,9 @@ if pilot_path.exists():
     meta = json.loads(pilot_path.read_text(encoding="utf-8"))
     p155 = set(meta["historical_pilot155_instance_ids"])
     g3 = set(meta["gold_smoke_3_ids"])
-    for tag, excl in [("Blind-308 (excl. pilot155)", p155),
-                      ("Blind-447 (excl. gold3)", g3),
-                      ("Blind-306 (excl. both)", p155 | g3)]:
+    for tag, excl in [("Non-Dev-308 (excl. pilot155)", p155),
+                      ("Non-Dev-447 (excl. gold3)", g3),
+                      ("Non-Dev-306 (excl. both)", p155 | g3)]:
         sub = [i for i in ids if i not in excl]
         m = len(sub)
         d = [sum(scores[a][i] for a in lb) - 3 * scores["distilled_1_1_35m"][i] for i in sub]
@@ -76,7 +76,7 @@ def plot():
         pdfmetrics.registerFont(TTFont(font, str(path)))
     c = Canvas(str(HERE / "figures/blind450.pdf"), pagesize=(226, 141),
                initialFontName="Vera", invariant=True)
-    c.setTitle("Resolution and cost on 450 held-out issues")
+    c.setTitle("Resolution and cost on 450 issues outside Dev-50")
     c.setAuthor("")
     ink, red, blue = map(HexColor, ["#243346", "#C63D0D", "#1651AC"])
 
